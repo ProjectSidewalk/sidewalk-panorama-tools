@@ -9,7 +9,7 @@ python3 -m pytest tests
 python3 -m pytest tests --cov --cov-report=term-missing
 ```
 
-CI runs this on Ubuntu 22.04 / Python 3.10 for every push to `master` and every pull request
+CI runs this on Ubuntu 24.04 / Python 3.12 for every push to `master` and every pull request
 ([`.github/workflows/tests.yml`](../.github/workflows/tests.yml)), against the production box's pinned versions
 ([`constraints.txt`](ops.md#refreshing-constraintstxt), #167) plus its own pins (`constraints-ci.txt`, #237:
 the pytest runner and torch), with a CPU-only torch installed on purpose for `test_torch_geometry.py`. A second workflow,
@@ -150,7 +150,7 @@ pytest's default on one is to run nothing else; the run still exits nonzero, wit
 capture scripts that produced `tests/fixtures/` remain runnable on demand.
 
 That is also why the one check of a *live* contract is not a test. `check_cvmetadata_schema.py` asks a
-deployment which fields it serves and compares them against what `CropRunner` requires; it lives outside
+deployment which fields it serves and compares them against what `CropRunner` requires and records; it lives outside
 `tests/` precisely so the suite above stays offline. The suite cannot fail on a contract it never touches,
 and for 16 days in September 2026 it did not
 ([#135](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/135)).

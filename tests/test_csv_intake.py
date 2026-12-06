@@ -98,26 +98,27 @@ class TestPanoCsvParsesLikeACsv:
         assert records[0]['source'] == 'gsv'
 
     def test_a_quoted_field_containing_a_comma_stays_whole(self, tmp_path):
-        """The tempting wrong turn here is `line.split(',')`, which pandas never did."""
+        """The tempting wrong turn here is `line.split(',')`, which pandas never did. In the source cell, not
+        the id: intake drops an id with a comma as not a provider id."""
         path = write_pano_csv(tmp_path,
-                              PANO_HEADER + '"pano,id",16384,8192,47.6,-122.3,180.0,0.0,gsv,True\n')
+                              PANO_HEADER + 'panoid,16384,8192,47.6,-122.3,180.0,0.0,"gs,v",True\n')
 
         records = DownloadRunner.fetch_pano_ids_csv(path)
 
-        assert [r['pano_id'] for r in records] == ['pano,id']
+        assert [(r['pano_id'], r['source']) for r in records] == [('panoid', 'gs,v')]
 
     @pytest.mark.parametrize('embedded', ['\n', '\r\n', '\r'])
     def test_a_quoted_field_containing_a_newline_stays_whole(self, tmp_path, embedded):
         """The \\r cases are what newline='' on the reader buys, and they are pandas parity, not an
         invention: measured, read_csv also returns 'pano\\r\\nid' intact. Without newline='' the file
         object's universal-newline translation rewrites both to '\\n' before csv ever sees them, so the
-        reader silently edits the data it was asked to read."""
+        reader silently edits the data it was asked to read. In the source cell, as in the comma test."""
         path = write_pano_csv(tmp_path, PANO_HEADER
-                              + '"pano%sid",16384,8192,47.6,-122.3,180.0,0.0,gsv,True\n' % embedded)
+                              + 'panoid,16384,8192,47.6,-122.3,180.0,0.0,"gs%sv",True\n' % embedded)
 
         records = DownloadRunner.fetch_pano_ids_csv(path)
 
-        assert [r['pano_id'] for r in records] == ['pano%sid' % embedded]
+        assert [(r['pano_id'], r['source']) for r in records] == [('panoid', 'gs%sv' % embedded)]
 
     def test_crlf_line_endings_parse(self, tmp_path):
         text = (PANO_HEADER + pano_row()).replace('\n', '\r\n')
@@ -490,8 +491,9 @@ class TestLabelCsvIntake:
         assert CropRunner._metadata_dims(labels[0]) == (16384, 8192)
 
     def test_the_real_cvmetadata_sample_parses(self):
-        """samples/cvmetadata-seattle.csv is the CURRENT live response, captured from sidewalk-sea on
-        2026-09-18 (#123) - the shape the endpoint has served since SidewalkWebpage#4103.
+        """samples/cvmetadata-seattle.csv is the live response captured from sidewalk-sea on 2026-09-18
+        (#123) - the shape the endpoint served from SidewalkWebpage#4103 until v11.21.0 appended
+        `source`, `copyright` and `license` (SidewalkWebpage#5990).
 
         The suite is network-free, so this file is the only record in the repo of what production
         actually sends. It is checked in rather than synthesised so that a future header change shows
@@ -507,7 +509,7 @@ class TestLabelCsvIntake:
         assert all(row['label_type'] in CropRunner.LABEL_TYPE_IDS_BY_NAME for row in labels)
         assert CropRunner.resolve_label_type_id(labels[0]) == 1  # CurbRamp
         assert CropRunner._metadata_dims(labels[0]) == (16384, 8192)
-        # camera_roll is served and blank for GSV rows; `source` is not served at all.
+        # camera_roll is served and blank for GSV rows; the capture predates `source`.
         assert labels[0]['camera_roll'] == ''
         assert 'source' not in labels[0]
 

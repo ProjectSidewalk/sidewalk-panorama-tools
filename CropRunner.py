@@ -36,6 +36,7 @@ import pano_pose
 # Handed to pano_pose.resolve_pano_pose, so a --tilt-correction run never imports per pano (#193 review).
 # Not a new dependency: downloaders/__init__.py imports gsv, so the line below loads it already.
 from downloaders.gsv import DEPTH_ARTIFACT_SUFFIX
+from downloaders.common import is_pano_id
 from downloaders.common import atomic_output_path, black_fraction, raise_decompression_bomb_ceiling  # noqa: F401
 # Not a new dependency either: downloaders/common.py imports the package for the store primitives.
 from sidewalk_panorama_tools import ps_math
@@ -284,10 +285,11 @@ CITIES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'log_anal
 PROVENANCE_MANIFEST = 'crop_provenance.csv'
 
 # The label-row fields copied into the manifest verbatim when the row carries them, and written EMPTY when
-# it does not - never inferred from anything else (the #99 rule). cvMetadata sends none of the three today
-# (docs/api-fields.md); older CSV exports carry `source` and `copyright`. `copyright` is the app's own name
-# for the producer credit (pano_data.copyright, which ImageryAttribution.line reads beside
-# pano_data.license, SidewalkWebpage#5202), so a value that arrives under it needs no renaming here.
+# it does not - never inferred from anything else (the #99 rule). cvMetadata sends all three since
+# SidewalkWebpage#5990, v11.21.0 (docs/api-fields.md); older CSV exports carry `source` and sometimes `copyright`.
+# `copyright` is the app's own name for the producer credit (pano_data.copyright, which
+# ImageryAttribution.line reads beside pano_data.license, SidewalkWebpage#5202), so a value that arrives
+# under it needs no renaming here.
 PROVENANCE_FIELDS = ('source', 'copyright', 'license')
 
 # What each row says about the tilt correction (#196), since --tilt-correction makes a store mixed by
@@ -697,9 +699,9 @@ def json_to_list(jsondata, source=None):
 
     Measured against sidewalk-sea 2026-09-18 (#123): `label_type` is a name and replaced the older
     `label_type_id`; `unsure_count` was documented here as `notsure_count`; `camera_roll` is served and
-    was undocumented; `source` is NOT sent by this endpoint, despite the older exports in samples/ having
-    a column by that name. Nor does it send `copyright` or `license`; the provenance manifest (#111)
-    copies all three when a row carries them and writes them empty otherwise.
+    was undocumented. `source`, `copyright` and `license` were not sent then; they are since
+    SidewalkWebpage#5990 (v11.21.0), and the provenance manifest (#111) copies all three when a row carries them
+    and writes them empty otherwise.
     """
     if not isinstance(jsondata, list):
         raise ValueError("%s: expected a JSON array of label rows, got %s: %s"
@@ -1920,13 +1922,21 @@ def _end_of_last_line(f, size):
     return 0
 
 
+_LINE_BREAKS = re.compile(r'[\r\n]+')
+
+
 def _provenance_value(value):
     """A provenance field as the manifest writes it: the value as given, or '' when the row does not state
     one - absent, null, a blank cell, or a NaN from a caller that built its rows with pandas. Never a
-    default: an empty cell is the honest record of 'not stated'."""
+    default: an empty cell is the honest record of 'not stated'.
+
+    A line break inside the value is written as one space, the only change made to it. A row has to stay
+    one physical line: csv.writer does not quote a bare '\r', so a reader would split the row there, and the
+    torn-row repair (_end_of_last_line) cuts back to the last '\n' wherever it sits, quoted or not."""
     if _absent(value) or (isinstance(value, float) and math.isnan(value)):
         return ''
-    return str(value)
+    return _LINE_BREAKS.sub(' ', str(value))
+
 
 
 # Which recorded constants each rule actually reads, for write_rule_marker's same-id check. v3 does not
@@ -2688,6 +2698,9 @@ def bulk_extract_crops(labels_to_crop, path_to_gsv_scrapes, destination_dir, mar
                 pano_id = str(raw_id).strip()
                 if not pano_id:
                     raise ValueError("empty pano_id")
+                # The id becomes the path the pano is read from, and cvMetadata serves whatever a browser sent.
+                if not is_pano_id(pano_id):
+                    raise ValueError("pano_id is not a provider id")
                 pano_x = float(row['pano_x'])
                 pano_y = float(row['pano_y'])
                 label_type = resolve_label_type_id(row)
