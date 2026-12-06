@@ -447,25 +447,31 @@ class TestEveryCIJobHasItsOwnTimeout:
     pytest job's line deleted (the package job's satisfied it), and a substring check passed with tests-latest's
     line commented out. So each job's own key is read, bounded, and held to the figure docs/testing.md states."""
 
-    WORKFLOWS = {
-        'tests.yml': os.path.join(REPO_ROOT, '.github', 'workflows', 'tests.yml'),
-        'tests-latest.yml': os.path.join(REPO_ROOT, '.github', 'workflows', 'tests-latest.yml'),
-    }
+    WORKFLOW_DIR = os.path.join(REPO_ROOT, '.github', 'workflows')
+    # Every job of every workflow file. A new file, or a new job, fails test_the_reader_finds_every_job until it
+    # is listed here, so it cannot run on GitHub's six-hour default unseen (#256 review 2).
+    EXPECTED_JOBS = {('tests.yml', 'pytest'), ('tests.yml', 'package'), ('tests-latest.yml', 'pytest-latest')}
     TESTING_DOC = os.path.join(REPO_ROOT, 'docs', 'testing.md')
     # The sentence docs/testing.md states the caps in, whitespace-normalised (the page is hard-wrapped).
     DOC_SENTENCE = re.compile(
         r"(\d+) minutes for the gated `pytest` job and (\d+) for the other two "
         r"\(`tests\.yml`'s `package` and `tests-latest\.yml`'s `pytest-latest`\)")
 
+    def _workflow_files(self):
+        return sorted(name for name in os.listdir(self.WORKFLOW_DIR) if name.endswith(('.yml', '.yaml')))
+
     def _timeouts(self):
         return {(name, job): values
-                for name, path in self.WORKFLOWS.items()
-                for job, values in _job_timeouts(path).items()}
+                for name in self._workflow_files()
+                for job, values in _job_timeouts(os.path.join(self.WORKFLOW_DIR, name)).items()}
 
-    def test_the_reader_finds_the_three_jobs(self):
-        """Guards the guard: a reader that found no jobs would make every check below vacuous."""
-        assert set(self._timeouts()) == {
-            ('tests.yml', 'pytest'), ('tests.yml', 'package'), ('tests-latest.yml', 'pytest-latest')}
+    def test_the_reader_finds_every_job(self):
+        """Guards the guard: a reader that found no jobs, or skipped a workflow file, would make every check
+        below vacuous for what it missed."""
+        timeouts = self._timeouts()
+        for name in self._workflow_files():
+            assert any(workflow == name for workflow, _ in timeouts), f'no job read from {name}'
+        assert set(timeouts) == self.EXPECTED_JOBS
 
     def test_each_job_has_exactly_one_timeout_and_a_sane_one(self):
         """At least 10 minutes, or a slow runner fails a green suite (the pytest job has run 17 on 24.04); at
