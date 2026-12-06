@@ -29,8 +29,9 @@ px (none exists in Bayonne), and any variety in the attribution fields (Bayonne 
 
 **Platform.** Windows 11, CPython 3.12.10, a fresh venv from `requirements.txt` + `requirements-dev.txt` under
 `constraints.txt`, without `streetlevel` (it does not import there, and nothing on this path reaches it).
-Production is Ubuntu 22.04 / Python 3.10. Nothing below failed, so no result needed to be checked against that
-difference.
+Production was Ubuntu 22.04 / Python 3.10 on that date. Nothing below failed, so no result needed to be checked
+against that difference. Since then #257 has moved the baseline to Ubuntu 24.04 / Python 3.12, this run's
+interpreter.
 
 **Steps**, all on the public path (no SFTP credentials), sequential, no retries needed:
 
