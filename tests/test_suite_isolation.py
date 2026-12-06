@@ -14,6 +14,7 @@ test, so each is pinned here against the failure it exists for:
 """
 
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -404,9 +405,85 @@ class TestTheWorkflowRequiresIt:
         step = next(line for line in self._text().splitlines() if 'python -m pytest tests' in line)
         assert '--continue-on-collection-errors' in step
 
-    def test_the_job_has_a_timeout(self):
-        """GitHub's default is six hours of a held runner for one hung test."""
-        assert any(line.strip().startswith('timeout-minutes:') for line in self._text().splitlines())
+
+# --- every CI job has its own timeout, and the docs state it ------------------------------------------------
+
+def _job_timeouts(workflow_path):
+    """Map each job in a workflow to the list of its own job-level `timeout-minutes` values.
+
+    A line-based reading, not a YAML parser (PyYAML is not a dependency): under `jobs:`, a job is a key
+    indented two spaces and its job-level keys are indented four, so a step's own `timeout-minutes` (deeper)
+    and a commented-out line (`# timeout-minutes:`) are not counted. A job with no timeout maps to [].
+
+        >>> _job_timeouts('.github/workflows/tests.yml')   # doctest: +SKIP
+        {'pytest': [40], 'package': [20]}
+    """
+    with open(workflow_path, encoding='utf-8') as f:
+        lines = f.read().splitlines()
+    jobs, current, in_jobs = {}, None, False
+    for line in lines:
+        if re.match(r'^jobs:\s*(#.*)?$', line):
+            in_jobs = True
+            continue
+        if not in_jobs:
+            continue
+        if re.match(r'^\S', line):          # the next top-level key ends `jobs:`
+            break
+        job = re.match(r'^  ([\w-]+):\s*(#.*)?$', line)
+        if job:
+            current = job.group(1)
+            jobs[current] = []
+            continue
+        timeout = re.match(r'^    timeout-minutes:\s*(\S+)\s*(#.*)?$', line)
+        if timeout and current is not None:
+            jobs[current].append(int(timeout.group(1)))
+    return jobs
+
+
+class TestEveryCIJobHasItsOwnTimeout:
+    """GitHub's default is six hours of a held runner for one hung test, so every job carries its own cap.
+
+    Measured on #256's review: a check that any line of tests.yml starts with `timeout-minutes:` passed with the
+    pytest job's line deleted (the package job's satisfied it), and a substring check passed with tests-latest's
+    line commented out. So each job's own key is read, bounded, and held to the figure docs/testing.md states."""
+
+    WORKFLOWS = {
+        'tests.yml': os.path.join(REPO_ROOT, '.github', 'workflows', 'tests.yml'),
+        'tests-latest.yml': os.path.join(REPO_ROOT, '.github', 'workflows', 'tests-latest.yml'),
+    }
+    TESTING_DOC = os.path.join(REPO_ROOT, 'docs', 'testing.md')
+    # The sentence docs/testing.md states the caps in, whitespace-normalised (the page is hard-wrapped).
+    DOC_SENTENCE = re.compile(
+        r"(\d+) minutes for the gated `pytest` job and (\d+) for the other two "
+        r"\(`tests\.yml`'s `package` and `tests-latest\.yml`'s `pytest-latest`\)")
+
+    def _timeouts(self):
+        return {(name, job): values
+                for name, path in self.WORKFLOWS.items()
+                for job, values in _job_timeouts(path).items()}
+
+    def test_the_reader_finds_the_three_jobs(self):
+        """Guards the guard: a reader that found no jobs would make every check below vacuous."""
+        assert set(self._timeouts()) == {
+            ('tests.yml', 'pytest'), ('tests.yml', 'package'), ('tests-latest.yml', 'pytest-latest')}
+
+    def test_each_job_has_exactly_one_timeout_and_a_sane_one(self):
+        """At least 10 minutes, or a slow runner fails a green suite (the pytest job has run 17 on 24.04); at
+        most 60, or a hang holds the runner for an hour before anyone hears of it."""
+        for (workflow, job), values in self._timeouts().items():
+            assert len(values) == 1, f'{workflow} job {job!r} has job-level timeout-minutes {values}'
+            assert 10 <= values[0] <= 60, f'{workflow} job {job!r}: timeout-minutes {values[0]} is outside 10-60'
+
+    def test_the_docs_state_the_caps_the_workflows_set(self):
+        with open(self.TESTING_DOC, encoding='utf-8') as f:
+            text = ' '.join(f.read().split())
+        match = self.DOC_SENTENCE.search(text)
+        assert match, 'docs/testing.md no longer states the CI timeouts in the sentence this test reads'
+        gated, others = int(match.group(1)), int(match.group(2))
+        timeouts = self._timeouts()
+        assert timeouts[('tests.yml', 'pytest')] == [gated]
+        assert timeouts[('tests.yml', 'package')] == [others]
+        assert timeouts[('tests-latest.yml', 'pytest-latest')] == [others]
 
 
 # --- nothing reaches the network -----------------------------------------------------------------------------
