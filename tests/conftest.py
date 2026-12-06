@@ -3,8 +3,8 @@
 The repo's scripts are not an installed package, so tests import modules (downloaders, config) straight from the
 repo root. pyproject.toml installs only sidewalk_panorama_tools/ and pano_pose.py, for other projects
 (docs/geometry.md); the tests import those from the checkout too.
-streetlevel itself is never exercised: tests install a stub module so the suite is network-free and runs without
-streetlevel's heavy dependency tree.
+streetlevel itself is never exercised here: tests install a stub module so the suite is network-free and runs
+where streetlevel is not installed (tests/test_streetlevel_api.py is the one module that imports the real one).
 """
 
 import base64
@@ -28,6 +28,15 @@ if REPO_ROOT not in sys.path:
 # The scraper only ever runs on Linux in production, but the suite should stay usable on a Windows dev box, so
 # assertions about POSIX file modes are skipped rather than failed there.
 posix_only = pytest.mark.skipif(os.name != 'posix', reason='POSIX file modes are unavailable on Windows')
+
+
+@pytest.fixture
+def umask_077():
+    """A umask no group bit survives, so a mode assertion fails on any host if the code under test did not
+    set it - the developer umask 002 creates files 664 on its own."""
+    prior = os.umask(0o077)
+    yield
+    os.umask(prior)
 
 # The desk studies' gitignored download cache. Gitignored is exactly what makes a write into it dangerous:
 # `git status` cannot see it, the fetcher skips any file already there (fetch_rawlabels.py), and every study
@@ -466,11 +475,10 @@ def fake_streetview(monkeypatch):
 def csv_refuses_nul(monkeypatch):
     """Give csv.reader Python 3.10's answer to a NUL byte on any interpreter (#189 review).
 
-    3.10 - CI and the production box - raises `csv.Error: line contains NUL` for a line holding one; 3.11
-    accepts it. A test that writes a NUL into a ledger therefore discriminates on CI only, and a Windows 3.11
-    box would pass it against code that sits the depth phase out in production. Under this fixture any line
-    that reaches csv.reader with a NUL in it raises the 3.10 error, so the test fails on every interpreter
-    unless the code strips NULs before csv sees them.
+    3.10 raises `csv.Error: line contains NUL` for a line holding one; 3.11 accepts it. A test that writes a NUL
+    into a ledger therefore discriminates on 3.10 only: on a later Python it passes against code that would sit
+    the depth phase out on 3.10. Under this fixture any line that reaches csv.reader with a NUL in it raises the
+    3.10 error, so the test fails on every interpreter unless the code strips NULs before csv sees them.
     """
     import csv
     real_reader = csv.reader
@@ -567,8 +575,9 @@ def mis_targeted_patches():
 
     * the package looks the name up itself, so a patch belongs on gsv_tiles, and gsv's binding must be
       untouched - a test that rebinds it on gsv changed nothing the code reads; except
-    * gsv.GSV_COMPOSED_SEAMS, which gsv's own composition and refetch_panos look up on gsv and the package
-      never calls - so those are patched on gsv, and the package's object must be untouched.
+    * gsv.GSV_COMPOSED_SEAMS, which gsv's own composition and refetch_panos look up on gsv - so those are
+      patched on gsv, and the package's object must be untouched. (The package's own fetch_equirect calls
+      frame_covers_pano since #236; its tests stub the requests beneath it, never the seam.)
 
     A state check, run after every test's call phase and before teardown undoes the patches
     (pytest_runtest_call below), so it sees every spelling - gsv, downloaders.gsv, self.gsv, DownloadRunner.gsv,
@@ -581,8 +590,9 @@ def mis_targeted_patches():
     for name, original in _ORIGINALS.items():
         if name in gsv.GSV_COMPOSED_SEAMS:
             if getattr(gsv_tiles, name) is not original:
-                problems.append('gsv_tiles.%s was patched, but nothing in the package calls it: downloaders.gsv '
-                                'composes it by its own binding, so patch downloaders.gsv.%s' % (name, name))
+                problems.append('gsv_tiles.%s was patched, but downloaders.gsv composes it by its own binding: '
+                                'patch downloaders.gsv.%s (a test of fetch_equirect stubs the requests beneath '
+                                'it, never the seam)' % (name, name))
         elif getattr(gsv, name) is not original:
             problems.append('downloaders.gsv.%s was patched, but the code reads it on the package: patch '
                             'sidewalk_panorama_tools.gsv_tiles.%s instead' % (name, name))

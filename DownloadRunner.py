@@ -5,7 +5,6 @@ import collections
 import csv
 import json
 import logging
-import logging.handlers
 import math
 import os
 import random
@@ -54,6 +53,9 @@ STOP_MAX_RUNTIME = 'max-runtime'
 CONDITION_MAPILLARY_TOKEN = 'mapillary-token-missing'
 CONDITION_UNSUPPORTED_SOURCE = 'unsupported-source'
 CONDITION_PANO_LIST_EMPTY = 'pano-list-empty'
+# Ids dropped at intake (common.PANO_ID_SHAPE). No floor: production had none on 2026-11-23, so one is a probe
+# of the store's paths or a new id form, and the second would otherwise be skipped every night in silence.
+CONDITION_PANO_ID_UNSAFE = 'pano-id-unsafe'
 CONDITION_IMAGES_NO_SUCCESS = 'images-no-success'
 CONDITION_PANO_SCHEMA_DRIFT = 'pano-schema-drift'
 # One or more panos refused with gsv.FrameDisagreementError (#185 Part 1). No floor: 0 of 651 live labelled
@@ -84,7 +86,7 @@ CONDITION_INCOMPLETE_ON_DISK = 'incomplete-on-disk'
 # succeeded, because the app's record is wrong and, with the switch on, no frame disagreement says so any more.
 CONDITION_SERVED_LARGER_KEPT = 'served-larger-kept'
 RUN_CONDITIONS = gsv.DEPTH_CONDITIONS | frozenset({
-    CONDITION_MAPILLARY_TOKEN, CONDITION_UNSUPPORTED_SOURCE, CONDITION_PANO_LIST_EMPTY,
+    CONDITION_MAPILLARY_TOKEN, CONDITION_UNSUPPORTED_SOURCE, CONDITION_PANO_LIST_EMPTY, CONDITION_PANO_ID_UNSAFE,
     CONDITION_IMAGES_NO_SUCCESS, CONDITION_PANO_SCHEMA_DRIFT, CONDITION_FRAME_DISAGREEMENT,
     CONDITION_EDGE_BAND, CONDITION_IMAGE_LEDGER, CONDITION_INCOMPLETE_ON_DISK, CONDITION_SERVED_LARGER_KEPT})
 
@@ -184,7 +186,7 @@ def configure_logging(log_path):
     guaranteed to see a leak no matter which module's message carries it (2026-09 PR #100 review, finding 2).
     """
     try:
-        handler = logging.handlers.RotatingFileHandler(log_path, maxBytes=10 * 1024 * 1024, backupCount=3)
+        handler = common.GroupWritableRotatingFileHandler(log_path, maxBytes=10 * 1024 * 1024, backupCount=3)
         fallback_error = None
     except OSError as e:
         handler = logging.StreamHandler()
@@ -235,7 +237,7 @@ def progress_check(csv_pano_log_path):
     Five kinds of damage, two costs - gsv._load_depth_log's list, which this reader mirrors (#189, #203):
     - A malformed row (a line torn by a crash mid-append) is skipped, above, so that pano is re-attempted.
     - A stray '"' is a literal character, because the ledger is read with QUOTE_NONE: the writer never quotes
-      (ids are [A-Za-z0-9_-]; fetched_at is digits and ' ', '-', ':', '.', '+' - never a quote or a comma), so
+      (ids are common.PANO_ID_SHAPE; fetched_at is digits and ' ', '-', ':', '.', '+' - never a quote or a comma), so
       nothing legitimate changes. Under csv's default quoting it opened a field that swallowed every later row,
       future appends included, and the read returned a partial set with no error - every pano after the quote
       read as unattempted, and its permanent downloaded=0 verdict went back to the provider every night - until
@@ -244,8 +246,8 @@ def progress_check(csv_pano_log_path):
       and ended the night): the replacement lands inside one field, so that row either fails the shape check or
       carries an id that matches no pano. Either way that one pano is re-attempted; nothing is written off.
     - A NUL byte - the zero-filled residue a crash most often leaves - is stripped before csv sees it, so it too
-      costs at most its own row. Python 3.10, the production interpreter, raises `line contains NUL` rather than
-      parse such a line; 3.11 accepts it. Stripping makes every version agree.
+      costs at most its own row. Python 3.10 raises `line contains NUL` rather than parse such a line; 3.11
+      accepts it. Stripping makes every version agree.
     - A field longer than csv.field_size_limit() raises csv.Error, deliberately. The callers
       (IMAGE_LEDGER_UNUSABLE_ERRORS, in _read_image_ledger) sit the phase out under `image-ledger-unusable`.
       Returning the rows before the bad line instead would re-request every pano after it - the permanent
@@ -264,8 +266,12 @@ def progress_check(csv_pano_log_path):
     return ledgered_ids, total_processed, total_success, total_processed - total_success
 
 
-def _normalize_pano_records(records):
-    """Coerce pano_id to str at the intake boundary, drop empty/'tutorial' rows, dedupe keeping the first.
+# A module attribute so a test can widen it to reach the defences behind it.
+_PANO_ID_SHAPE = common.PANO_ID_SHAPE
+
+
+def _normalize_pano_records(records, conditions=None):
+    """Coerce pano_id to str at the intake boundary, drop empty/'tutorial'/unsafe rows, dedupe keeping the first.
 
     Numeric (Mapillary) ids otherwise arrive as ints and crash every pano_id[:2] shard slice, and set
     membership against the ledger's string ids silently misses (#46). Centralised so the CSV and webserver
@@ -273,6 +279,7 @@ def _normalize_pano_records(records):
     """
     unique_ids = set()
     kept = []
+    unsafe = []
     for record in records:
         raw = record.get('pano_id')
         # The float-nan case is the JSON path, not the CSV one: Python's json parses a bare NaN literal by
@@ -289,9 +296,22 @@ def _normalize_pano_records(records):
         if not pano_id or pano_id == 'tutorial':
             print("Pano ID is an empty string or is for tutorial")
             continue
+        if not _PANO_ID_SHAPE.fullmatch(pano_id):
+            unique_ids.add(pano_id)
+            unsafe.append(pano_id)
+            continue
         record['pano_id'] = pano_id
         unique_ids.add(pano_id)
         kept.append(record)
+    if unsafe:
+        # Both channels (CLAUDE.md), clipped: the ids are whatever a stranger typed.
+        detail = ("%d pano id(s) that are not a provider id (letters, digits, '_', '-', then optional '.' "
+                  "padding); first: %s" % (len(unsafe), ', '.join('%.80r' % pano_id for pano_id in unsafe[:3])))
+        message = "WARNING - dropped %s. Never fetched, never ledgered." % detail
+        logging.warning(message)
+        print(message)
+        # stdout reaches the night's message only on a night that already fails, so this fails it (#161).
+        note_condition(conditions, CONDITION_PANO_ID_UNSAFE, detail)
     return kept
 
 
@@ -323,7 +343,7 @@ def _parse_has_labels(raw, metadata_csv_path):
                         ', '.join(sorted(_TRUE_SPELLINGS | _FALSE_SPELLINGS))))
 
 
-def fetch_pano_ids_csv(metadata_csv_path):
+def fetch_pano_ids_csv(metadata_csv_path, conditions=None):
     """
     Loads pano metadata from a CSV file (downloaded from the server). Dedupes on pano_id.
     Expected to include the same columns as /adminapi/panos, notably `source`.
@@ -345,7 +365,7 @@ def fetch_pano_ids_csv(metadata_csv_path):
             raise ValueError("%s has no 'pano_id' column; found %r"
                              % (metadata_csv_path, reader.fieldnames))
         records = [_normalize_csv_row(row, metadata_csv_path) for row in reader]
-    return _normalize_pano_records(records)
+    return _normalize_pano_records(records, conditions)
 
 
 def _normalize_csv_row(row, metadata_csv_path):
@@ -364,7 +384,7 @@ def _normalize_csv_row(row, metadata_csv_path):
     return record
 
 
-def fetch_pano_ids_from_webserver(sidewalk_server_fqdn):
+def fetch_pano_ids_from_webserver(sidewalk_server_fqdn, conditions=None):
     """
     Fetch pano metadata from /adminapi/panos on sidewalk_server_fqdn.
 
@@ -397,7 +417,7 @@ def fetch_pano_ids_from_webserver(sidewalk_server_fqdn):
         jsondata = response.json()
 
     # The JSON should carry string ids already; normalising here makes that structural (#46).
-    return _normalize_pano_records(jsondata)
+    return _normalize_pano_records(jsondata, conditions)
 
 
 def select_image_panos(pano_infos, include_all_panos):
@@ -1524,12 +1544,16 @@ def write_log_csv_row(storage_location, fields):
         "log.csv row has %d fields, more than the %d the analyzer parses: %r" \
         % (len(fields), LOG_CSV_FIELD_COUNT, fields)
     row = ",".join(str(f) for f in fields + [''] * (LOG_CSV_FIELD_COUNT - len(fields)))
+    log_path = os.path.join(storage_location, "log.csv")
     try:
-        with open(os.path.join(storage_location, "log.csv"), 'a') as log:
+        with open(log_path, 'a') as log:
+            created = log.tell() == 0
             log.write("\n" + row)
     except BaseException:
         print("Failed to append this run's row to log.csv; it was: %s" % row, file=sys.stderr)
         raise
+    if created:
+        common.make_group_writable(log_path)  # like the ledgers: other lab users' runs append here too
 
 
 def run_scraper_and_log_results(storage_location, image_pano_infos, depth_pano_infos, skip_depth,
@@ -1850,9 +1874,9 @@ def _run_phases(sidewalk_server_fqdn, storage_location, pano_metadata_csv, all_p
 
     try:
         if pano_metadata_csv is not None:
-            pano_infos = fetch_pano_ids_csv(pano_metadata_csv)
+            pano_infos = fetch_pano_ids_csv(pano_metadata_csv, conditions=stop_reasons)
         else:
-            pano_infos = fetch_pano_ids_from_webserver(sidewalk_server_fqdn)
+            pano_infos = fetch_pano_ids_from_webserver(sidewalk_server_fqdn, conditions=stop_reasons)
         # Checked on the list as served, before anything filters it: a renamed `source` would otherwise be
         # reported as an unsupported source per pano. A drifted list goes no further (below).
         schema_drift = _intake_schema_drift(pano_infos)
@@ -1861,7 +1885,9 @@ def _run_phases(sidewalk_server_fqdn, storage_location, pano_metadata_csv, all_p
             pano_infos = []
         # Also read before the filter: a list the FILTER emptied (a Mapillary city without its token, a source
         # this runner does not know) is the filter's condition, already noted by it, and not the server's.
-        served_empty = not pano_infos
+        # Nor a list intake emptied of unsafe ids: that condition already says so.
+        served_empty = not pano_infos and not any(
+            c.get('code') == CONDITION_PANO_ID_UNSAFE for c in stop_reasons.get('conditions', ()))
         pano_infos = filter_supported_sources(pano_infos, conditions=stop_reasons,
                                               require_credentials=store_settings is None)
         image_pano_infos = select_image_panos(pano_infos, all_panos)
@@ -1976,8 +2002,13 @@ def main(argv=None):
     # it prevents is silent - a warning per pano, then no sidecar on precisely the widest images.
     raise_decompression_bomb_ceiling()
 
-    # exist_ok: concurrent city runs (or the operator pre-creating the dir) race on the exists check.
-    os.makedirs(args.s, exist_ok=True)
+    try:
+        os.makedirs(args.s)
+    except FileExistsError:
+        pass  # the operator's folder, or a concurrent run's: its modes are theirs to set
+    else:
+        # Like the shard folders: other lab users can add shards, and they inherit the store's group.
+        common.make_group_writable(args.s)
 
     # scrape.log lives on the pano store next to log.csv, NOT the CWD: cron runs this from whatever directory
     # it likes, so a relative path scatters the log - and every per-pano failure detail - somewhere nobody

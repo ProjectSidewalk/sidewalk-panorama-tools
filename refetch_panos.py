@@ -54,7 +54,6 @@ import csv
 import gzip
 import json
 import logging
-import logging.handlers
 import os
 import random
 import signal
@@ -224,8 +223,8 @@ def configure_logging(log_path):
         handler = logging.StreamHandler()
     else:
         try:
-            handler = logging.handlers.RotatingFileHandler(log_path, maxBytes=10 * 1024 * 1024,
-                                                           backupCount=3)
+            handler = common.GroupWritableRotatingFileHandler(log_path, maxBytes=10 * 1024 * 1024,
+                                                              backupCount=3)
         except OSError as e:
             handler = logging.StreamHandler()
             fallback_error = e
@@ -259,6 +258,11 @@ def read_worklist(path):
             if not pano_id or pano_id in seen:
                 continue
             seen.add(pano_id)
+            if not common.is_pano_id(pano_id):
+                # The id becomes a store path this pass may overwrite.
+                print("WARNING - work-list id %.80r is not a provider id; skipped" % pano_id)
+                logging.warning("work-list id %.80r is not a provider id; skipped", pano_id)
+                continue
             record = {'pano_id': pano_id}
             for key in ('width', 'height'):
                 value = (row.get(key) or '').strip()

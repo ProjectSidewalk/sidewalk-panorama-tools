@@ -18,7 +18,7 @@ crashes — see [Ops](ops.md).
 
 ## Install
 
-Python 3.10 on Ubuntu 22.04 is the supported baseline — that is what CI installs and what production runs.
+Python 3.12 on Ubuntu 24.04 is the supported baseline — that is what CI installs and what production runs.
 Newer Pythons and other Linux distros work; macOS works for development. No Docker, no root, no FUSE
 capabilities.
 
@@ -28,22 +28,35 @@ cd sidewalk-panorama-tools
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt -c constraints.txt
+pip install --no-deps -r requirements-nodeps.txt -c constraints.txt
 ```
 
 `-c constraints.txt` installs the exact versions the production box runs and CI tests
 ([#167](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/167)). The file is that box's
-`pip freeze` on Python 3.10, refreshed by the procedure in
+`pip freeze` on Python 3.12, refreshed by the procedure in
 [Refreshing `constraints.txt`](ops.md#refreshing-constraintstxt). Leave it off to take the latest release of
 everything, which is what a weekly CI job tests, or when a pin has no wheel for your platform or Python. For
 example, numpy 2.2.6 and scipy 1.15.3 publish wheels for CPython 3.10 to 3.13 only, so on 3.14 `-c` means building
-numpy from source. (`pyfrpc` has no 3.14 wheel either way; see below.)
+numpy from source.
+
+**Why two install lines.** `streetlevel` sits alone in `requirements-nodeps.txt` and is installed with
+`--no-deps` ([#237](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/237)). It declares
+`pyequilib`, which requires `torch`, and a normal install pulls in torch, triton and the `nvidia-*`/`cuda-*`
+wheels, none of which anything here imports: master's one-line install measured 4,963 MB of venv, the two lines
+about 291 MB. What `streetlevel` does import is listed in `requirements.txt`, from the measurement in
+[the #237 report](../reports/2026-11-15-streetlevel-no-deps.md). Two side effects are expected, not faults:
+`pip check` exits 1, naming the 7 requirements `streetlevel` declares and never imports, and a later
+`pip install` that changes one of `streetlevel`'s requirements prints a red block that starts `ERROR: pip's
+dependency resolver does not currently take into account...` and names the same 7, then exits 0. Do not install
+what either names: `pyequilib` is the way back to torch ([Deploying](ops.md#deploying) has the check that counts).
 
 Two platform notes:
 
-* **`streetlevel` needs `pyfrpc`**, which publishes manylinux wheels for CPython 3.9–3.13 but no Windows or
-  macOS wheels. On Linux the install is pure wheels; elsewhere pip builds it from the sdist, which needs a C
-  compiler (`apt install python3-dev gcc`, or Xcode command-line tools, or MSVC Build Tools on Windows). Only
-  the depth phase imports it — `--skip-depth` runs fine without it.
+* **No compiler needed.** The install is wheels on Linux, Windows and macOS for CPython 3.10–3.13, except
+  `CoordinatesConverter`, a pure-Python sdist that builds without one. (`pyfrpc`, which needed a compiler off
+  Linux, is no longer installed.) Both phases import `streetlevel`: since #74 the image phase reads photometa
+  through `streetlevel.streetview.api`, and without it falls back to probing tiles; the depth phase does not run
+  and the night reports `depth-unavailable`.
 * **At least 2 GB RAM.** A 16384×8192 pano is 384 MB decoded (`16384 × 8192 × 3` bytes), and low-memory
   machines crash on images that size.
 
@@ -180,7 +193,9 @@ Four things to know before a long run:
   entries in `--run-summary-file`; only `scrape_queue.py` turns them into an exit code. Read the output, or
   pass `--run-summary-file`.
 * **Permissions are the copy's to set.** The runner creates shard folders `2775` (group-writable, setgid;
-  not on Windows), but the city folder itself is a plain `os.makedirs`, and a copy carries the source's modes.
+  not on Windows) and ledgers `664`. A city folder, `log.csv` or log that it creates gets group write added
+  (and setgid, for the folder) to whatever the umask left; one that already existed keeps its modes, and a
+  copy carries the source's.
 
 **Copying the folder to the lab pano store** is enough as it is, because the ledgers hold no paths, host or
 city names. Preserve modification times, since for every blank-stamp row the mtime is the only fetch
@@ -361,8 +376,8 @@ sink fails, how it cuts a backlog night's output to fit, and how to verify a cha
 [Hearing about a bad night](ops.md#hearing-about-a-bad-night).
 
 **The timezone lives in the box, not in the crontab.** The first version of this line carried
-`CRON_TZ=America/Los_Angeles`, which is how cronie (Fedora/RHEL) pins a schedule to a zone — and Ubuntu 22.04
-ships Debian's Vixie cron (`3.0pl1-137ubuntu3`), which silently ignores it. Measured 2026-09-17: eleven nights of
+`CRON_TZ=America/Los_Angeles`, which is how cronie (Fedora/RHEL) pins a schedule to a zone — and Ubuntu
+ships Debian's cron, which silently ignores it. Measured 2026-09-17: eleven nights of
 `queue starting` at `19:00:01` in a `scrape_queue.log` stamped in the box's then-UTC local time, i.e. **noon
 Pacific**, the working day the queue exists to stay out of
 ([#101](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/101)). The fix is
@@ -561,6 +576,7 @@ silenced by it.
 | `served-larger-kept` | **Only while `gsv.KEEP_SERVED_LARGER_ORIGINALS` is on; it ships off** ([#185](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/185) Part 2). One or more GSV panos Google serves larger than the app's frame were kept at Google's frame as `<pano_id>.native` beside an app-frame `<pano_id>.jpg`, or had that copy rebuilt from an original on disk. The pano is ledgered, so it fires once per pano; the app's record is wrong. The detail names the first pano, and the run summary carries the count as `served_larger_kept`. Not in the `frame-disagreement` count. It also fires, **every run**, for a pano Google no longer serves at all while a `<pano_id>.native` that no copy can be made from sits beside it (`gsv.KeptOriginalRetiredError`, never ledgered): its own end-of-phase line and its own half of the detail (`N retired pano(s) beside a kept original ...; first: <pano_id>.native`), not in `served_larger_kept`, and counted as an answer (Google answered), so neither field 20 nor `images-no-success` counts it | [ops: a pano kept at a larger frame](ops.md#a-gsv-pano-kept-at-a-larger-frame-than-the-app-records) |
 | `image-ledger-unusable` | `pano_id_log.csv` could not be read or parsed (a field over `csv.field_size_limit()`, [#203](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/203)); the image phase, or the store pull, sat the run out without attempting a pano, and fields 7–11 of the `log.csv` row are blank. The depth phase is unaffected. A bad byte, a NUL or a stray quote costs one row and is not this | [ops: repairing the image ledger](ops.md#repairing-an-image-ledger-the-phase-cannot-read) |
 | `incomplete-on-disk` | A `.jpg` the image phase or the store pull found on disk with no ledger row is not a whole JPEG (it failed the end-of-image check and a full decode, [#239](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/239)). It was not ledgered and was left in place, and it is counted in field 9; the detail is the count and the first path. It recurs every run until someone acts | [ops: a stored file that is not a whole JPEG](ops.md#a-stored-file-that-is-not-a-whole-jpeg) |
+| `pano-id-unsafe` | Ids in the pano list that are not a provider id (`downloaders.common.PANO_ID_SHAPE`: letters, digits, `_`, `-`, then optional `.` padding) were dropped before any fetch or ledger write: the id becomes a path on the store, and the app stores whatever a browser sent. No floor, since production held none on 2026-11-23. Recurs nightly until the `pano_data` row is deleted (a probe) or the shape is widened (a new id form) | `scrape.log`'s `dropped` line |
 | `pano-list-empty` | The pano list was empty as served (a list the source filter emptied is that filter's condition instead) for a store whose ledgers show it has scraped before | the server's `/adminapi/panos` |
 | `no-run-summary` | *(the queue's own)* An `ok` run left no readable run summary, so its conditions are unknown — a check that did not run has not passed. Also what an operator's own `--run-summary-file` after `--` produces, so do not pass one through the queue | [Extra passes](#extra-passes) |
 | `conditions-unreadable` | *(the queue's own)* The summary's `conditions` was present but not a list of objects with a non-blank string `code`. (An unknown code is kept, with its whitespace collapsed to single spaces, so a newer runner can still fail the night on one line.) | — |
@@ -749,12 +765,7 @@ the form above, and drop the `id_rsa` that used to be baked into the image. Flag
 Nothing about the store's on-disk layout changes, so a store the image has been writing to since 2022 is
 picked up as-is.
 
-**Done on the production box 2026-09-01**, and three things about it are worth passing on.
-
-The old host could not be migrated in place. Its Python was **3.5** (Ubuntu 16.04), and the image it was
-actually running carried **3.8** — that image was built from the `ubuntu:20.04` Dockerfile this repo shipped
-until Aug 2026, not the `ubuntu:22.04` one that was eventually deleted. Both sit below this page's 3.10
-baseline, so the move had to be to a new machine rather than a new virtualenv on the old one.
+**Done on the production box 2026-09-01**, and two things about it are worth passing on.
 
 The per-flag promise above held, but **the sizing did not transfer** — and the retired crontab was not what this
 page recommends. Every city carried `--max-runtime 1320` and no `--min-depth-runtime` at all, against the
@@ -795,8 +806,9 @@ The tile mechanics - the fan-out, the two-tile probe, the frame check, the stitc
 of Google's refusals - are the installable module `sidewalk_panorama_tools.gsv_tiles`
 ([#222](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/222) step 2), which a project
 outside this repo can pin and compose itself
-([Fetching a GSV panorama](geometry.md#fetching-a-gsv-panorama--sidewalk_panorama_toolsgsv_tiles)). What
-follows about verdicts, refusals and the latch is this scraper's policy around it.
+([Fetching a GSV panorama](geometry.md#fetching-a-gsv-panorama--sidewalk_panorama_toolsgsv_tiles)); since 1.3.0
+a consumer has the one call `fetch_equirect` there, while this scraper keeps composing the pieces with its
+ledgers. What follows about verdicts, refusals and the latch is this scraper's policy around it.
 
 If photometa is unavailable, or says the pano is gone, the older two-tile probe picks the zoom instead (a
 fully black tile at both zoom 5 and zoom 3, **on a 200**, means there is no imagery — still the only evidence

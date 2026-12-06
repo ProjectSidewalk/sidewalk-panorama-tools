@@ -1095,6 +1095,9 @@ class TestTheDepthPhaseNotesItsConditions:
         assert condition_codes(stop_reasons) == [gsv.DEPTH_CONDITION_UNAVAILABLE]
         out = capsys.readouterr().out
         assert 'WARNING' in out and 'streetlevel' in out
+        # The remedy it names must reinstall streetlevel (#237): requirements.txt no longer lists it, so
+        # "reinstall requirements.txt" alone would leave the depth phase off.
+        assert 'requirements-nodeps.txt' in out and '--no-deps' in out, out
         assert any(r.levelno == logging.ERROR and 'streetlevel' in r.getMessage() for r in caplog.records)
 
     def test_scattered_errors_before_a_budget_stop_are_not_a_condition(self, tmp_path, fake_streetview,
@@ -1178,7 +1181,7 @@ class TestADamagedLedgerNeverCrashesTheRun:
         assert condition_codes(stop_reasons) == []
 
     def test_a_nul_byte_costs_one_row_under_python_3_10_csv(self, tmp_path, fake_streetview, csv_refuses_nul):
-        """A run of NULs is the most familiar crash residue, and on 3.10 - production - csv raised on it, so the
+        """A run of NULs is the most familiar crash residue, and on Python 3.10 csv raised on it, so the
         phase sat out every night (#189 review). Stripped, it costs its own row: no condition, one request."""
         storage = str(tmp_path)
         write_ledger_bytes(storage, b'pano_id,status\r\nbbbbbb,saved\r\naaaa\x00\x00\x00\x00\r\n'

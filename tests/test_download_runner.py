@@ -737,7 +737,7 @@ def test_run_writes_evidence_row_when_fetch_raises(tmp_path, monkeypatch):
     storage = tmp_path / 'storage'
     storage.mkdir()
 
-    def fetch_boom(sidewalk_server_fqdn):
+    def fetch_boom(sidewalk_server_fqdn, conditions=None):
         raise RuntimeError('webserver down')
 
     monkeypatch.setattr(module, 'fetch_pano_ids_from_webserver', fetch_boom)
@@ -1104,6 +1104,34 @@ class TestNumericPanoIds:
         assert [record['pano_id'] for record in kept] == ['123', 'abc']
         assert all(isinstance(record['pano_id'], str) for record in kept)
 
+    @pytest.mark.parametrize('bad', ['../1234567890', 'ab/../../1234567890', '..', '.hidden', 'a/b', 'a\\b',
+                                     '1234567890?x=1', 'abc def', 'abc\ndef', 'abc.def'])
+    def test_normalize_pano_records_drops_ids_that_are_not_a_provider_id(self, bad, capsys, caplog):
+        """'../<real id>' fetched the real image and wrote it above the city's folder. Dropped, on both channels."""
+        with caplog.at_level(logging.WARNING):
+            kept = DownloadRunner._normalize_pano_records([{'pano_id': bad}, {'pano_id': bad}, {'pano_id': 'ok-_1'}])
+
+        assert [record['pano_id'] for record in kept] == ['ok-_1']
+        assert 'dropped 1 pano id(s)' in capsys.readouterr().out
+        assert 'dropped 1 pano id(s)' in caplog.text
+
+    def test_a_dropped_id_is_a_run_condition_with_no_floor(self):
+        """The night's message is sent only on failure, so a warning alone would skip a new id form unseen."""
+        summary = {}
+        DownloadRunner._normalize_pano_records([{'pano_id': '../x'}, {'pano_id': 'ok'}], summary)
+        assert [c['code'] for c in summary['conditions']] == [DownloadRunner.CONDITION_PANO_ID_UNSAFE]
+        assert "'../x'" in summary['conditions'][0]['detail']
+
+        clean = {}
+        DownloadRunner._normalize_pano_records([{'pano_id': 'ok'}], clean)
+        assert 'conditions' not in clean
+
+    @pytest.mark.parametrize('good', ['-0BIbaGbb6Ao2ctRBhyX9w', '1234567890', '0a1b2c3d-0000-4000-8000-00000000abcd',
+                                      'CAoSLEFGMVFpcE5fabc..'])
+    def test_normalize_pano_records_keeps_every_source_alphabet(self, good, capsys):
+        assert DownloadRunner._normalize_pano_records([{'pano_id': good}]) == [{'pano_id': good}]
+        assert capsys.readouterr().out == ''
+
     def test_numeric_ids_reach_the_downloader_as_strings(self, monkeypatch, tmp_path):
         """The network-free stand-in for the production crash: the shard slice pano_id[:2] in every
         downloader raises TypeError on an int. The recording stub replaces the code that would slice, so the
@@ -1159,6 +1187,50 @@ class TestLedgerHygiene:
         storage, _ = call_main(monkeypatch, tmp_path, GSV_CSV_ROWS)
 
         assert os.stat(storage / 'pano_id_log.csv').st_mode & 0o777 == 0o664
+
+    @posix_only
+    def test_a_new_city_folder_and_its_run_logs_get_group_write(self, monkeypatch, tmp_path, umask_077):
+        """A city this run creates is open to the rest of the lab (#247). Bits are added to what the umask
+        left, so "other" stays shut out here."""
+        storage, _ = call_main(monkeypatch, tmp_path, GSV_CSV_ROWS)
+
+        assert os.stat(storage).st_mode & 0o7777 == 0o2770
+        assert os.stat(storage / 'log.csv').st_mode & 0o777 == 0o660
+        assert os.stat(storage / 'scrape.log').st_mode & 0o777 == 0o660
+
+    @posix_only
+    def test_an_existing_city_folder_keeps_its_modes_and_its_new_log_stays_private(self, monkeypatch, tmp_path,
+                                                                                    umask_077):
+        """An operator's pre-made folder is theirs. The group cannot rotate a log inside it, so the log is
+        not opened up to them either (#247)."""
+        (tmp_path / 'storage').mkdir()
+        os.chmod(tmp_path / 'storage', 0o750)
+
+        storage, _ = call_main(monkeypatch, tmp_path, GSV_CSV_ROWS)
+
+        assert os.stat(storage).st_mode & 0o7777 == 0o750
+        assert os.stat(storage / 'scrape.log').st_mode & 0o777 == 0o600
+
+    @posix_only
+    def test_an_existing_log_csv_keeps_its_modes(self, tmp_path, umask_077):
+        (tmp_path / 'log.csv').write_text('\nan earlier run')
+        os.chmod(tmp_path / 'log.csv', 0o600)
+
+        DownloadRunner.write_log_csv_row(str(tmp_path), ['2026-08-06 01:00:00', 1, 2])
+
+        assert os.stat(tmp_path / 'log.csv').st_mode & 0o777 == 0o600
+
+    def test_refused_chmods_do_not_take_the_run_down(self, monkeypatch, tmp_path):
+        """Every mode this run sets is a courtesy to the next account; none may cost the night (#247)."""
+        def denied(*args, **kwargs):
+            raise PermissionError(1, 'Operation not permitted')
+        monkeypatch.setattr(os, 'chmod', denied)
+
+        storage, calls = call_main(monkeypatch, tmp_path, GSV_CSV_ROWS)
+
+        assert calls
+        assert (storage / 'log.csv').read_text().strip()
+        assert (storage / 'scrape.log').exists()
 
     def test_a_failed_chmod_does_not_take_the_phase_down(self, monkeypatch, tmp_path):
         """Losing the exists()/open() race to another user's run means chmod'ing a file we don't own. The
@@ -1559,7 +1631,7 @@ class TestTheLogTimestampSaysWhichClockItIsOn:
         storage = tmp_path / 'storage'
         storage.mkdir()
 
-        def explode(_fqdn):
+        def explode(_fqdn, conditions=None):
             raise requests.exceptions.ConnectionError('no network')
 
         monkeypatch.setattr(DownloadRunner, 'fetch_pano_ids_from_webserver', explode)
@@ -3376,6 +3448,16 @@ class TestAnEmptyPanoListForACityWithHistoryFailsTheNight:
         assert summary_codes(tmp_path) == [DownloadRunner.CONDITION_MAPILLARY_TOKEN]
         assert '/adminapi/panos' not in capsys.readouterr().out
 
+    def test_a_list_intake_emptied_of_unsafe_ids_is_that_condition_only(self, monkeypatch, tmp_path, capsys):
+        """The server served panos and intake dropped them: `pano-list-empty` would blame a server that is fine."""
+        self.seed(tmp_path, 'pano_id_log.csv', 'pano_id,downloaded\nsomePano,1\n')
+
+        call_main(monkeypatch, tmp_path, '../somePano,16384,8192,47.6,-122.3,180.0,0.0,gsv,True\n',
+                  '--run-summary-file', str(tmp_path / 'summary.json'))
+
+        assert summary_codes(tmp_path) == [DownloadRunner.CONDITION_PANO_ID_UNSAFE]
+        assert '/adminapi/panos' not in capsys.readouterr().out
+
     def test_a_list_with_no_labelled_pano_is_not_empty(self, monkeypatch, tmp_path):
         """Without --all-panos the image list is the labelled panos only, and a hand run over a city with
         none left has an empty image list over a served one. The server served panos; nothing is wrong."""
@@ -3713,7 +3795,7 @@ class TestAPanoListWhoseSchemaMovedIsNotScraped:
     """
 
     def run_with(self, monkeypatch, tmp_path, records):
-        monkeypatch.setattr(DownloadRunner, 'fetch_pano_ids_csv', lambda path: [dict(r) for r in records])
+        monkeypatch.setattr(DownloadRunner, 'fetch_pano_ids_csv', lambda path, conditions=None: [dict(r) for r in records])
         return call_main(monkeypatch, tmp_path, GSV_CSV_ROWS, '--run-summary-file', str(tmp_path / 'summary.json'))
 
     def records(self, count, lacking=0, drop='source'):
@@ -3852,8 +3934,9 @@ class TestAPanoListWhoseSchemaMovedIsNotScraped:
                 DownloadRunner.CONDITION_FRAME_DISAGREEMENT,
                 DownloadRunner.CONDITION_EDGE_BAND, DownloadRunner.CONDITION_IMAGE_LEDGER,
                 DownloadRunner.CONDITION_INCOMPLETE_ON_DISK,
-                DownloadRunner.CONDITION_SERVED_LARGER_KEPT} < DownloadRunner.RUN_CONDITIONS
-        assert len(DownloadRunner.RUN_CONDITIONS) == 15
+                DownloadRunner.CONDITION_SERVED_LARGER_KEPT,
+                DownloadRunner.CONDITION_PANO_ID_UNSAFE} < DownloadRunner.RUN_CONDITIONS
+        assert len(DownloadRunner.RUN_CONDITIONS) == 16
 
 
 class TestFrameRefusalsAreCountedAndFailTheNight:
@@ -4513,7 +4596,7 @@ class TestAStopBeforeThePhasesStillWritesTheRow:
         stub_probe(monkeypatch, pick_zoom=-1)
         stub_photometa(monkeypatch, gone=True)
         records = [{'pano_id': 'gsvPano%04d' % i, 'source': 'gsv', 'has_labels': True} for i in range(5)]
-        monkeypatch.setattr(DownloadRunner, 'fetch_pano_ids_csv', lambda path: [dict(r) for r in records])
+        monkeypatch.setattr(DownloadRunner, 'fetch_pano_ids_csv', lambda path, conditions=None: [dict(r) for r in records])
         csv_path = tmp_path / 'panos.csv'
         csv_path.write_text(CSV_HEADER)
         storage = tmp_path / 'storage'
@@ -4626,7 +4709,7 @@ class TestADamagedDepthLedgerDoesNotCostTheImagePhase:
 class TestADamagedImageLedger:
     """#203, the image-ledger twin of #189. progress_check read pano_id_log.csv with the platform encoding, csv's
     default quoting and no NUL handling, and ImageLedger called it with no guard before the image loop - so one
-    undecodable byte, one NUL (on 3.10, production's interpreter), a stray quote grown past the field limit or an
+    undecodable byte, one NUL (on Python 3.10), a stray quote grown past the field limit or an
     over-long field ended the night, every night until someone hand-edited the file. The first four now cost one
     row each; the fifth sits the image phase out under `image-ledger-unusable`, leaving the file untouched.
 
@@ -4687,7 +4770,7 @@ class TestADamagedImageLedger:
         assert (total, success, failure) == (2, 1, 1)
 
     def test_a_nul_costs_its_row_only_on_this_interpreter(self, tmp_path):
-        """No emulation: discriminates on CI's 3.10 only, where the NUL is real."""
+        """No emulation: discriminates on Python 3.10 only, where the NUL is real."""
         path = self.ledger(tmp_path, b'aa0001,1,\n\0\0\0\0\naa0003,0,\n')
 
         assert DownloadRunner.progress_check(path)[0] == {'aa0001', 'aa0003'}
@@ -5060,6 +5143,8 @@ class TestStoreMode:
 
     def test_an_id_the_batch_cannot_carry_is_counted_failed_and_never_sent(self, monkeypatch, tmp_path, caplog):
         bad = 'bad*panoAAAAAAAAAAAAAA'
+        # Intake drops this id first; widened here so the batch's own refusal is what runs.
+        monkeypatch.setattr(DownloadRunner, '_PANO_ID_SHAPE', re.compile('.+'))
         run = StoreRun(monkeypatch, tmp_path, jpgs(STORE_IDS[:1]))
         with caplog.at_level(logging.WARNING):
             run.main(store_csv_rows([STORE_IDS[0], bad]))
@@ -5080,6 +5165,8 @@ class TestStoreMode:
         """Store mode ledgers no permanent verdict, so every pano it failed to place tonight - absent,
         truncated, an id the batch cannot carry - is transient and retried next run: its field 20 (#182)."""
         bad = 'bad*panoAAAAAAAAAAAAAA'
+        # Intake drops this id first; widened here so the batch's own refusal is what runs.
+        monkeypatch.setattr(DownloadRunner, '_PANO_ID_SHAPE', re.compile('.+'))
         run = StoreRun(monkeypatch, tmp_path, jpgs([STORE_IDS[0], STORE_IDS[2]]))
         monkeypatch.setenv('FAKE_SFTP_TRUNCATE', STORE_IDS[2] + '.jpg')
         run.main(store_csv_rows(STORE_IDS + [bad]))
@@ -5203,6 +5290,8 @@ class TestStoreMode:
 
     def test_a_depth_id_the_batch_cannot_carry_is_counted_not_sent(self, monkeypatch, tmp_path):
         bad = 'bad*panoAAAAAAAAAAAAAA'
+        # Intake drops this id first; widened here so the batch's own refusal is what runs.
+        monkeypatch.setattr(DownloadRunner, '_PANO_ID_SHAPE', re.compile('.+'))
         run = StoreRun(monkeypatch, tmp_path, jpgs(STORE_IDS[:1]))
         run.main(store_csv_rows([STORE_IDS[0], bad]), '--with-depth')
         assert run.fields()[12:16] == ['0', '2', '0', '2']

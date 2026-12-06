@@ -12,7 +12,7 @@ So this lives outside tests/ and is the one thing here that talks to a deploymen
 
   python3 check_cvmetadata_schema.py --host sidewalk-sea.cs.washington.edu
 
-It exits 0 when every field CropRunner needs is served, 1 naming the ones that are not, 2 on a usage error
+It exits 0 when every field CropRunner requires or records is served, 1 naming the ones that are not, 2 on a usage error
 (no host, or a URL where a bare FQDN belongs), and 3 when the deployment could not be read at all - a check
 that did not run has not passed. Under cron, nonzero is the whole interface: mail-on-failure is the
 unattended path to a human, the same one log_analyzer uses (and on a host with no MTA it reaches the box
@@ -21,7 +21,9 @@ and stops there - see docs/api-fields.md).
 Three properties are load-bearing, and each is the failure mode of the obvious implementation:
 
   - **The required list is read off CropRunner, never restated.** Two copies drift silently, which is the
-    bug. REQUIRED_LABEL_COLUMNS and LABEL_TYPE_COLUMNS are imported and asked at call time.
+    bug. REQUIRED_LABEL_COLUMNS, LABEL_TYPE_COLUMNS and PROVENANCE_FIELDS are imported and asked at call
+    time. The last three names stop no crop when they go, but a crop cut without them carries no source,
+    credit or licence into a dataset (#111), which is the same silent failure one step downstream.
   - **A field the server ADDS is not a failure.** Servers add fields; a check that cried wolf on that would
     be muted within a month, and a muted tripwire is worse than none. Only a field the cropper needs and no
     longer receives fails the run. New fields are still printed, because an addition is often the first
@@ -65,6 +67,9 @@ USER_AGENT = 'sidewalk-panorama-tools cvMetadata schema check'
 
 EXIT_OK = 0
 EXIT_MISSING_FIELDS = 1
+# Exit 1 covers both kinds of missing field - one the cropper cannot run without, and a provenance field
+# it records for every crop. The report's FAIL line says which; cron only needs "nonzero".
+#
 # argparse's own usage error, and ours. resolve_host used bare sys.exit('<message>'), which exits 1 - the
 # same code as "a required field is gone", so an operator pasting a URL into --host, or a crontab line
 # with no --host at all, read exactly like the upstream rename this exists to catch.
@@ -90,22 +95,30 @@ class _Incomplete(Exception):
     """Internal: the prefix read so far may still become a record. Never leaves this module."""
 
 
-class Comparison(namedtuple('Comparison', ['served', 'missing', 'missing_groups', 'not_required'])):
+class Comparison(namedtuple('Comparison',
+                            ['served', 'missing', 'missing_groups', 'missing_provenance', 'not_required'])):
     """One verdict about one deployment's field set.
 
     served          the field names the endpoint sent, in the order it sent them
     missing         required fields that are absent - each one fails the run
     missing_groups  either/or groups with no member present (the label type pair) - each fails the run
+    missing_provenance  provenance fields that are absent (source, copyright, license) - each fails the
+                    run: the cropper still cuts, and every crop's manifest row goes out empty
     not_required    fields served that CropRunner does not REQUIRE (it may still read some of
                     them - pano_width through _metadata_dims). Information only, NEVER a failure.
     """
 
     @property
-    def ok(self):
-        """True only when nothing REQUIRED is absent. Note what is not consulted: `not_required`. Whether the
-        server added a field is not part of this answer, and writing it in here is the one edit that turns
-        the tripwire into the boy who cried wolf."""
+    def readable(self):
+        """True when the cropper can cut from this deployment at all, whatever its crops then lack."""
         return not self.missing and not self.missing_groups
+
+    @property
+    def ok(self):
+        """True only when nothing the cropper requires or records is absent. Note what is not consulted:
+        `not_required`. Whether the server added a field is not part of this answer, and writing it in here
+        is the one edit that turns the tripwire into the boy who cried wolf."""
+        return self.readable and not self.missing_provenance
 
 
 def required_fields():
@@ -127,6 +140,12 @@ def required_field_groups():
     return (tuple(CropRunner.LABEL_TYPE_COLUMNS),)
 
 
+def provenance_fields():
+    """The fields the cropper copies into each crop's provenance row (#111), asked of CropRunner at call
+    time for required_fields()' reason. Served by cvMetadata since SidewalkWebpage#5990 (v11.21.0)."""
+    return tuple(CropRunner.PROVENANCE_FIELDS)
+
+
 def compare_served_fields(served):
     """Compare what a deployment serves against what CropRunner requires.
 
@@ -137,12 +156,14 @@ def compare_served_fields(served):
     """
     served = list(served)
     present = set(served)
-    groups = required_field_groups()
-    missing = [field for field in required_fields() if field not in present]
+    required, groups, provenance = required_fields(), required_field_groups(), provenance_fields()
+    missing = [field for field in required if field not in present]
     missing_groups = [group for group in groups if not any(field in present for field in group)]
-    reads = set(required_fields()).union(*(set(group) for group in groups)) if groups else set(required_fields())
+    missing_provenance = [field for field in provenance if field not in present]
+    reads = set(required).union(provenance, *(set(group) for group in groups))
     not_required = [field for field in served if field not in reads]
-    return Comparison(served=served, missing=missing, missing_groups=missing_groups, not_required=not_required)
+    return Comparison(served=served, missing=missing, missing_groups=missing_groups,
+                      missing_provenance=missing_provenance, not_required=not_required)
 
 
 def record_fields(text):
@@ -269,7 +290,13 @@ def report(fqdn, comparison):
     for group in comparison.missing_groups:
         print('MISSING: CropRunner needs one of %s and %s serves none of them '
               '(CropRunner.LABEL_TYPE_COLUMNS)' % (', '.join(repr(f) for f in group), fqdn))
-    print('FAIL: the cropper cannot read this deployment. See docs/api-fields.md.')
+    for field in comparison.missing_provenance:
+        print('MISSING: CropRunner records %r for every crop and %s does not serve it, so crops cut from '
+              'it carry no %s (CropRunner.PROVENANCE_FIELDS)' % (field, fqdn, field))
+    if not comparison.readable:
+        print('FAIL: the cropper cannot read this deployment. See docs/api-fields.md.')
+    else:
+        print('FAIL: crops cut from this deployment would lose their provenance. See docs/api-fields.md.')
     return EXIT_MISSING_FIELDS
 
 

@@ -34,6 +34,7 @@ import downscale_panos  # noqa: E402
 import refetch_panos as rp  # noqa: E402
 from downloaders import common, gsv  # noqa: E402
 from sidewalk_panorama_tools import gsv_tiles
+from conftest import posix_only  # noqa: E402
 from test_gsv_stitcher import BLACK_BODY, IMAGERY_BODY, canned_cbk, cbk_query  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fixtures', 'tiles')
@@ -141,6 +142,13 @@ class TestReadWorklist:
         path = self.write(tmp_path / 'w.csv', ['abc,13312,6656'])
 
         assert rp.read_worklist(path) == [{'pano_id': 'abc', 'width': 13312, 'height': 6656}]
+
+    def test_an_id_that_is_not_a_provider_id_is_skipped_aloud(self, tmp_path, capsys):
+        """The id becomes a store path this pass may overwrite."""
+        path = self.write(tmp_path / 'w.csv', ['../abc,13312,6656', 'abc,13312,6656'])
+
+        assert rp.read_worklist(path) == [{'pano_id': 'abc', 'width': 13312, 'height': 6656}]
+        assert 'not a provider id' in capsys.readouterr().out
 
     def test_it_reads_a_gzipped_worklist(self, tmp_path):
         path = self.write(tmp_path / 'w.csv.gz', ['abc,13312,6656'], gz=True)
@@ -1413,6 +1421,15 @@ class TestTheCommandLineSurface:
         assert counts['replaced'] == 1
         assert open(stored, 'rb').read() != before
         assert not os.path.exists(os.path.join(str(tmp_path), rp.MEASUREMENTS_FILENAME))
+
+    @posix_only
+    def test_a_new_refetch_log_gets_group_write(self, tmp_path, umask_077):
+        """Like scrape.log: the next lab account to run a repair appends to the same file (#247)."""
+        os.chmod(tmp_path, 0o2770)
+
+        rp.configure_logging(os.path.join(str(tmp_path), rp.LOG_FILENAME))
+
+        assert os.stat(tmp_path / rp.LOG_FILENAME).st_mode & 0o777 == 0o660
 
     def test_logging_lands_on_the_store_not_the_cwd(self, tmp_path):
         """Same reason DownloadRunner puts scrape.log on the store: under cron the CWD is wherever the

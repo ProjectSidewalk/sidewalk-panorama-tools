@@ -117,7 +117,8 @@ first width that warns.
   * **The latch** is `sidewalk-width-ceiling-alarmed` in the system temp directory, or `--width-alarm-latch
     PATH`. It is on local disk, beside the depth block latch, because a wider frame is a fact about Google
     rather than one city: a per-city latch would alarm once per city. Its content is the UTC time of the first
-    sighting, and it is never rewritten.
+    sighting, and it is never rewritten. A reboot removes it, and so does Ubuntu 24.04's `/tmp` cleanup once it
+    is 30 days old; the next sighting then alarms again.
   * **Delete it to re-arm** — after acting on an alarm, say, so the next change reaches you too.
   * **A latch that cannot be written fails every run** that sees a wide frame, with the path in `scrape.log`:
     a latch nobody can write must not swallow the one alarm it exists for.
@@ -1110,7 +1111,7 @@ city stays `ok`, but the queue exits 1 and the night's message carries one line 
 | `WARNING - Google refused 3 GSV panos in a row (HTTP 429)` earlier in the same run, then the latch line above | `depth-stood-down` | The **image phase's** push-back breaker tripped and set the latch itself ([below](#when-google-pushes-back-on-the-image-phase)). Unlike the other rows the city does not stay `ok`: the trip puts `gsv` in the tripped set, so it exits 1 and is booked `failed`. | As for the row above: the same host, the same refusal, seen from the tile endpoint instead. |
 | `WARNING - the depth phase stopped early after 25 consecutive failures (…)`, or `WARNING - the depth phase ran out of budget during N consecutive failures (… network; ended_on_budget)` | `depth-breaker` | 25 transient failures in a row, or, with `ended_on_budget` in the brackets, at least 5 network failures in a row still going when the budget stopped the phase (#177). The second is the shape a prompt failure takes inside a 12-minute slot: a Google 5xx storm (about 30 s per failure), a refused connection or a DNS error. A **timeout-shaped** outage (photometa blackholed, no answer at all) costs up to ~211 s per failure, reaches about 4 failures in a slot and stays below the floor of 5, so it is **not** booked and raises no condition; a full outage usually still alarms through the image phase (`images-no-success`), but a photometa-only blackhole does not. The breakdown in brackets says whether they were the store or the network. Either way the depth stop is `consecutive-failures`, so the depth phase does not earn the city an extra pass that night; an image-phase budget stop (`image_stop: max-runtime`) in the same run still does, by design. Neither one latches. | `storage` dominant: the store is full or unmounted. `network`/`unexpected`: look at the last error before blaming Google. `ended_on_budget`: check this host's network, then Google's status. A last error reading `too many 50x error responses` (urllib3 writes the actual status, e.g. `too many 503 error responses`) is Google's outage, not a refusal. |
 | `WARNING - cannot read the depth ledger` / `cannot write the depth ledger` | `depth-ledger-unusable` | `depth_log.csv` could not be opened **or parsed**: an I/O error, or a field longer than `csv.field_size_limit()` (131,072 characters by default), which is what a crash that wrote junk into the file looks like ([#189](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/189)). The phase sat the run out rather than re-request the whole corpus against a sick store; the image phase ran as usual. One undecodable byte or a run of NULs is not this, on any Python version: it costs that one row, and that pano is re-checked (one request only if the row was `unavailable`; a `saved` one re-ledgers from its artifact). | `cannot write`, or `cannot read` with an OS error: check the mount and the file's permissions. `cannot read` with `field larger than field limit`: [repair the ledger by hand](#repairing-a-ledger-the-phase-cannot-read). Nothing repairs it for you, so the condition recurs every night until you do. |
-| `WARNING - streetlevel is not importable` | `depth-unavailable` | The interpreter the runner ran under cannot import `streetlevel`: a missing or half-written install. | Reinstall `requirements.txt` into `.venv` (see [Deploying](#deploying)). |
+| `WARNING - streetlevel is not importable` | `depth-unavailable` | The interpreter the runner ran under cannot import `streetlevel`: a missing or half-written install. | Reinstall `requirements.txt`, then `requirements-nodeps.txt` with `--no-deps`, into `.venv` (see [Deploying](#deploying)). |
 
 The latch is a file in the system temp directory, **not on the store** — it records this host's standing
 with Google, and the storage directory a run is given belongs to a single city. `--depth-block-latch PATH`
@@ -1527,12 +1528,16 @@ The split goes to stdout and `scrape.log`. The analyzer's stats line puts it in 
 
 ## Operating the production host
 
-The nightly scrape runs on one small cloud instance (Ubuntu 22.04 / Python 3.10, the CI baseline) with the repo
-at `/srv/sidewalk-panorama-tools` on `master`, its virtualenv at `.venv`, the pano store sshfs-mounted at
+The nightly scrape runs on one small cloud instance (Ubuntu 24.04 / Python 3.12, the CI baseline) with the repo
+at `/srv/sidewalk-panorama-tools` on `master`, its virtualenv at `.venv` (a symlink:
+[Rebuilding the venv](#rebuilding-the-venv)), the pano store sshfs-mounted at
 `/mnt/panostore` by a systemd mount unit, the city manifest at `/etc/sidewalk/cities.csv`, and the one crontab
 line from [Nightly deployment](downloader.md#nightly-deployment). Which instance, its addresses and who holds
 which key are deliberately **not** here; they live in the team's private planning repo, next to the rest of the
 account-level detail.
+
+The crontab line calls a bare `aws`, and cron's `PATH` is `/usr/bin:/bin`. Ubuntu 24.04 has no `awscli` package,
+so AWS CLI v2 is installed with Amazon's installer and `--bin-dir /usr/bin`.
 
 ### Deploying
 
@@ -1545,24 +1550,47 @@ git status --short                                     # must be empty: a local 
 before=$(git rev-parse HEAD)
 git pull --ff-only
 git log --oneline -1                                   # what is live now
-git diff --stat "$before" HEAD -- requirements.txt constraints.txt   # non-empty -> .venv/bin/pip install -r requirements.txt -c constraints.txt
+git diff --stat "$before" HEAD -- requirements.txt requirements-nodeps.txt constraints.txt   # non-empty -> both installs:
+#   .venv/bin/pip install -r requirements.txt -c constraints.txt
+#   .venv/bin/pip install --no-deps -r requirements-nodeps.txt -c constraints.txt
+diff <(.venv/bin/pip freeze | sort -f) <(grep -v '^#' constraints.txt | grep . | sort -f)   # must print nothing (see below)
 .venv/bin/python -m py_compile DownloadRunner.py scrape_queue.py downloaders/*.py
 .venv/bin/python -c "import DownloadRunner, scrape_queue, cron_notify"
+.venv/bin/python -c "from streetlevel import streetview"
 ```
 
 The order matters twice: the requirements check comes *before* the import check, because a new dependency
 fails the import first and reads as a broken deploy; and it diffs against a captured SHA rather than `HEAD@{1}`,
 because a pull that brought nothing leaves `HEAD@{1}` pointing at the deploy before, so the diff would report the
-previous deploy's changes again. The install takes `-c constraints.txt` so the box gets the versions CI tested
-([Refreshing `constraints.txt`](#refreshing-constraintstxt)). It is never `-U`: an upgrade is a change to the
+previous deploy's changes again. The installs are two lines, in that order: `requirements.txt`, then
+`streetlevel` alone from `requirements-nodeps.txt` with `--no-deps`, so that the torch and CUDA wheels it declares
+stay off the box ([#237](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/237)). `constraints-ci.txt` is not in the diff:
+the box never reads it. Both take `-c constraints.txt` so the box gets the versions CI tested
+([Refreshing `constraints.txt`](#refreshing-constraintstxt)). Neither is ever `-U`: an upgrade is a change to the
 pins, made in a PR and tested by CI, not something the box picks up from PyPI on its own.
+
+The `diff` is the check that the installs did what they should: since #237 the venv's `pip freeze` is exactly
+`constraints.txt`, so it prints nothing. A line marked `<` is a package the venv has and the pins do not (a
+`streetlevel` installed without `--no-deps` brings `pyequilib`, `torch` and the CUDA wheels back that way); `>`
+is a pin the venv lacks or holds at another version (line 2 run without `-c` installs a newer `streetlevel`). The
+last line catches
+the one mistake the freeze cannot show as clearly, `streetlevel` missing because line 2 was not run.
+
+**An install that changes a pin `streetlevel` also requires prints a red `ERROR:` block and exits 0.** Since #237,
+moving the pin of `aiohttp`, `requests`, `numpy`, `pillow`, `pyproj`, `scipy`, `pyexiv2` or either converter makes
+pip print `ERROR: pip's dependency resolver does not currently take into account all the packages that are
+installed...`, then `streetlevel 0.12.11 requires cython, which is not installed.` and the same for `protobuf`,
+`pycryptodome`, `pyequilib`, `pyfrpc`, `pytest` and `pytest-asyncio`, then `Successfully installed`. That is
+expected and not a failed check: those 7 are never imported. **Do not install what it names**; `pyequilib` is the
+first step back to torch. `pip check` exits 1 naming the same seven. The `diff` above is the check that counts.
 
 - **Pulling while the queue is running is safe; a `pip install` is less so.** Every repo import is at module
   level, so a city already running keeps the code it loaded, the next city starts on the new tree, and the
   queue process itself keeps its old code until the next night. The 2026-09-17 deploy landed with the queue on
   its 30th city. `streetlevel` is the exception: it is imported lazily when the depth phase starts, so a city in
-  its image phase while pip rewrites the package loads whatever is half-written. If `requirements.txt` changed,
-  do the install between cities (watch `scrape_queue.log` for the `ok`/`failed` line) or when the queue is idle.
+  its image phase while pip rewrites the package loads whatever is half-written. If `requirements.txt`,
+  `requirements-nodeps.txt` or `constraints.txt` changed, do the two installs between cities (watch
+  `scrape_queue.log` for the `ok`/`failed` line) or when the queue is idle.
   A half-written package that raises `ImportError` now says so on stdout and fails the night as
   `depth-unavailable` (#161) rather than skipping depth silently; one that raises something else still crashes
   the city and books it `failed`.
@@ -1587,9 +1615,10 @@ pins, made in a PR and tested by CI, not something the box picks up from PyPI on
 on every run, while the box kept whatever resolved when its venv was built and recorded it nowhere. CI never tested
 what production runs. `constraints.txt` is the box's `pip freeze`, committed:
 
-- **CI's gated job** (`tests.yml`) installs `-r requirements.txt -r requirements-dev.txt -c constraints.txt`, so
-  every PR is tested against production's versions. A constraint only pins a package something else asks for, so
-  the dev-only packages the box does not have (pandas, matplotlib, coverage, pytest-cov) still resolve fresh.
+- **CI's gated job** (`tests.yml`) installs `-r requirements.txt -r requirements-dev.txt -c constraints.txt -c
+  constraints-ci.txt`, then `streetlevel` with `--no-deps -r requirements-nodeps.txt` (#237), so every PR is tested
+  against production's versions. A constraint only pins a package something else asks for, so the dev-only
+  packages neither file pins (pandas, matplotlib, coverage, pytest-cov) still resolve fresh.
 - **A weekly job** (`tests-latest.yml`, Mondays 15:00 UTC, or by hand from the Actions tab) installs with no
   constraints and runs the same suite. It never runs on a pull request, so it gates nothing. A red run there
   means a new upstream release breaks the suite, and a fresh install would hit it. Its `pip freeze` step prints
@@ -1605,9 +1634,9 @@ what production runs. `constraints.txt` is the box's `pip freeze`, committed:
 1. On the box: `cd /srv/sidewalk-panorama-tools && .venv/bin/pip freeze > /tmp/box-freeze.txt` (and
    `.venv/bin/python --version`, `git log --oneline -1`, for the header).
 2. In a branch: keep `constraints.txt`'s comment header, update its `Source:` line (Python version, commit,
-   date), and replace everything below it with the freeze. That includes `pytest` and `pytest-asyncio`: they are
-   not leftovers, because `streetlevel` itself depends on them (CI's log shows `Collecting pytest-asyncio (from
-   streetlevel...)`).
+   date), and replace everything below it with the freeze. A freeze of a venv built since #237 has neither
+   `pytest` nor `pytest-asyncio`; one showing `torch`, `nvidia-*`, `pyequilib` or `pytest` predates #237 or
+   something re-added them, and `tests/test_constraints.py` fails on the GPU stack.
 3. Open a PR. CI installs exactly those pins. A red run means the box is running a set the suite fails on,
    which is worth knowing whichever way it is fixed.
 
@@ -1618,18 +1647,33 @@ Two gaps in this loop are known and accepted:
   constraint never installs anything, but the file slowly drifts from "what production needs" towards "what
   production has". When dropping a dependency, delete its pin (and any pins only it pulled in) by hand in the same
   PR, and `pip uninstall` it on the box at deploy.
-- **`setuptools` is not pinned.** `pip freeze` leaves out `pip`, `setuptools` and `wheel`, and torch declares
-  `setuptools>=77.0.3`, so it is the one runtime dependency that floats. `pip freeze --all` would record it.
-  Use that for a refresh if it ever matters.
+- **The build of `CoordinatesConverter` is not pinned.** It ships no wheel, so pip builds it at install time with
+  the newest `setuptools` on PyPI; the venv itself holds none.
 
 **Changing a dependency** goes the other way: edit `requirements.txt` and `constraints.txt` together (pin the
 version you tested), let CI pass, merge, deploy (the install above picks the pin up), then refresh from the box
 to record what pip actually installed alongside it.
 
-The pins carry `torch`, `triton` and about 15 `nvidia-*`/`cuda-*` wheels, 4.9 GB of venv between them.
-`streetlevel` 0.12.11 pulls `pyequilib` 0.6.0, which requires `torch`, and no production module imports any of
-it. Installing `streetlevel` with `--no-deps` and listing its runtime dependencies would drop it; that is a
-measured follow-up and has not been done.
+#237 installs `streetlevel` with `--no-deps` and lists the requirements it imports in `requirements.txt`, which
+drops `torch`, `triton`, `pyequilib` and the `nvidia-*`/`cuda-*` wheels that no production module imports. A fresh
+install measured 65 distributions and 4,963 MB of venv before and 24 and 291-294 MB after
+([the report](../reports/2026-11-15-streetlevel-no-deps.md)).
+
+**`constraints-ci.txt`** pins what the gated CI job installs and the box does not: the pytest runner and the
+CPU-only torch `tests/test_torch_geometry.py` needs, at the versions CI ran before #237. It is not a freeze and
+does not come from the box; bump a pin there by PR when the weekly `tests-latest.yml` run shows a newer version
+passing.
+
+### Rebuilding the venv
+
+`.venv` is a symlink to the directory that holds the venv (`.venv-237` on the current host). A venv cannot be
+renamed, because its scripts carry the absolute path of the interpreter they were built with, and
+`python3 -m venv .venv` fails through the link. So build a new one **beside** it, in the daytime
+(`python3 -m venv .venv-<date>`), run the two install lines and the checks from [Deploying](#deploying) against
+it (`.venv-<date>/bin/` where they say `.venv/bin/`), and repoint the link in one atomic step:
+`ln -sfn .venv-<date> .venv.new && mv -T .venv.new .venv`. The old
+directory is untouched, so rolling back is repointing the link at it the same way. Remove it after a few clean
+nights, by its full name and never a glob: `rm -rf .venv*` would take the serving venv and the link with it.
 
 ### The store marker
 
