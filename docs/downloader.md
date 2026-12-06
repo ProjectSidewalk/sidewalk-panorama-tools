@@ -18,7 +18,7 @@ crashes — see [Ops](ops.md).
 
 ## Install
 
-Python 3.10 on Ubuntu 22.04 is the supported baseline — that is what CI installs and what production runs.
+Python 3.12 on Ubuntu 24.04 is the supported baseline — that is what CI installs and what production runs.
 Newer Pythons and other Linux distros work; macOS works for development. No Docker, no root, no FUSE
 capabilities.
 
@@ -33,7 +33,7 @@ pip install --no-deps -r requirements-nodeps.txt -c constraints.txt
 
 `-c constraints.txt` installs the exact versions the production box runs and CI tests
 ([#167](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/167)). The file is that box's
-`pip freeze` on Python 3.10, refreshed by the procedure in
+`pip freeze` on Python 3.12, refreshed by the procedure in
 [Refreshing `constraints.txt`](ops.md#refreshing-constraintstxt). Leave it off to take the latest release of
 everything, which is what a weekly CI job tests, or when a pin has no wheel for your platform or Python. For
 example, numpy 2.2.6 and scipy 1.15.3 publish wheels for CPython 3.10 to 3.13 only, so on 3.14 `-c` means building
@@ -376,8 +376,8 @@ sink fails, how it cuts a backlog night's output to fit, and how to verify a cha
 [Hearing about a bad night](ops.md#hearing-about-a-bad-night).
 
 **The timezone lives in the box, not in the crontab.** The first version of this line carried
-`CRON_TZ=America/Los_Angeles`, which is how cronie (Fedora/RHEL) pins a schedule to a zone — and Ubuntu 22.04
-ships Debian's Vixie cron (`3.0pl1-137ubuntu3`), which silently ignores it. Measured 2026-09-17: eleven nights of
+`CRON_TZ=America/Los_Angeles`, which is how cronie (Fedora/RHEL) pins a schedule to a zone — and Ubuntu
+ships Debian's cron, which silently ignores it. Measured 2026-09-17: eleven nights of
 `queue starting` at `19:00:01` in a `scrape_queue.log` stamped in the box's then-UTC local time, i.e. **noon
 Pacific**, the working day the queue exists to stay out of
 ([#101](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/101)). The fix is
@@ -575,6 +575,7 @@ silenced by it.
 | `edge-band` | One or more GSV stitches were **saved** with an exact-black band deeper than `EDGE_BAND_MAX_FRACTION` (5% of the frame) along the bottom or right edge ([#179](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/179)). The pano is on the store and ledgered `downloaded=1`, so it fires this once, the night it is downloaded, and costs nothing afterwards. The limit is the [store calibration](../reports/2026-11-22-edge-band-calibration.md)'s, which found no GSV band under 0.0745 and no cap on a GSV stitch, and whose rule D1 could not confirm 0.05; the detail names the first pano. It is not a frame disagreement and is not in that count. Judge it against `scan_black_bands.py`'s ledger | [ops: Edge black bands](ops.md#edge-black-bands) |
 | `image-ledger-unusable` | `pano_id_log.csv` could not be read or parsed (a field over `csv.field_size_limit()`, [#203](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/203)); the image phase, or the store pull, sat the run out without attempting a pano, and fields 7–11 of the `log.csv` row are blank. The depth phase is unaffected. A bad byte, a NUL or a stray quote costs one row and is not this | [ops: repairing the image ledger](ops.md#repairing-an-image-ledger-the-phase-cannot-read) |
 | `incomplete-on-disk` | A `.jpg` the image phase or the store pull found on disk with no ledger row is not a whole JPEG (it failed the end-of-image check and a full decode, [#239](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/239)). It was not ledgered and was left in place, and it is counted in field 9; the detail is the count and the first path. It recurs every run until someone acts | [ops: a stored file that is not a whole JPEG](ops.md#a-stored-file-that-is-not-a-whole-jpeg) |
+| `pano-id-unsafe` | Ids in the pano list that are not a provider id (`downloaders.common.PANO_ID_SHAPE`: letters, digits, `_`, `-`, then optional `.` padding) were dropped before any fetch or ledger write: the id becomes a path on the store, and the app stores whatever a browser sent. No floor, since production held none on 2026-11-23. Recurs nightly until the `pano_data` row is deleted (a probe) or the shape is widened (a new id form) | `scrape.log`'s `dropped` line |
 | `pano-list-empty` | The pano list was empty as served (a list the source filter emptied is that filter's condition instead) for a store whose ledgers show it has scraped before | the server's `/adminapi/panos` |
 | `no-run-summary` | *(the queue's own)* An `ok` run left no readable run summary, so its conditions are unknown — a check that did not run has not passed. Also what an operator's own `--run-summary-file` after `--` produces, so do not pass one through the queue | [Extra passes](#extra-passes) |
 | `conditions-unreadable` | *(the queue's own)* The summary's `conditions` was present but not a list of objects with a non-blank string `code`. (An unknown code is kept, with its whitespace collapsed to single spaces, so a newer runner can still fail the night on one line.) | — |
@@ -763,12 +764,7 @@ the form above, and drop the `id_rsa` that used to be baked into the image. Flag
 Nothing about the store's on-disk layout changes, so a store the image has been writing to since 2022 is
 picked up as-is.
 
-**Done on the production box 2026-09-01**, and three things about it are worth passing on.
-
-The old host could not be migrated in place. Its Python was **3.5** (Ubuntu 16.04), and the image it was
-actually running carried **3.8** — that image was built from the `ubuntu:20.04` Dockerfile this repo shipped
-until Aug 2026, not the `ubuntu:22.04` one that was eventually deleted. Both sit below this page's 3.10
-baseline, so the move had to be to a new machine rather than a new virtualenv on the old one.
+**Done on the production box 2026-09-01**, and two things about it are worth passing on.
 
 The per-flag promise above held, but **the sizing did not transfer** — and the retired crontab was not what this
 page recommends. Every city carried `--max-runtime 1320` and no `--min-depth-runtime` at all, against the
