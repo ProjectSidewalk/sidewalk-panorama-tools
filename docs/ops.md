@@ -1561,7 +1561,10 @@ Two gaps in this loop are known and accepted:
 **Changing a dependency** goes the other way: edit the requirement file (`requirements-nodeps.txt` for
 `streetlevel`, `requirements.txt` for everything else) and `constraints.txt` together (pin the version you
 tested), let CI pass, merge, deploy (the install above picks the pin up), then refresh from the box to record
-what pip actually installed alongside it.
+what pip actually installed alongside it. The venv is brought up to the new pin, not rebuilt: without `-U` the
+install lines still replace an installed version the pin excludes, and only that package, so the freeze diff then
+prints nothing (rehearsed for `streetlevel` 0.12.11 to 0.13.0 with pip 22.0.2:
+[the report](../reports/2026-11-17-streetlevel-0.13.0.md)).
 
 #237 installs `streetlevel` with `--no-deps` and lists the requirements it imports in `requirements.txt`, which
 drops `torch`, `triton`, `pyequilib` and the `nvidia-*`/`cuda-*` wheels that no production module imports. A fresh

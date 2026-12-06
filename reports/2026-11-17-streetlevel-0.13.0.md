@@ -103,6 +103,14 @@ pip 22.0.2 has no `--dry-run` (it arrived in 22.2). The 2026-11-15 issue comment
 venv's newer pip, and that must not be repeated in `.venv-237`. The rehearsal ran on Windows only. pip's code
 path does not depend on the OS, and the rehearsal was not repeated on Linux.
 
+**Addendum, 2026-12-06.** This section, and the "production minor version" at the top, describe the Ubuntu 22.04
+host. #258 (issue #257) replaced it on 2026-11-24 with an Ubuntu 24.04 / Python 3.12 host whose venv was built the
+#237 way from the start, and CI's gated job moved to 3.12 with it. The unswapped `.venv-237` above and the step-1
+freeze diff it mentions belong to the old host. On the new one the update is the ordinary Deploying block in
+`docs/ops.md`: the requirement files changed, so both install lines run, and the freeze diff must then print
+nothing. The pip 22.0.2 rehearsal was not repeated with the new host's pip, and nothing in this folder was
+re-measured on 3.12.
+
 ## The cap and the weekly job
 
 `streetlevel` was the one requirement with an upper bound (`<0.13`, from #39). The weekly unpinned job,
