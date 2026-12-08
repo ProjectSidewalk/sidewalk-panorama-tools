@@ -491,16 +491,31 @@ class DownloadResult(enum.Enum):
 
 
 def make_group_writable(path):
-    """Let the store's group write to something this run created: a file, or a folder (which also gets setgid).
+    """Let the store's group write to a file this run created (folders: make_shared_dir).
 
     Bits are added to what the umask left, never set outright, so a umask that keeps "other" out still does.
-    A failure is swallowed: the path then belongs to another account, and its modes are theirs to set.
+    A failure is swallowed: the file then belongs to another account, and its modes are theirs to set.
     """
     try:
-        mode = os.stat(path).st_mode
-        os.chmod(path, stat.S_IMODE(mode) | (0o2070 if stat.S_ISDIR(mode) else 0o060))
+        os.chmod(path, stat.S_IMODE(os.stat(path).st_mode) | 0o060)
     except OSError:
         pass
+
+
+def make_shared_dir(path):
+    """Create a folder (and missing parents) the store's group can write to, without ever chmod-ing it.
+
+    On the lab store a chmod from the scraper's account clears setgid, so group access comes from the umask
+    and setgid from the parent folder. An existing folder is left alone.
+    """
+    if os.path.isdir(path):
+        return
+    prior = os.umask(0o077)  # reading the umask means setting it; a stop right here leaves it tight
+    try:
+        os.umask(prior & ~0o075)  # group rwx, and others can read, like the 664 files inside
+        os.makedirs(path, exist_ok=True)  # concurrent runs race to create the same shard folder
+    finally:
+        os.umask(prior)
 
 
 class GroupWritableRotatingFileHandler(logging.handlers.RotatingFileHandler):

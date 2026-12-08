@@ -31,7 +31,6 @@ import enum
 import os
 import posixpath
 import re
-import stat
 import subprocess
 import zipfile
 from typing import NamedTuple, Optional
@@ -39,7 +38,7 @@ from typing import NamedTuple, Optional
 # TRAILING_BYTES_WINDOW and _first_scan_offset are re-exported: they lived here until 2026-11-09, and the
 # store-mode tests still reach them through this module.
 from .common import (TRAILING_BYTES_WINDOW, _first_scan_offset, atomic_output_path,  # noqa: F401
-                     jpeg_dimensions, jpeg_is_complete)
+                     jpeg_dimensions, jpeg_is_complete, make_shared_dir)
 # Defined in common since #239 (the image loop checks files it finds on disk with it); re-exported because
 # store mode's verifier is what it was written for, and the store-mode tests reach it here.
 from .common import is_complete_jpeg  # noqa: F401
@@ -373,16 +372,7 @@ def is_complete_npz(path):
 
 def ensure_shard_dir(storage_path, pano_id):
     """Create <storage>/<id[:2]> the way the downloaders do: sftp will not create a local directory."""
-    destination_dir = os.path.join(os.path.abspath(storage_path), pano_id[:2])
-    if not os.path.isdir(destination_dir):
-        # exist_ok: concurrent runs race on shard dirs.
-        os.makedirs(destination_dir, exist_ok=True)
-        try:
-            os.chmod(destination_dir, 0o775 | stat.S_ISGID)
-        except OSError:
-            # EPERM: lost the race to another user's process; their dir, their modes. ENOTSUP and kin: a
-            # filesystem that keeps no mode bits. Either way the dir exists, which is all the get needs.
-            pass
+    make_shared_dir(os.path.join(os.path.abspath(storage_path), pano_id[:2]))
 
 
 def _remove_quietly(path):
