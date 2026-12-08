@@ -676,7 +676,7 @@ class TestPullBatch:
         storage = tmp_path / 'local'
         self.pull(make_settings(base, tmp_path), storage, ['abcdef'])
         assert stat.S_IMODE(os.stat(storage / 'ab' / 'abcdef.jpg').st_mode) == 0o664
-        assert stat.S_IMODE(os.stat(storage / 'ab').st_mode) == 0o770
+        assert stat.S_IMODE(os.stat(storage / 'ab').st_mode) == 0o775
 
     def test_an_absent_pano_in_the_middle_does_not_stop_the_rest(self, tmp_path, monkeypatch):
         write_fake_sftp(tmp_path, monkeypatch)

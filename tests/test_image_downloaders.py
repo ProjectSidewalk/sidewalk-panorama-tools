@@ -1767,13 +1767,11 @@ class TestMakeSharedDir:
     """Group access comes from the umask; the folder's mode is never changed."""
 
     @posix_only
-    def test_new_folders_let_the_group_in_keep_other_out_and_keep_the_stores_setgid(self, tmp_path, umask_077):
-        os.chmod(tmp_path, 0o2770)  # the store's own modes
-
+    def test_new_folders_let_the_group_write_and_others_read(self, tmp_path, umask_077):
         common.make_shared_dir(str(tmp_path / 'city' / 'ab'))
 
-        assert os.stat(tmp_path / 'city').st_mode & 0o7777 == 0o2770
-        assert os.stat(tmp_path / 'city' / 'ab').st_mode & 0o7777 == 0o2770
+        assert os.stat(tmp_path / 'city').st_mode & 0o777 == 0o775
+        assert os.stat(tmp_path / 'city' / 'ab').st_mode & 0o777 == 0o775
 
     @posix_only
     def test_the_umask_is_put_back(self, tmp_path, umask_077):

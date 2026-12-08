@@ -215,11 +215,10 @@ class TestWriteDepthArtifact:
             assert float(d['roll']) == pytest.approx(1.5)
 
     @posix_only
-    def test_shard_dir_lets_the_group_in_and_keeps_the_stores_setgid(self, tmp_path, umask_077):
-        os.chmod(tmp_path, 0o2770)  # the store's own modes
+    def test_shard_dir_lets_the_group_write_and_others_read(self, tmp_path, umask_077):
         storage = str(tmp_path)
         write_artifact(storage, 'abcdef', make_pano(np.zeros((1, 1))))
-        assert os.stat(os.path.join(storage, 'ab')).st_mode & 0o7777 == 0o2770
+        assert os.stat(os.path.join(storage, 'ab')).st_mode & 0o777 == 0o775
 
     def test_unmirrors_streetlevels_x_order(self, tmp_path):
         """streetlevel's decoder x-mirrors the payload (compute_depth_map writes column x to w-1-x), so the

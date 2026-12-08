@@ -1629,6 +1629,12 @@ store**, so it survives remounts and is absent from the empty directory under th
 (`systemctl status mnt-panostore.mount`, restart it, check the marker); a `STORE_MISSING` line means the mount
 dropped mid-night.
 
+### Folder permissions on the store
+
+The scraper never chmods a folder, because on the store a chmod from its account clears setgid. New folders
+are group-writable only because the store's folders carry a default ACL giving the group `rwx`; without it
+the server's umask applies and new folders come out without group write.
+
 ### Rolling back, smallest blast radius first
 
 1. **Stop the depth backfill:** add `--skip-depth` after the `--` in the cron line. Images are unaffected.

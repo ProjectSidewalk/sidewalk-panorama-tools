@@ -1190,11 +1190,20 @@ class TestLedgerHygiene:
 
     @posix_only
     def test_a_new_city_folder_and_its_run_logs_get_group_write(self, monkeypatch, tmp_path, umask_077):
-        """A city this run creates is open to the rest of the lab (#247) and keeps the store's setgid."""
-        os.chmod(tmp_path, 0o2770)  # the store's own modes
+        """A city this run creates is open to the rest of the lab (#247), and is never chmod'ed: on the store
+        that would clear its setgid."""
+        real_chmod, folders = os.chmod, []
+
+        def recording_chmod(path, mode, *args, **kwargs):
+            if os.path.isdir(path):
+                folders.append(path)
+            return real_chmod(path, mode, *args, **kwargs)
+
+        monkeypatch.setattr(os, 'chmod', recording_chmod)
         storage, _ = call_main(monkeypatch, tmp_path, GSV_CSV_ROWS)
 
-        assert os.stat(storage).st_mode & 0o7777 == 0o2770
+        assert folders == []
+        assert os.stat(storage).st_mode & 0o777 == 0o775
         assert os.stat(storage / 'log.csv').st_mode & 0o777 == 0o660
         assert os.stat(storage / 'scrape.log').st_mode & 0o777 == 0o660
 

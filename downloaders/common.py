@@ -510,9 +510,9 @@ def make_shared_dir(path):
     """
     if os.path.isdir(path):
         return
-    prior = os.umask(0)  # reading the umask means setting it
+    prior = os.umask(0o077)  # reading the umask means setting it; a stop right here leaves it tight
     try:
-        os.umask(prior & ~0o070)
+        os.umask(prior & ~0o075)  # group rwx, and others can read, like the 664 files inside
         os.makedirs(path, exist_ok=True)  # concurrent runs race to create the same shard folder
     finally:
         os.umask(prior)
