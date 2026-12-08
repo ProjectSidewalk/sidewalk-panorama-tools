@@ -1952,13 +1952,7 @@ def main(argv=None):
     # it prevents is silent - a warning per pano, then no sidecar on precisely the widest images.
     raise_decompression_bomb_ceiling()
 
-    try:
-        os.makedirs(args.s)
-    except FileExistsError:
-        pass  # the operator's folder, or a concurrent run's: its modes are theirs to set
-    else:
-        # Like the shard folders: other lab users can add shards, and they inherit the store's group.
-        common.make_group_writable(args.s)
+    common.make_shared_dir(args.s)  # other lab users can add shards to a new city
 
     # scrape.log lives on the pano store next to log.csv, NOT the CWD: cron runs this from whatever directory
     # it likes, so a relative path scatters the log - and every per-pano failure detail - somewhere nobody

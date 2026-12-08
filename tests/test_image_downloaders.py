@@ -1014,50 +1014,42 @@ class TestAnImageAlreadyOnDiskIsItsOwnResumeMarker:
             == DownloadResult.skipped
 
 
-class TestALostShardDirRaceDoesNotFailThePano:
-    """Both downloaders chmod the shard directory they just created, and swallow PermissionError.
-
-    The pano store is shared: another user's scraper run can create the same shard a microsecond earlier,
-    and then the chmod is against their directory and fails. Letting that propagate would turn a harmless
-    race into a failed pano - and, on the GSV side, into a transient error retried every night forever.
-    Stubbing chmod rather than manipulating real modes keeps this meaningful on Windows too.
-    """
+class TestTheDownloadersNeverChangeAShardFoldersMode:
+    """A chmod from the scraper's account clears a folder's setgid on the lab store."""
 
     @staticmethod
-    def deny_chmod_on_directories(monkeypatch):
-        """Refuse chmod on directories only.
+    def record_folder_chmods(monkeypatch):
+        """Record folder chmods only (the .part file's chmod is fine), rather than raise into a broad except."""
+        real_chmod, folders = os.chmod, []
 
-        `module.os` is the one shared os module, so a blanket stub would also hit atomic_output_path's chmod
-        of the .part file and prove nothing about the shard-dir race. Directories are exactly what the race
-        is about, and it keeps the atomic write's own failure modes visible.
-        """
-        real_chmod = os.chmod
-
-        def refuse_directories(path, mode, *args, **kwargs):
+        def recording_chmod(path, mode, *args, **kwargs):
             if os.path.isdir(path):
-                raise PermissionError(1, 'Operation not permitted')
+                folders.append(path)
             return real_chmod(path, mode, *args, **kwargs)
 
-        monkeypatch.setattr(os, 'chmod', refuse_directories)
+        monkeypatch.setattr(os, 'chmod', recording_chmod)
+        return folders
 
-    def test_mapillary_still_downloads(self, monkeypatch, tmp_path, mapillary_token):
-        self.deny_chmod_on_directories(monkeypatch)
+    def test_mapillary(self, monkeypatch, tmp_path, mapillary_token):
+        folders = self.record_folder_chmods(monkeypatch)
         session = FakeSession(FakeResponse(payload=HEALTHY_MAPILLARY_METADATA),
                               FakeResponse(chunks=[jpeg_bytes(120)]))
         monkeypatch.setattr(downloaders.mapillary, '_session', lambda: session)
 
         assert downloaders.mapillary.download_single_pano(str(tmp_path), MAPILLARY_PANO) \
             == DownloadResult.success
+        assert folders == []
 
-    def test_panoramax_still_downloads(self, monkeypatch, tmp_path):
-        self.deny_chmod_on_directories(monkeypatch)
+    def test_panoramax(self, monkeypatch, tmp_path):
+        folders = self.record_folder_chmods(monkeypatch)
         panoramax_session(monkeypatch, FakeResponse(payload=PANORAMIC_ITEM),
                           FakeResponse(chunks=[jpeg_bytes(120)]))
 
         assert (downloaders.panoramax.download_single_pano(str(tmp_path), PANORAMAX_PANO)
                 == DownloadResult.success)
+        assert folders == []
 
-    def test_gsv_still_downloads(self, monkeypatch, tmp_path):
+    def test_gsv(self, monkeypatch, tmp_path):
         tile = jpeg_bytes(120)
         monkeypatch.setattr(gsv_tiles, '_get_response', probe_serving(tile))
         monkeypatch.setattr(downloaders.gsv, '_fetch_image_levels', photometa_unavailable)
@@ -1066,9 +1058,10 @@ class TestALostShardDirRaceDoesNotFailThePano:
             return [(x, y, tile) for x, y, _url in tiles]
 
         monkeypatch.setattr(gsv_tiles, '_download_tiles', fake_download_tiles)
-        self.deny_chmod_on_directories(monkeypatch)
+        folders = self.record_folder_chmods(monkeypatch)
 
         assert downloaders.gsv.download_single_pano(str(tmp_path), GSV_PANO) == DownloadResult.success
+        assert folders == []
 
 
 # --- Panoramax (#110) -----------------------------------------------------------------------------------
@@ -1756,7 +1749,7 @@ class TestPanoramaxSeams:
 
 
 class TestMakeGroupWritable:
-    """Group bits are added to what the umask left, never set outright (#247)."""
+    """Group bits are added to a file's modes, never set outright (#247)."""
 
     @posix_only
     def test_a_file_gains_group_read_write_and_nothing_for_other(self, tmp_path, umask_077):
@@ -1766,13 +1759,52 @@ class TestMakeGroupWritable:
 
         assert os.stat(tmp_path / 'f').st_mode & 0o7777 == 0o660
 
-    @posix_only
-    def test_a_folder_also_gains_setgid(self, tmp_path, umask_077):
-        (tmp_path / 'd').mkdir()
-
-        common.make_group_writable(str(tmp_path / 'd'))
-
-        assert os.stat(tmp_path / 'd').st_mode & 0o7777 == 0o2770
-
     def test_a_path_that_is_gone_is_not_an_error(self, tmp_path):
         common.make_group_writable(str(tmp_path / 'gone'))
+
+
+class TestMakeSharedDir:
+    """Group access comes from the umask; the folder's mode is never changed."""
+
+    @posix_only
+    def test_new_folders_let_the_group_in_keep_other_out_and_keep_the_stores_setgid(self, tmp_path, umask_077):
+        os.chmod(tmp_path, 0o2770)  # the store's own modes
+
+        common.make_shared_dir(str(tmp_path / 'city' / 'ab'))
+
+        assert os.stat(tmp_path / 'city').st_mode & 0o7777 == 0o2770
+        assert os.stat(tmp_path / 'city' / 'ab').st_mode & 0o7777 == 0o2770
+
+    @posix_only
+    def test_the_umask_is_put_back(self, tmp_path, umask_077):
+        common.make_shared_dir(str(tmp_path / 'd'))
+
+        assert os.umask(0o077) == 0o077
+
+    @posix_only
+    def test_the_umask_is_put_back_when_the_folder_cannot_be_made(self, tmp_path, umask_077):
+        (tmp_path / 'f').write_text('a file where the folder should go')
+
+        with pytest.raises(FileExistsError):
+            common.make_shared_dir(str(tmp_path / 'f'))
+
+        assert os.umask(0o077) == 0o077
+
+    @posix_only
+    def test_an_existing_folder_keeps_its_modes(self, tmp_path):
+        (tmp_path / 'd').mkdir()
+        os.chmod(tmp_path / 'd', 0o750)
+
+        common.make_shared_dir(str(tmp_path / 'd'))
+
+        assert os.stat(tmp_path / 'd').st_mode & 0o7777 == 0o750
+
+    def test_no_mode_is_ever_set(self, tmp_path, monkeypatch):
+        def refuse(*args, **kwargs):
+            raise AssertionError('make_shared_dir must not chmod')
+
+        monkeypatch.setattr(os, 'chmod', refuse)
+
+        common.make_shared_dir(str(tmp_path / 'city' / 'ab'))
+
+        assert (tmp_path / 'city' / 'ab').is_dir()

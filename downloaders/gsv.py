@@ -20,7 +20,6 @@ import math
 import os
 import random
 import re
-import stat
 import struct
 import tempfile
 import time
@@ -923,13 +922,7 @@ def download_single_pano(storage_path, pano_info):
     pano_id = pano_info['pano_id']
 
     destination_dir = os.path.join(storage_path, pano_id[:2])
-    if not os.path.isdir(destination_dir):
-        # exist_ok: concurrent city runs (and the depth phase) race on shard dirs.
-        os.makedirs(destination_dir, exist_ok=True)
-        try:
-            os.chmod(destination_dir, 0o775 | stat.S_ISGID)
-        except PermissionError:
-            pass  # lost the race to another user's process; their dir, their modes — must not fail the pano
+    common.make_shared_dir(destination_dir)
 
     filename = pano_id + ".jpg"
     out_image_name = os.path.join(destination_dir, filename)
@@ -1855,13 +1848,7 @@ def _write_depth_artifact(storage_path, pano_id, pano, planes):
                                    DEPTH_NO_PLANE))
 
     destination_dir = os.path.join(storage_path, pano_id[:2])
-    if not os.path.isdir(destination_dir):
-        # exist_ok: concurrent city runs (and the image phase) race on shard dirs.
-        os.makedirs(destination_dir, exist_ok=True)
-        try:
-            os.chmod(destination_dir, 0o775 | stat.S_ISGID)
-        except PermissionError:
-            pass  # lost the race to another user's process; their dir, their modes — must not fail the pano
+    common.make_shared_dir(destination_dir)
 
     final_path = os.path.join(destination_dir, pano_id + DEPTH_ARTIFACT_SUFFIX)
 
