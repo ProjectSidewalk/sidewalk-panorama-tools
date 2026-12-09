@@ -268,6 +268,30 @@ class TestLoadAndDevice:
         assert torch.device(*moves[0][0]) == torch.device('cpu') and not moves[0][1]
         assert estimator.model.calls[-1]['device'] == torch.device('cpu')
 
+    def test_the_model_and_the_input_go_to_the_requested_device(self, tmp_path, monkeypatch, stand_in):
+        """CI has no GPU, so every other test here sees one device. PyTorch's ``meta`` device holds no data but has a
+        device of its own, so a CPU-only run can see whether the weights, the input and the provenance all follow
+        ``device`` (review 1 of PR 265: four mutants survived without this)."""
+        path = save_and_pin(tmp_path, monkeypatch, stand_in_weights())
+
+        class Recorder(StandIn):
+            def forward(self, x):
+                self.calls.append({'device': x.device})
+                return torch.zeros(x.shape[0], x.shape[2], x.shape[3])     # a CPU tensor: meta has no data
+
+        real = md._vendored()
+        monkeypatch.setattr(md, '_vendored', lambda: types.SimpleNamespace(
+            DepthAnythingV2=Recorder, transform=real.transform, xformers=False))
+        seen = []
+        real_load = torch.load
+        monkeypatch.setattr(torch, 'load', lambda *a, **k: seen.append(k.get('map_location')) or real_load(*a, **k))
+        est = md.DepthEstimator(checkpoint=path, device='meta')
+        assert seen == ['cpu']                  # the file loads to the CPU, whatever device the model goes to
+        assert {p.device.type for p in est.model.parameters()} == {'meta'}
+        est.infer(random_rgb(), color_order='RGB')
+        assert est.model.calls[-1]['device'].type == 'meta'
+        assert est.provenance['device'] == 'meta'
+
     @pytest.mark.parametrize('cuda, mps, want', [(True, True, 'cuda'), (True, False, 'cuda'), (False, True, 'mps'),
                                                  (False, False, 'cpu')])
     def test_no_device_is_upstreams_order(self, monkeypatch, cuda, mps, want):
@@ -433,12 +457,15 @@ class TestPixelCrop:
         assert half == 610 and clipped is False
         assert np.array_equal(crop, md.centre_crop(view, 610)[0])
         assert md.depth_sized_crop(view, 10.0, constant=3000)[1] == 300
+        small = md.depth_sized_crop(view, 10.0, long_side=320)[0]
+        assert small.shape == (320, 320, 3)
+        assert np.array_equal(small, md.centre_crop(view, 610, long_side=320)[0])
         with pytest.raises(ValueError):
             md.depth_sized_crop(view, 0.0)
 
     @pytest.mark.parametrize('bad', [np.zeros(5, np.uint8), np.zeros((4, 4, 3, 1), np.uint8), 'view'], ids=repr)
     def test_refuses_what_is_not_an_image(self, bad):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match='view_img must be'):      # the check, not a later unpacking error
             md.centre_crop(bad, 1)
 
 
@@ -505,3 +532,39 @@ def test_the_real_checkpoint_reproduces_the_golden_depths():
         assert row['rgb_equals_bgr'] is True, row['name']
         assert abs(row['centre_depth_m'] - want['centre_depth_m']) <= tolerance, (row, want)
         assert row['crop_half_px'] == want['crop_half_px'], (row, want)
+
+
+class Probe:
+    """An estimator on ``device`` whose upstream ``infer_image`` records which devices upstream's own rule could see."""
+
+    def __init__(self, device):
+        self.device = torch.device(device)
+        self.provenance = {'input_size': md.INPUT_SIZE}
+        self.seen = []
+        self.model = types.SimpleNamespace(infer_image=self._infer_image)
+
+    def infer(self, image, *, color_order):
+        return np.full(image.shape[:2], 10.0, np.float32)
+
+    def _infer_image(self, image, input_size):
+        self.seen.append((torch.cuda.is_available(), torch.backends.mps.is_available()))
+        return np.full(image.shape[:2], 10.0, np.float32)
+
+
+class TestTheCaptureComparesUpstreamOnTheEstimatorsDevice:
+    """capture.measure's comparison with upstream's ``infer_image``, which picks cuda, else mps, else cpu by itself
+    (review 1 of PR 265: it refused outright on any machine with a GPU, so test 17 could not run there)."""
+
+    @pytest.mark.parametrize('device, want', [('cpu', (False, False)), ('cuda', (True, False)), ('mps', (False, True))])
+    def test_upstreams_rule_sees_only_the_estimators_device(self, monkeypatch, device, want):
+        monkeypatch.setattr(torch.cuda, 'is_available', lambda: True)
+        monkeypatch.setattr(torch.backends.mps, 'is_available', lambda: True)
+        probe = Probe(device)
+        rows = load_capture_module().measure(probe, names=['crosswalk-left'], compare_upstream=True)
+        assert probe.seen == [want]
+        assert rows[0]['bitwise_equal_to_infer_image'] is True
+        assert torch.cuda.is_available() is True and torch.backends.mps.is_available() is True    # restored
+
+    def test_a_device_upstreams_rule_cannot_pick_is_refused(self):
+        with pytest.raises(SystemExit, match='meta'):
+            load_capture_module().measure(Probe('meta'), names=['crosswalk-left'], compare_upstream=True)

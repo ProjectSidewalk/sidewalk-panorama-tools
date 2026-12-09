@@ -5,7 +5,7 @@ wrapper's own tests, which need torch, torchvision and OpenCV, are in tests/test
 
 Test 5 holds the box and resize arithmetic against line-by-line transcriptions of the two consumer copies it
 replaces: sidewalk-validator-ai's `centre_crop` (data_generation.py at 99310d8) and sidewalk-ai-api's request
-handler (sidewalk_ai_api/main.py at f189264). Change a transcription only against a newer commit, and cite it.
+handler (main.py at the repo root, f189264). Change a transcription only against a newer commit, and cite it.
 """
 
 import hashlib
@@ -120,9 +120,10 @@ class TestCentreDepth:
         assert md.centre_depth_m(depth) == float(depth[centre])
         assert depth[centre] != depth[centre[::-1]]           # so a transposed index reads another value
 
-    @pytest.mark.parametrize('bad', [np.zeros(5), np.zeros((4, 4, 1)), np.zeros((0, 4)), 3.0], ids=repr)
+    @pytest.mark.parametrize('bad', [np.zeros(5), np.zeros((4, 4, 1)), np.zeros((4, 4, 2)), np.zeros((0, 4)), 3.0],
+                             ids=repr)
     def test_refuses_anything_but_a_2d_map(self, bad):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match='depth_map must be'):      # the check, not a later unpacking error
             md.centre_depth_m(bad)
 
 
@@ -161,7 +162,7 @@ def validator_depth_sized_crop(view_shape, depth_m, constant=6100):
 
 
 def api_crop(view_shape, depth_at_label):
-    """sidewalk-ai-api sidewalk_ai_api/main.py at f189264, the crop after predict_depth, line by line minus
+    """sidewalk-ai-api main.py (repo root) at f189264, the crop after predict_depth, line by line minus
     cv2.resize. The API keeps no clipped flag."""
     perspective_image = np.zeros(view_shape, np.uint8)
     center_x, center_y = perspective_image.shape[1] // 2, perspective_image.shape[0] // 2
@@ -324,7 +325,8 @@ class TestMissingDependencies:
         for name in ('torch', 'torchvision', 'cv2', 'huggingface_hub'):
             monkeypatch.setitem(sys.modules, name, None)
         for call in (lambda: md.DepthEstimator('vitg'), lambda: md.fetch_checkpoint('vitg'),
-                     lambda: md.DepthEstimator(encoder='VITB')):
+                     lambda: md.DepthEstimator(encoder='VITB'),
+                     lambda: md.DepthEstimator(['vitb']), lambda: md.fetch_checkpoint(['vitb'])):  # not TypeError
             with pytest.raises(ValueError, match='encoder'):
                 call()
 
@@ -393,6 +395,7 @@ class TestTheVendoredTree:
 
     def test_the_manifest_is_for_the_pinned_commit(self, vendor_manifest):
         assert vendor_manifest['commit'] == md.UPSTREAM_COMMIT
+        assert vendor_manifest['repo'] == md.UPSTREAM_REPO
         assert vendor_manifest['subtree'] == 'metric_depth/depth_anything_v2'
         assert len(vendor_manifest['files']) == 12
 
@@ -429,6 +432,15 @@ class TestTheVendoredTree:
                     'sidewalk_panorama_tools._vendor.depth_anything_v2.util'):
             assert '"%s"' % pkg in text, pkg
 
+    def test_the_depth_extra_is_torch_torchvision_and_the_hub_and_not_opencv(self):
+        """D6: OpenCV stays out of [depth] (both consumers pin opencv-python, so an extra naming either build would put
+        two in one environment), and torchvision stays in (upstream's dpt.py imports it)."""
+        with open(os.path.join(REPO_ROOT, 'pyproject.toml'), encoding='utf-8') as f:
+            text = f.read()
+        match = re.search(r'^depth = \[(.*)\]$', text, re.M)
+        assert match, 'pyproject.toml has no [depth] extra'
+        assert sorted(re.findall(r'"([^"]+)"', match.group(1))) == ['huggingface_hub', 'torch', 'torchvision']
+
     def test_git_never_normalises_its_line_endings(self, vendor_manifest):
         rels = sorted(vendor_manifest['files']) + [vendor_manifest['notice']['vendored_as']]
         paths = ['sidewalk_panorama_tools/_vendor/depth_anything_v2/' + rel for rel in rels]
@@ -450,6 +462,20 @@ def test_hf_hub_download_still_takes_the_four_arguments():
     params = inspect.signature(hub.hf_hub_download).parameters
     for name in ('repo_id', 'filename', 'revision', 'cache_dir'):
         assert name in params, name
+
+
+@pytest.mark.skipif(not (os.environ.get('SIDEWALK_LIVE_DEPTH_TESTS') and os.environ.get('SIDEWALK_LIVE_TILE_TESTS')),
+                    reason='set SIDEWALK_LIVE_DEPTH_TESTS=1 and SIDEWALK_LIVE_TILE_TESTS=1 (which lifts the network '
+                           'guard) to check every pin against the Hub')
+@pytest.mark.parametrize('encoder', ['vits', 'vitb', 'vitl'])
+def test_every_pin_is_the_hubs_file(encoder):
+    """Opt-in, and the only check of the vits and vitl pins: the real runs load vitb alone. A wrong pin fails closed
+    (CheckpointMismatchError on the first load), so this catches a typo before a consumer does. Reads file metadata
+    only, no download."""
+    hub = pytest.importorskip('huggingface_hub')
+    ck = md.CHECKPOINTS[encoder]
+    (info,) = hub.HfApi().get_paths_info(ck.repo_id, [ck.filename], revision=ck.revision)
+    assert (info.size, info.lfs.sha256) == (ck.size, ck.sha256)
 
 
 # ---------------------------------------------------------------------------------------------------------------------

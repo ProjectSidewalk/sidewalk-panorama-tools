@@ -21,6 +21,7 @@ tests/test_mono_depth_torch.py imports :func:`measure` from this file, so the te
 """
 
 import argparse
+import contextlib
 import datetime
 import hashlib
 import json
@@ -88,16 +89,39 @@ def stable(depth_m, tolerance_m, constant=6100):
     return int(constant / (depth_m - tolerance_m)) == int(constant / depth_m) == int(constant / (depth_m + tolerance_m))
 
 
+@contextlib.contextmanager
+def upstream_picks(device):
+    """Make upstream's own device rule (cuda, else mps, else cpu, read at call time in ``image2tensor``) pick
+    ``device`` for the length of the block, so ``infer_image`` runs where the estimator's model is.
+
+    Without it the comparison is wrong on any machine with a GPU: a CPU model would be handed a cuda input. Raises
+    ``SystemExit`` for a device that rule can never pick (e.g. ``meta``, or a second cuda device).
+    """
+    import torch
+
+    device = torch.device(device)
+    if device.type not in ('cpu', 'cuda', 'mps') or (
+            device.type == 'cuda' and device.index is not None and device.index != torch.cuda.current_device()):
+        raise SystemExit('upstream infer_image cannot run on %s: it picks cuda (the current device), else mps, else '
+                         'cpu' % device)
+    real = torch.cuda.is_available, torch.backends.mps.is_available
+    torch.cuda.is_available = lambda: device.type == 'cuda'
+    torch.backends.mps.is_available = lambda: device.type == 'mps'
+    try:
+        yield
+    finally:
+        torch.cuda.is_available, torch.backends.mps.is_available = real
+
+
 def measure(estimator, names=None, compare_upstream=False):
     """One row per view: the centre depth, the half-width, and (with ``compare_upstream``) the two bit-parity checks."""
     import numpy as np
-    import torch
 
     from sidewalk_panorama_tools.mono_depth import centre_depth_m, crop_half_px
 
-    if compare_upstream and (str(estimator.device) != 'cpu' or torch.cuda.is_available()
-                             or torch.backends.mps.is_available()):
-        raise SystemExit('the upstream comparison needs a CPU-only run: upstream infer_image picks cuda or mps itself')
+    if compare_upstream:
+        with upstream_picks(estimator.device):      # refuse a device upstream cannot use before the slow part
+            pass
     rows = []
     for name, x, y, bgr in load_views(names):
         depth = estimator.infer(bgr, color_order='BGR')
@@ -105,8 +129,9 @@ def measure(estimator, names=None, compare_upstream=False):
         row = {'name': name, 'x_norm': x, 'y_norm': y, 'centre_depth_m': d, 'crop_half_px': crop_half_px(d),
                'quotient': 6100 / d}
         if compare_upstream:
-            row['bitwise_equal_to_infer_image'] = bool(np.array_equal(
-                depth, estimator.model.infer_image(bgr, estimator.provenance['input_size'])))
+            with upstream_picks(estimator.device):
+                theirs = estimator.model.infer_image(bgr, estimator.provenance['input_size'])
+            row['bitwise_equal_to_infer_image'] = bool(np.array_equal(depth, theirs))
             row['rgb_equals_bgr'] = bool(np.array_equal(
                 depth, estimator.infer(np.ascontiguousarray(bgr[..., ::-1]), color_order='RGB')))
         rows.append(row)
