@@ -158,27 +158,116 @@ TAGGER_MUTANTS = [
      'sha256_check'),
     ('T22 AP with no positive is 0', "        return np.full(n_rep, np.nan)\n", "        return np.zeros(n_rep)\n",
      'no_positive'),
+    # Review 1 of PR-B: the reviewer's mutants (strings as the reviewer wrote them; R13 adapted to nit 1's
+    # 'undefined'). Before fix round 1, R3, R4, R12 and R14 survived the whole file and R1, R2, R5, R6, R8, R9,
+    # R10, R11, R15 and R16 died only in the regeneration test. Each now dies in a synthetic test.
+    ('R1 leak-free cell ignores the stratum',
+     "lf = np.asarray(mask, dtype=bool) & np.asarray(data['leak_free'], dtype=bool)",
+     "lf = np.asarray(data['leak_free'], dtype=bool)", 'leak_free_cell_counts_only'),
+    ('R2 a stratum scores every tag, rare ones too',
+     "        out.update(tagger_cell(data, mask, W, tags))\n",
+     "        out.update(tagger_cell(data, mask, W, [t for t in data['tags'] if out['positives'][t] > 0]))\n",
+     'scores_only_its_included_tags'),
+    ('R3 load_tagger skips the logits sha256',
+     "        check_sha256('%s predictions' % arm, raw, scores['pred_sha256'])\n        check_sha256('split_common.csv (%s)' % arm, split_raw",
+     "        pass\n        check_sha256('split_common.csv (%s)' % arm, split_raw", 'loader_refuses_logits'),
+    ('R4 load_tagger accepts arms that disagree on truth',
+     "            raise ValueError(\"%s: its test rows, truth or leak-free flags differ from %s's\" % (arm, first[0]))",
+     "            pass", 'loader_refuses_arms_that_disagree'),
+    ('R5 tagger bootstrap ignores the city',
+     "W = pano_bootstrap_weights([{'city': c, 'pano_id': p} for c, p in zip(data['city'], data['pano_id'])],",
+     "W = pano_bootstrap_weights([{'city': 'x', 'pano_id': p} for c, p in zip(data['city'], data['pano_id'])],",
+     'resamples_panos_within_city'),
+    ('R6 tagger bootstrap resamples labels, not panos',
+     "W = pano_bootstrap_weights([{'city': c, 'pano_id': p} for c, p in zip(data['city'], data['pano_id'])],",
+     "W = pano_bootstrap_weights([{'city': c, 'pano_id': p} for c, p in zip(data['city'], data['uids'])],",
+     'resamples_panos_within_city'),
+    ('R7 leak-free flag inverted', "np.array([t['pano_in_train'] == 'False' for t in truth]))",
+     "np.array([t['pano_in_train'] == 'True' for t in truth]))", 'fake_extract_builds_and_loads'),
+    ('R8 census p10 is p25', "out[rule] = {'window_deg_p10': pct(values, 10),",
+     "out[rule] = {'window_deg_p10': pct(values, 25),", 'census_is_nearest_rank'),
+    ('R9 v3 strata cut by v2 windows', "masks = tagger_stratum_masks(tagger_windows(data['test_cut'], rule))",
+     "masks = tagger_stratum_masks(tagger_windows(data['test_cut'], 'v2'))", 'cuts_its_own_strata'),
+    ('R10 cross-entropy replicates unweighted',
+     "bce_reps = np.where(total > 0, (row_bce @ Wt) / np.where(total > 0, total, 1.0), np.nan)",
+     "bce_reps = np.where(total > 0, (row_bce @ (Wt > 0)) / np.maximum((Wt > 0).sum(axis=0), 1), np.nan)",
+     'expanded_list'),
+    ('R11 cross-entropy contrast is second minus first',
+     "'bce': _stat(a[2] - b[2], a[3] - b[3], reading=True)}", "'bce': _stat(b[2] - a[2], b[3] - a[3], reading=True)}",
+     'unit_weights_is_the_point'),
+    ('R12 test rows not checked against cut_input pano',
+     "    if any(t['pano_id'] != c['pano_id'] or t['city'] != c['city'] for t, c in cut_pairs):\n        raise",
+     "    if False:\n        raise", 'another_pano_in_cut_input'),
+    ('R13 an undefined interval reads below 0',
+     "    if lo is None or hi is None:\n        return 'undefined'", "    if lo is None or hi is None:\n        return 'below 0'",
+     'interval_reading or plan_sentence'),
+    ('R14 extract skips the labels-file hash match (any labels file)',
+     "labels_path = next((p for p in TAGGER_LABEL_FILES if _sha256(read(p)) == scores['labels_sha256']), None)",
+     "labels_path = next((p for p in TAGGER_LABEL_FILES if arm.split('_')[0] in p), TAGGER_LABEL_FILES[0])",
+     'labels_hash_matches_no_file'),
+    ('R15 stratum census share over the wrong n',
+     "{name: {'n': int(m.sum()), 'share': num(m.sum() / len(rows))} for name, m in masks.items()}",
+     "{name: {'n': int(m.sum()), 'share': num(m.sum() / (len(rows) + 1))} for name, m in masks.items()}",
+     'census_is_nearest_rank'),
+    ('R16 the point mAP of a cell is the replicate mean',
+     "values[arm] = (float(np.mean(point_aps)), rep_aps.mean(axis=0), float(row_bce.mean()), bce_reps)",
+     "values[arm] = (float(np.nanmean(rep_aps.mean(axis=0))), rep_aps.mean(axis=0), float(row_bce.mean()), bce_reps)",
+     'point_is_the_unweighted_one'),
+    ('R17 one arm on replicates shifted by one', "'mAP': _stat(a[0] - b[0], a[1] - b[1], reading=True),",
+     "'mAP': _stat(a[0] - b[0], a[1] - np.roll(b[1], 1), reading=True),", 'paired_on_the_same'),
+    # Fix round 1: the builder's other refusals.
+    ('R18 builder skips the logits sha256',
+     "        pred_raw = read(TAGGER_SRC + scores['pred_file'])\n        check_sha256('%s predictions' % arm, pred_raw, scores['pred_sha256'])\n",
+     "        pred_raw = read(TAGGER_SRC + scores['pred_file'])\n", 'builder_refuses_logits'),
+    ('R19 builder skips the split sha256',
+     "        check_sha256('split_common.csv (%s)' % arm, split_raw, scores['split_csv_sha256'])\n        labels_path",
+     "        labels_path", 'builder_refuses_a_split'),
+    ('R20 builder accepts labels files that disagree',
+     "                raise ValueError('the labels files disagree on the truth of %s' % r['label_uid'])",
+     "                pass", 'disagree_on_a_truth'),
+    ('R21 builder accepts a per-label row for another label',
+     "            if lab['label_uid'] != uid or (flag['city'], flag['label_id']) != (lab['city'], lab['label_id']):",
+     "            if lab['label_uid'] != uid:", 'per_label_row_for_another'),
 ]
+SYNTHETIC = 'TestTaggerLogic or TestTheTaggerRefusals or TestTheTaggerStudyOnSyntheticInputs'
 if len(sys.argv) > 2 and sys.argv[2] == 'tagger':
-    MUTANTS = [(name, old, new, 'TestTaggerLogic and (%s)' % k) for name, old, new, k in TAGGER_MUTANTS]
+    MUTANTS = [(name, old, new, '(%s) and (%s)' % (SYNTHETIC, k)) for name, old, new, k in TAGGER_MUTANTS]
 
-results = []
-for name, old, new, k in MUTANTS:
-    with open(SRC, encoding='utf-8') as f:
-        text = f.read()
-    assert text.count(old) == 1, (name, text.count(old))
+
+def run(text, k):
+    """(return code, the summary line) of the selected tests against `text` as the study script."""
     d = os.path.join(WORK, 'm')
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
     with open(os.path.join(d, 'crop_sizing_consolidation.py'), 'w', encoding='utf-8', newline='\n') as f:
-        f.write(text.replace(old, new))
+        f.write(text)
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([d, os.path.join(WT, 'reports', 'scripts'), WT]),
                PYTHONDONTWRITEBYTECODE='1')
     proc = subprocess.run([sys.executable, '-m', 'pytest', TEST, '-q', '-p', 'no:cacheprovider', '-k', k],
                           cwd=WT, env=env, capture_output=True, text=True)
     tail = [l for l in proc.stdout.splitlines() if 'passed' in l or 'failed' in l or 'error' in l][-1:]
-    killed = proc.returncode != 0
-    results.append((name, k, killed, tail[0] if tail else proc.stdout[-200:]))
-    print('%-48s %-32s %s  %s' % (name, k.replace('TestTaggerLogic and ', ''), 'KILLED' if killed else 'SURVIVED', tail[0] if tail else ''), flush=True)
+    return proc.returncode, tail[0] if tail else proc.stdout[-200:]
+
+
+# Review 1 of PR-B, nit 5: the copy lives outside the repo, so a selected test that needs the repo through the
+# script's own REPO_ROOT (the regeneration fixture) errors for every copy, mutated or not, and an error used to
+# count as a kill. So: the unmutated copy must pass every selection first, and only a failure, never an error,
+# counts as a kill.
+with open(SRC, encoding='utf-8') as f:
+    TEXT = f.read()
+code, tail = run(TEXT, ' or '.join('(%s)' % k for _, _, _, k in MUTANTS))
+print('unmutated copy, every selection: %s' % tail, flush=True)
+if code != 0:
+    sys.exit('the unmutated copy does not pass its selections; no mutant can be read')
+
+results = []
+for name, old, new, k in MUTANTS:
+    text = TEXT
+    assert text.count(old) == 1, (name, text.count(old))
+    code, tail = run(text.replace(old, new), k)
+    killed = code != 0 and 'failed' in tail and 'error' not in tail
+    verdict = 'KILLED' if killed else ('ERROR' if 'error' in tail else 'SURVIVED')
+    results.append((name, k, killed, tail))
+    print('%-48s %-36s %s  %s' % (name, k.replace('(%s) and ' % SYNTHETIC, ''), verdict, tail), flush=True)
 shutil.rmtree(WORK, ignore_errors=True)
 print('killed %d of %d' % (sum(r[2] for r in results), len(results)))

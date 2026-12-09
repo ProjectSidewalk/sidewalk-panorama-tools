@@ -1,23 +1,45 @@
-T1 ties not grouped                              (groups_tied or long_way)        KILLED  2 failed, 120 deselected in 1.96s
-T2 the score is a float64 sigmoid                (float32_sigmoid)                KILLED  1 failed, 121 deselected in 1.96s
-T3 cross-entropy through log(sigmoid)            (stable_at_extreme)              KILLED  1 failed, 121 deselected, 3 warnings in 2.13s
-T4 rare-tag rule needs more than 10              (rare_tag)                       KILLED  1 failed, 121 deselected in 1.85s
-T5 gate at 4 dp                                  (gate_refuses)                   KILLED  1 failed, 121 deselected in 2.09s
-T6 gate skips the leak-free mAP                  (gate_refuses)                   KILLED  1 failed, 121 deselected in 1.90s
-T7 label_uid is label_id alone                   (label_uid_is)                   KILLED  1 failed, 121 deselected in 1.92s
-T8 join keeps a duplicate key                    (one_to_one_join)                KILLED  1 failed, 121 deselected in 1.68s
-T9 join drops an unmatched row                   (one_to_one_join)                KILLED  1 failed, 121 deselected in 1.60s
-T10 contrast is second minus first               (unit_weights_is_the_point)      KILLED  1 failed, 121 deselected in 1.59s
-T11 each arm on its own replicates               (paired_on_the_same)             KILLED  1 failed, 121 deselected in 1.65s
-T12 a short leak-free cell is scored anyway      (leak_free_cell_is_empty)        KILLED  1 failed, 121 deselected in 1.71s
-T13 the sentence read on v3                      (plan_sentence)                  KILLED  1 failed, 121 deselected in 1.58s
-T14 the sentence read on seed 87                 (plan_sentence)                  KILLED  1 failed, 121 deselected in 1.55s
-T15 an interval ending at 0 reads below 0        (interval_reading)               KILLED  1 failed, 121 deselected in 1.53s
-T16 strata closed on the upper edge              (strata_edges)                   KILLED  1 failed, 121 deselected in 1.64s
-T17 every window sized by v2                     (window_is_croprunners)          KILLED  1 failed, 121 deselected in 1.75s
-T18 no gate before the strata                    (gate_first)                     KILLED  1 failed, 121 deselected in 2.39s
-T19 weighted AP ignores the weights on positives (expanded_list)                  KILLED  1 failed, 121 deselected in 1.80s
-T20 cross-entropy over every tag                 (averages_rows)                  KILLED  1 failed, 121 deselected in 1.71s
-T21 sha256 not checked                           (sha256_check)                   KILLED  1 failed, 121 deselected in 1.77s
-T22 AP with no positive is 0                     (no_positive)                    KILLED  1 failed, 121 deselected in 1.79s
-killed 22 of 22
+unmutated copy, every selection: 38 passed, 108 deselected in 5.07s
+T1 ties not grouped                              (groups_tied or long_way)            KILLED  2 failed, 144 deselected in 2.47s
+T2 the score is a float64 sigmoid                (float32_sigmoid)                    KILLED  1 failed, 145 deselected in 2.29s
+T3 cross-entropy through log(sigmoid)            (stable_at_extreme)                  KILLED  1 failed, 145 deselected, 3 warnings in 1.74s
+T4 rare-tag rule needs more than 10              (rare_tag)                           KILLED  1 failed, 145 deselected in 1.96s
+T5 gate at 4 dp                                  (gate_refuses)                       KILLED  1 failed, 145 deselected in 1.72s
+T6 gate skips the leak-free mAP                  (gate_refuses)                       KILLED  1 failed, 145 deselected in 1.73s
+T7 label_uid is label_id alone                   (label_uid_is)                       KILLED  1 failed, 145 deselected in 2.13s
+T8 join keeps a duplicate key                    (one_to_one_join)                    KILLED  1 failed, 145 deselected in 1.67s
+T9 join drops an unmatched row                   (one_to_one_join)                    KILLED  1 failed, 145 deselected in 1.70s
+T10 contrast is second minus first               (unit_weights_is_the_point)          KILLED  1 failed, 145 deselected in 1.88s
+T11 each arm on its own replicates               (paired_on_the_same)                 KILLED  1 failed, 145 deselected in 2.15s
+T12 a short leak-free cell is scored anyway      (leak_free_cell_is_empty)            KILLED  1 failed, 145 deselected in 1.76s
+T13 the sentence read on v3                      (plan_sentence)                      KILLED  1 failed, 145 deselected in 1.66s
+T14 the sentence read on seed 87                 (plan_sentence)                      KILLED  1 failed, 145 deselected in 1.63s
+T15 an interval ending at 0 reads below 0        (interval_reading)                   KILLED  1 failed, 145 deselected in 1.99s
+T16 strata closed on the upper edge              (strata_edges)                       KILLED  1 failed, 1 passed, 144 deselected in 1.69s
+T17 every window sized by v2                     (window_is_croprunners)              KILLED  1 failed, 145 deselected in 1.70s
+T18 no gate before the strata                    (gate_first)                         KILLED  1 failed, 145 deselected in 2.61s
+T19 weighted AP ignores the weights on positives (expanded_list)                      KILLED  1 failed, 1 passed, 144 deselected in 1.62s
+T20 cross-entropy over every tag                 (averages_rows)                      KILLED  1 failed, 145 deselected in 1.67s
+T21 sha256 not checked                           (sha256_check)                       KILLED  1 failed, 145 deselected in 1.77s
+T22 AP with no positive is 0                     (no_positive)                        KILLED  1 failed, 145 deselected in 1.99s
+R1 leak-free cell ignores the stratum            (leak_free_cell_counts_only)         KILLED  1 failed, 145 deselected in 1.74s
+R2 a stratum scores every tag, rare ones too     (scores_only_its_included_tags)      KILLED  1 failed, 145 deselected in 2.10s
+R3 load_tagger skips the logits sha256           (loader_refuses_logits)              KILLED  1 failed, 145 deselected in 1.85s
+R4 load_tagger accepts arms that disagree on truth (loader_refuses_arms_that_disagree)  KILLED  2 failed, 144 deselected in 2.25s
+R5 tagger bootstrap ignores the city             (resamples_panos_within_city)        KILLED  1 failed, 145 deselected in 2.49s
+R6 tagger bootstrap resamples labels, not panos  (resamples_panos_within_city)        KILLED  1 failed, 145 deselected in 2.49s
+R7 leak-free flag inverted                       (fake_extract_builds_and_loads)      KILLED  1 failed, 145 deselected in 2.02s
+R8 census p10 is p25                             (census_is_nearest_rank)             KILLED  1 failed, 145 deselected in 2.04s
+R9 v3 strata cut by v2 windows                   (cuts_its_own_strata)                KILLED  1 failed, 145 deselected in 2.19s
+R10 cross-entropy replicates unweighted          (expanded_list)                      KILLED  1 failed, 1 passed, 144 deselected in 1.60s
+R11 cross-entropy contrast is second minus first (unit_weights_is_the_point)          KILLED  1 failed, 145 deselected in 1.61s
+R12 test rows not checked against cut_input pano (another_pano_in_cut_input)          KILLED  1 failed, 145 deselected in 1.94s
+R13 an undefined interval reads below 0          (interval_reading or plan_sentence)  KILLED  2 failed, 144 deselected in 1.85s
+R14 extract skips the labels-file hash match (any labels file) (labels_hash_matches_no_file)        KILLED  1 failed, 145 deselected in 1.89s
+R15 stratum census share over the wrong n        (census_is_nearest_rank)             KILLED  1 failed, 145 deselected in 1.95s
+R16 the point mAP of a cell is the replicate mean (point_is_the_unweighted_one)        KILLED  1 failed, 145 deselected in 1.75s
+R17 one arm on replicates shifted by one         (paired_on_the_same)                 KILLED  1 failed, 145 deselected in 1.71s
+R18 builder skips the logits sha256              (builder_refuses_logits)             KILLED  1 failed, 145 deselected in 2.06s
+R19 builder skips the split sha256               (builder_refuses_a_split)            KILLED  1 failed, 145 deselected in 1.84s
+R20 builder accepts labels files that disagree   (disagree_on_a_truth)                KILLED  1 failed, 145 deselected in 2.26s
+R21 builder accepts a per-label row for another label (per_label_row_for_another)          KILLED  1 failed, 145 deselected in 1.77s
+killed 43 of 43

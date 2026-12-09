@@ -1402,9 +1402,11 @@ def tagger_stratum_masks(windows):
 
 
 def interval_reading(interval):
+    """'below 0', 'above 0' or 'includes 0'; 'undefined' when no replicate gave a value (review 1 of PR-B, nit 1:
+    a cell that could not be computed is not one that includes 0)."""
     lo, hi = interval
     if lo is None or hi is None:
-        return 'includes 0'
+        return 'undefined'
     if hi < 0:
         return 'below 0'
     if lo > 0:

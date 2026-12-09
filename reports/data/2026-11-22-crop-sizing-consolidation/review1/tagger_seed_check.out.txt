@@ -1,0 +1,18 @@
+seed 1865  v2, window >= 70 deg fov90_minus_fov25          -0.1129 [-0.1676, -0.0544] below 0
+seed 1865  v2, window >= 70 deg fov90_s87_minus_fov25_s87  -0.0470 [-0.1151, +0.0166] includes 0
+seed 1865  all test rows        fov25px122_minus_fov50     +0.0216 [+0.0002, +0.0463] above 0
+seed    1  v2, window >= 70 deg fov90_minus_fov25          -0.1129 [-0.1704, -0.0530] below 0
+seed    1  v2, window >= 70 deg fov90_s87_minus_fov25_s87  -0.0470 [-0.1153, +0.0191] includes 0
+seed    1  all test rows        fov25px122_minus_fov50     +0.0216 [-0.0004, +0.0463] includes 0
+seed    2  v2, window >= 70 deg fov90_minus_fov25          -0.1129 [-0.1709, -0.0554] below 0
+seed    2  v2, window >= 70 deg fov90_s87_minus_fov25_s87  -0.0470 [-0.1135, +0.0150] includes 0
+seed    2  all test rows        fov25px122_minus_fov50     +0.0216 [+0.0010, +0.0455] above 0
+seed    3  v2, window >= 70 deg fov90_minus_fov25          -0.1129 [-0.1682, -0.0533] below 0
+seed    3  v2, window >= 70 deg fov90_s87_minus_fov25_s87  -0.0470 [-0.1174, +0.0130] includes 0
+seed    3  all test rows        fov25px122_minus_fov50     +0.0216 [+0.0010, +0.0463] above 0
+seed    4  v2, window >= 70 deg fov90_minus_fov25          -0.1129 [-0.1706, -0.0559] below 0
+seed    4  v2, window >= 70 deg fov90_s87_minus_fov25_s87  -0.0470 [-0.1207, +0.0160] includes 0
+seed    4  all test rows        fov25px122_minus_fov50     +0.0216 [+0.0009, +0.0464] above 0
+seed    5  v2, window >= 70 deg fov90_minus_fov25          -0.1129 [-0.1693, -0.0540] below 0
+seed    5  v2, window >= 70 deg fov90_s87_minus_fov25_s87  -0.0470 [-0.1177, +0.0173] includes 0
+seed    5  all test rows        fov25px122_minus_fov50     +0.0216 [+0.0009, +0.0459] above 0

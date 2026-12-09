@@ -468,7 +468,12 @@ stratum is left out of it, and every stratum has its own tag mix, so read along 
 | v3 | window ≥ 70° | 161 | not-enough-landing-space (6), not-level-with-street (3), pooled-water (4), steep (1) | 0.5924 | 0.5715 | 0.5448 | 0.5269 | 0.4555 | 0.4783 | 0.4801 | 0.5505 |
 
 **The contrasts**, each paired on the same 2,000 pano replicates (panos resampled within city, seed 1865).
-Cross-entropy is reported beside mAP and never read as a verdict.
+Cross-entropy is reported beside mAP and never read as a verdict. Percentiles are `pct`'s nearest rank, index
+round(q/100 × (n − 1)), PR-A's and the v2 study's convention: of 2,000 replicates, the 2.5th percentile is the
+51st smallest. A reading is of one bootstrap draw, so a bound within about 0.001 of 0 can read otherwise at
+another seed: fov25px122 − fov50 on all test rows (+0.0216 [+0.0002, +0.0463]) reads "includes 0" at seed 1
+and "above 0" at seeds 2 to 5, while the reading's own cell reads the same at all five
+(`review1/tagger_seed_check.py`, output beside it; review 1, nit 2).
 
 | rule | stratum | contrast | Δ mAP [95%] | reading | Δ cross-entropy [95%] (lower is better) | reading |
 |---|---|---|---:|---|---:|---|
@@ -512,6 +517,11 @@ Cross-entropy is reported beside mAP and never read as a verdict.
 fixed-25° models on the labels where v2 cuts 70° or wider*, read on seed 86's fov90 − fov25 mAP in v2's ≥ 70°
 stratum. That interval is −0.1129 [−0.1676, −0.0544], below 0, so the sentence is **consistent with the data**.
 The seed-87 pair, read beside it by the same rule, **does not agree**: −0.0470 [−0.1151, +0.0166] includes 0.
+Two of the six tags that cell averages sit just over the rare-tag line, not-enough-landing-space and
+pooled-water at 11 positives each, and pooled-water carries the largest per-tag difference: fov90 − fov25 AP
+−0.2913 of the six differences' sum of −0.6775. Over the four tags with at least 25 positives, the point is
+−0.0992 for seed 86 and −0.0199 for seed 87. That does not change the reading, which is the interval's and was
+fixed first; it says how thin part of the cell is (review 1, nit 4).
 
 What else the tables show is description, read after the numbers were seen:
 
@@ -652,6 +662,16 @@ scored on the GSV gold, so that the rule is chosen once.
   matrix). Rewritten to visit only the thresholds that hold a positive, on a rows × replicates integer matrix, it
   takes 32 s, and every number of the tagger blocks agrees with the first version to 1e-12 (largest difference
   1.4e-15; `mutation_check/tagger_fast_ap_check.py`, output beside it). So CI regenerates the tagger blocks too.
+- **Review 1 of PR-B found the tagger code above the leaf functions tested only through the artifact.** Its
+  refusals (a logits, split or labels file that does not hash; labels files or arms that disagree; a test row on
+  another pano in the cut input) had no test that handed them a bad input, and the strata, the leak-free cell,
+  the bootstrap's clustering, the cross-entropy contrast and replicates, a cell's point and the census died only
+  in the regeneration test. They now have synthetic tests, on a fake RampNet served in place of `git show`
+  (`TestTheTaggerRefusals`, `TestTheTaggerStudyOnSyntheticInputs`); the reviewer's mutants and four more are in
+  the mutation record. Two smaller changes from the same review: an interval that could not be computed now
+  reads "undefined" rather than "includes 0" (no cell in the artifact is undefined, so no reading moved), and
+  the mutation harness no longer counts an errored run as a kill (an unmutated copy must pass its selections
+  first).
 
 ## 9. Open questions and deferred follow-ups
 
@@ -692,6 +712,8 @@ and every table and number above against the artifact. For PR-B: tie-grouped AP 
 and against the long way, weighted AP equal to the AP of the expanded list, the float32 sigmoid's ties,
 cross-entropy stable at ±1000, the `label_uid` assert and the 1,170-row collision count, one-to-one joins, the
 rare-tag and leak-free rules, the strata edges, the 6 dp gate refusing before any stratum, the sha256 checks,
-paired contrasts and the reading rule, on synthetic data; then the committed tagger extract, its hashes, counts
-and gate. Their mutation record: `mutation_check/mutants_tagger.out.txt` (22 of 22 killed). Code change: none
-outside `reports/` and this report's test.
+paired contrasts and the reading rule, on synthetic data; every refusal of the extract builder and the loader,
+each stratum cut by its own rule, the bootstrap clustered by pano within city, the leak-free cell confined to its
+stratum, the cross-entropy contrast and replicates, and the census, on a fake RampNet; then the committed tagger
+extract, its hashes, counts and gate. Their mutation record: `mutation_check/mutants_tagger.out.txt` (43 of 43
+killed, each by a synthetic test). Code change: none outside `reports/` and this report's test.
