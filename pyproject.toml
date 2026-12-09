@@ -17,8 +17,11 @@ version = "1.3.0"
 description = "Project Sidewalk panorama geometry: perspective views of a label from an equirectangular pano, with rig-tilt correction; the pano store layout, the front end's click math, label vote arithmetic, and the GSV tile fetcher ([gsv] extra)."
 readme = "docs/geometry.md"
 requires-python = ">=3.9"
-license = "MIT"
-license-files = ["LICENSE"]
+# Since 1.4.0 the wheel also carries upstream Depth Anything V2's model code, vendored verbatim in
+# sidewalk_panorama_tools/_vendor/depth_anything_v2/ with upstream's notice file beside it; the expression and
+# the second file cover it.
+license = "MIT AND Apache-2.0"
+license-files = ["LICENSE", "sidewalk_panorama_tools/_vendor/depth_anything_v2/LICENSE"]
 # pillow since 1.1.0: sidewalk_panorama_tools.store.read_pano decodes a stored pano (imported lazily there).
 dependencies = ["numpy", "pillow"]
 
@@ -36,7 +39,15 @@ Source = "https://github.com/ProjectSidewalk/sidewalk-panorama-tools"
 # Explicit, never auto-discovered: the repo root holds a dozen top-level scripts that must not be installed.
 # pano_pose stays a top-level module because it is also uploaded to makelab2 on its own, beside
 # reports/scripts/tilt_geometry.py, and must import there without this package (its module docstring).
-packages = ["sidewalk_panorama_tools"]
+# The vendored model code (1.4.0) is named package by package: depth_anything_v2/ and its util/ have no
+# __init__.py upstream and are carried as they are, so they import as namespace packages.
+packages = [
+    "sidewalk_panorama_tools",
+    "sidewalk_panorama_tools._vendor",
+    "sidewalk_panorama_tools._vendor.depth_anything_v2",
+    "sidewalk_panorama_tools._vendor.depth_anything_v2.dinov2_layers",
+    "sidewalk_panorama_tools._vendor.depth_anything_v2.util",
+]
 py-modules = ["pano_pose"]
 
 [tool.pytest.ini_options]

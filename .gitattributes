@@ -14,3 +14,6 @@ tests/fixtures/rampnet_crop_cutter/* -text
 # The #186 consolidation's extract (#186): provenance.json pins every file by sha256, and the study and its
 # RAMPNET_ROOT-gated test compare them by bytes, so git must never normalise their line endings.
 reports/data/2026-11-22-crop-sizing-consolidation/** -text
+# Upstream's Depth Anything V2 metric subtree, vendored verbatim (#222 step 3): tests/test_mono_depth.py and the CI
+# wheel step hash every file against tests/fixtures/mono_depth/vendor_manifest.json, so git must never normalise them.
+sidewalk_panorama_tools/_vendor/depth_anything_v2/** -text
