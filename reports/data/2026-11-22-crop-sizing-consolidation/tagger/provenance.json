@@ -1,0 +1,354 @@
+{
+ "arms": {
+  "control": {
+   "labels_file": "analysis_out/tag_benchmark_86/hf_curbramp_labels.csv",
+   "labels_sha256": "20731670b66e09df8b6b1e0facb8b55155ba6a4b5f76d616b4a19fdcd6cfa5ec",
+   "pred_file": "control_test_predictions.csv",
+   "scores_file": "control_scores.json",
+   "stem": "control"
+  },
+  "fov25": {
+   "labels_file": "analysis_out/context_fov_86/labels_fov25.csv",
+   "labels_sha256": "f8e6a93039c480ff03864aaabc872d5b1dc22e35e8390d021a6ec44e1914c8c7",
+   "pred_file": "train_fov25_final_test_predictions.csv",
+   "scores_file": "train_fov25_final_scores.json",
+   "stem": "train_fov25_final"
+  },
+  "fov25_s87": {
+   "labels_file": "analysis_out/context_fov_86/labels_fov25.csv",
+   "labels_sha256": "f8e6a93039c480ff03864aaabc872d5b1dc22e35e8390d021a6ec44e1914c8c7",
+   "pred_file": "train_fov25_s87_final_test_predictions.csv",
+   "scores_file": "train_fov25_s87_final_scores.json",
+   "stem": "train_fov25_s87_final"
+  },
+  "fov25px122": {
+   "labels_file": "analysis_out/context_fov_86/labels_fov25px122.csv",
+   "labels_sha256": "bb26846a5bcfe31e876e67640c6dea5838246a21738f5f37b885d5293a386b26",
+   "pred_file": "train_fov25px122_final_test_predictions.csv",
+   "scores_file": "train_fov25px122_final_scores.json",
+   "stem": "train_fov25px122_final"
+  },
+  "fov25px57": {
+   "labels_file": "analysis_out/context_fov_86/labels_fov25px57.csv",
+   "labels_sha256": "94ae174cb032691b34bdabb71ed19a83eda7fb67e20a800e19b94dd7ef169925",
+   "pred_file": "train_fov25px57_final_test_predictions.csv",
+   "scores_file": "train_fov25px57_final_scores.json",
+   "stem": "train_fov25px57_final"
+  },
+  "fov50": {
+   "labels_file": "analysis_out/context_fov_86/labels_fov50.csv",
+   "labels_sha256": "fd888c6c41739b5e6726cad5eeed7cbf04ed551df51c676c6212c68a745b5fd3",
+   "pred_file": "train_fov50_final_test_predictions.csv",
+   "scores_file": "train_fov50_final_scores.json",
+   "stem": "train_fov50_final"
+  },
+  "fov90": {
+   "labels_file": "analysis_out/context_fov_86/labels_fov90.csv",
+   "labels_sha256": "404ec1d7414170cc5f5625b758d9dc8d3539e6b6e7dc04006fbf0dd1a7345c9e",
+   "pred_file": "train_fov90_final_test_predictions.csv",
+   "scores_file": "train_fov90_final_scores.json",
+   "stem": "train_fov90_final"
+  },
+  "fov90_s87": {
+   "labels_file": "analysis_out/context_fov_86/labels_fov90.csv",
+   "labels_sha256": "404ec1d7414170cc5f5625b758d9dc8d3539e6b6e7dc04006fbf0dd1a7345c9e",
+   "pred_file": "train_fov90_s87_final_test_predictions.csv",
+   "scores_file": "train_fov90_s87_final_scores.json",
+   "stem": "train_fov90_s87_final"
+  }
+ },
+ "extracts": {
+  "control_scores.json": {
+   "bytes": 15147,
+   "gzip": false,
+   "sha256": "66c4b7e58e8f0038cdf95f360edaf49e7970e190d4ca828f897660369cb73fe0"
+  },
+  "control_test_predictions.csv.gz": {
+   "bytes": 277593,
+   "gzip": true,
+   "sha256": "c721b614012649655d1eca9a35e459c10f3a3435d4c8be1a0ae2862b02a796ea"
+  },
+  "split_common.csv.gz": {
+   "bytes": 241571,
+   "gzip": true,
+   "sha256": "6611c4aaf24e4e36c5a578003f49dbcf8bca26a8323f91aa8c5d60e31bd2b939"
+  },
+  "tagger_cut_input.csv.gz": {
+   "bytes": 887099,
+   "gzip": true,
+   "sha256": "e792cdd4dcd41bbd2063027f5e98fd6a4fec4101d9f9b339b09b3c6f40378119"
+  },
+  "train_fov25_final_scores.json": {
+   "bytes": 15165,
+   "gzip": false,
+   "sha256": "ac3898b37b1577355e13ba629712d54edfe6088400876583babae49050781601"
+  },
+  "train_fov25_final_test_predictions.csv.gz": {
+   "bytes": 272225,
+   "gzip": true,
+   "sha256": "afe0e4dad10b89313169ce4f88724794950f4b7b29d75d4faca68c79733f7e4c"
+  },
+  "train_fov25_s87_final_scores.json": {
+   "bytes": 15188,
+   "gzip": false,
+   "sha256": "4ccdf98557f593f0726d477ad4a00ae86c8a438f2cb6c2c6fab2067ecaac4232"
+  },
+  "train_fov25_s87_final_test_predictions.csv.gz": {
+   "bytes": 272010,
+   "gzip": true,
+   "sha256": "10b192e51eb363dae87d2afd7f95f989c6104d6d4faa32faef5ebdf46ab77c31"
+  },
+  "train_fov25px122_final_scores.json": {
+   "bytes": 15245,
+   "gzip": false,
+   "sha256": "93f5a7a849b12746dd7da49ae6a66c0b3e905b7e76850f279b3fadf081cb0a57"
+  },
+  "train_fov25px122_final_test_predictions.csv.gz": {
+   "bytes": 283227,
+   "gzip": true,
+   "sha256": "107f6eee63c89ea9aaaccc20b8a5ae1f0e4b215a820dbd6d08d1d06194eeba56"
+  },
+  "train_fov25px57_final_scores.json": {
+   "bytes": 15194,
+   "gzip": false,
+   "sha256": "7a04f28ce1e00f173f70d23dd0acbd0d831f8d1efd051d48de9bff9898221c42"
+  },
+  "train_fov25px57_final_test_predictions.csv.gz": {
+   "bytes": 280350,
+   "gzip": true,
+   "sha256": "cc4a6df6935bc681ddc22c4400033df1f86558e4b95505060124a2096b0f40ed"
+  },
+  "train_fov50_final_scores.json": {
+   "bytes": 15159,
+   "gzip": false,
+   "sha256": "2d60b7b6f7e613676475a86a0705f5e30133607bc0f15a49a63a7bccfb6f8be6"
+  },
+  "train_fov50_final_test_predictions.csv.gz": {
+   "bytes": 269692,
+   "gzip": true,
+   "sha256": "5b780ed094429720927b3e6ac2edcf5d4f0dc045f4a4b4fb74bcaf0ac67e1080"
+  },
+  "train_fov90_final_scores.json": {
+   "bytes": 15120,
+   "gzip": false,
+   "sha256": "28a99680d8ee77d002215e3854dc1f0bb232a99d3026e0b5454b98a2748b0a59"
+  },
+  "train_fov90_final_test_predictions.csv.gz": {
+   "bytes": 272474,
+   "gzip": true,
+   "sha256": "1a5026662a7d8f21117c9325e28199cac075abf3096f3396516d2084a19fd271"
+  },
+  "train_fov90_s87_final_scores.json": {
+   "bytes": 15180,
+   "gzip": false,
+   "sha256": "57720748414ceaae27b6aef2ad1526f8200da5c074bb2e5866a9efc48636e1bb"
+  },
+  "train_fov90_s87_final_test_predictions.csv.gz": {
+   "bytes": 269787,
+   "gzip": true,
+   "sha256": "12297238207ab6a38f597f078b0e453610e52a03d47cd19dbc9990af3f6537e4"
+  },
+  "truth.csv.gz": {
+   "bytes": 2089144,
+   "gzip": true,
+   "sha256": "bc73ff47b07c4b8de058559af2e97677b6a0baee927593b7b398ab3361a21534"
+  }
+ },
+ "generated_by": "python reports/scripts/crop_sizing_consolidation.py tagger-extract --rampnet <RampNet>",
+ "not_copied": "the label files' other columns (coordinates, split, normalised position), the per-label probabilities (rounded, they do not reproduce the mAPs) and the *.meta.json files",
+ "rampnet_commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+ "sources": [
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/cut_input.csv",
+   "repo": "RampNet",
+   "sha256": "efe7b6ea5fdf549b2206f7befcb77f577cc0db6899e8a10af122d8c02e032d47"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/split_common.csv",
+   "repo": "RampNet",
+   "sha256": "6611c4aaf24e4e36c5a578003f49dbcf8bca26a8323f91aa8c5d60e31bd2b939"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/control_scores.json",
+   "repo": "RampNet",
+   "sha256": "66c4b7e58e8f0038cdf95f360edaf49e7970e190d4ca828f897660369cb73fe0"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/control_test_predictions.csv",
+   "repo": "RampNet",
+   "sha256": "c721b614012649655d1eca9a35e459c10f3a3435d4c8be1a0ae2862b02a796ea"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/tag_benchmark_86/hf_curbramp_labels.csv",
+   "repo": "RampNet",
+   "sha256": "20731670b66e09df8b6b1e0facb8b55155ba6a4b5f76d616b4a19fdcd6cfa5ec"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/control_per_label.csv",
+   "repo": "RampNet",
+   "sha256": "a775940c286db6feadfb6f8595aa3b9f6c01993fc03ebec48eafea6a12c03d6f"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25_final_scores.json",
+   "repo": "RampNet",
+   "sha256": "ac3898b37b1577355e13ba629712d54edfe6088400876583babae49050781601"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25_final_test_predictions.csv",
+   "repo": "RampNet",
+   "sha256": "afe0e4dad10b89313169ce4f88724794950f4b7b29d75d4faca68c79733f7e4c"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/labels_fov25.csv",
+   "repo": "RampNet",
+   "sha256": "f8e6a93039c480ff03864aaabc872d5b1dc22e35e8390d021a6ec44e1914c8c7"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25_final_per_label.csv",
+   "repo": "RampNet",
+   "sha256": "acd2e16c16ef3fd05b649a97373ac9de88fa472620da724c0eddc986128da811"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov50_final_scores.json",
+   "repo": "RampNet",
+   "sha256": "2d60b7b6f7e613676475a86a0705f5e30133607bc0f15a49a63a7bccfb6f8be6"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov50_final_test_predictions.csv",
+   "repo": "RampNet",
+   "sha256": "5b780ed094429720927b3e6ac2edcf5d4f0dc045f4a4b4fb74bcaf0ac67e1080"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/labels_fov50.csv",
+   "repo": "RampNet",
+   "sha256": "fd888c6c41739b5e6726cad5eeed7cbf04ed551df51c676c6212c68a745b5fd3"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov50_final_per_label.csv",
+   "repo": "RampNet",
+   "sha256": "facf41e58137001dc931fadf018930f797d99fbea73cf1013539a83c841fcde6"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov90_final_scores.json",
+   "repo": "RampNet",
+   "sha256": "28a99680d8ee77d002215e3854dc1f0bb232a99d3026e0b5454b98a2748b0a59"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov90_final_test_predictions.csv",
+   "repo": "RampNet",
+   "sha256": "1a5026662a7d8f21117c9325e28199cac075abf3096f3396516d2084a19fd271"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/labels_fov90.csv",
+   "repo": "RampNet",
+   "sha256": "404ec1d7414170cc5f5625b758d9dc8d3539e6b6e7dc04006fbf0dd1a7345c9e"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov90_final_per_label.csv",
+   "repo": "RampNet",
+   "sha256": "4f748176789a1cf5a21a33123fd82fcfa52b65e61305d7b86bb9c4113992b69c"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25_s87_final_scores.json",
+   "repo": "RampNet",
+   "sha256": "4ccdf98557f593f0726d477ad4a00ae86c8a438f2cb6c2c6fab2067ecaac4232"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25_s87_final_test_predictions.csv",
+   "repo": "RampNet",
+   "sha256": "10b192e51eb363dae87d2afd7f95f989c6104d6d4faa32faef5ebdf46ab77c31"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25_s87_final_per_label.csv",
+   "repo": "RampNet",
+   "sha256": "1e5d3031343c1a3d91d9d1bc48ae952a5c3f62708f3fe5b6eadfa6c6baacae46"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov90_s87_final_scores.json",
+   "repo": "RampNet",
+   "sha256": "57720748414ceaae27b6aef2ad1526f8200da5c074bb2e5866a9efc48636e1bb"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov90_s87_final_test_predictions.csv",
+   "repo": "RampNet",
+   "sha256": "12297238207ab6a38f597f078b0e453610e52a03d47cd19dbc9990af3f6537e4"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov90_s87_final_per_label.csv",
+   "repo": "RampNet",
+   "sha256": "ed4437515c559fd0cb583ec8db9e8909f630f9a3418231215a783ac2cd7e61e8"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25px57_final_scores.json",
+   "repo": "RampNet",
+   "sha256": "7a04f28ce1e00f173f70d23dd0acbd0d831f8d1efd051d48de9bff9898221c42"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25px57_final_test_predictions.csv",
+   "repo": "RampNet",
+   "sha256": "cc4a6df6935bc681ddc22c4400033df1f86558e4b95505060124a2096b0f40ed"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/labels_fov25px57.csv",
+   "repo": "RampNet",
+   "sha256": "94ae174cb032691b34bdabb71ed19a83eda7fb67e20a800e19b94dd7ef169925"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25px57_final_per_label.csv",
+   "repo": "RampNet",
+   "sha256": "4ca25a551f0934105e4b96cd7da48333d79d682774015a93db7c7b4e2554a3e5"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25px122_final_scores.json",
+   "repo": "RampNet",
+   "sha256": "93f5a7a849b12746dd7da49ae6a66c0b3e905b7e76850f279b3fadf081cb0a57"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25px122_final_test_predictions.csv",
+   "repo": "RampNet",
+   "sha256": "107f6eee63c89ea9aaaccc20b8a5ae1f0e4b215a820dbd6d08d1d06194eeba56"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/labels_fov25px122.csv",
+   "repo": "RampNet",
+   "sha256": "bb26846a5bcfe31e876e67640c6dea5838246a21738f5f37b885d5293a386b26"
+  },
+  {
+   "commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+   "path": "analysis_out/context_fov_86/train_fov25px122_final_per_label.csv",
+   "repo": "RampNet",
+   "sha256": "75fa6006c216ff3b37b0b5d1e801fae31e67ec5a733b80de28d3f59cc17d407f"
+  }
+ ]
+}

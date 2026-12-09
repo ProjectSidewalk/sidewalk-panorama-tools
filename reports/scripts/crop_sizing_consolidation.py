@@ -1550,7 +1550,10 @@ def load_tagger(tagger_dir=TAGGER_DIR):
         truth_by_file.setdefault(row['labels_file'], []).append(row)
     data = {'tags': list(TAGGER_FIXED_TAGS), 'arms': {}}
     first = None
-    for arm, entry in provenance['arms'].items():
+    if set(provenance['arms']) != set(TAGGER_ARMS):
+        raise ValueError('the extract holds arms %s, not the plan\'s %s' % (sorted(provenance['arms']), list(TAGGER_ARMS)))
+    for arm in TAGGER_ARMS:
+        entry = provenance['arms'][arm]
         with open(os.path.join(tagger_dir, entry['scores_file']), encoding='utf-8') as f:
             scores = json.load(f)
         with gzip.open(os.path.join(tagger_dir, entry['pred_file'] + '.gz'), 'rb') as f:

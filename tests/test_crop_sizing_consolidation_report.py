@@ -1526,7 +1526,7 @@ class TestTheTaggerExtract:
 
     def test_every_logits_file_is_the_one_its_scores_file_names(self, tagger_provenance):
         arms = tagger_provenance['arms']
-        assert list(arms) == list(cs.TAGGER_ARMS)
+        assert set(arms) == set(cs.TAGGER_ARMS), 'provenance.json is written with sorted keys, so compare sets'
         with gzip.open(os.path.join(TAGGER_DIR, cs.TAGGER_SPLIT_CSV), 'rb') as f:
             split_sha = hashlib.sha256(f.read()).hexdigest()
         for arm, entry in arms.items():
