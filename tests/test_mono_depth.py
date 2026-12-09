@@ -80,6 +80,12 @@ class TestCropHalfPx:
         with pytest.raises(ValueError):
             md.crop_half_px(depth)
 
+    @pytest.mark.parametrize('depth', [math.nan, np.float32('nan'), math.inf, 0.0, -1.0], ids=repr)
+    def test_the_depth_itself_is_refused_not_its_quotient(self, depth):
+        """NaN would also fail the quotient check below; the message says which input was wrong."""
+        with pytest.raises(ValueError, match='depth_m must be finite and positive'):
+            md.crop_half_px(depth)
+
     def test_the_overflow_case_overflows_without_the_check(self):
         """Python's float division does not raise on overflow: 6100 / 1e-306 is inf, and int(inf) would raise
         OverflowError, not ValueError. The quotient check is what turns it into the documented refusal."""
@@ -289,8 +295,9 @@ class TestMissingDependencies:
     def test_the_wrapper_names_the_extra_without_torchvision(self, monkeypatch):
         pytest.importorskip('torch')
         monkeypatch.setitem(sys.modules, 'torchvision', None)
-        with pytest.raises(ImportError, match=re.escape('[depth]')):
+        with pytest.raises(ImportError, match=re.escape('[depth]')) as e:
             md.DepthEstimator()
+        assert 'torchvision' in str(e.value)       # not fetch_checkpoint's message, which names the extra too
 
     def test_the_wrapper_names_both_opencv_builds_without_cv2(self, monkeypatch):
         pytest.importorskip('torch')
@@ -443,3 +450,68 @@ def test_hf_hub_download_still_takes_the_four_arguments():
     params = inspect.signature(hub.hf_hub_download).parameters
     for name in ('repo_id', 'filename', 'revision', 'cache_dir'):
         assert name in params, name
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 17's data, checked without the checkpoint: the golden file says what it claims to (the live run is opt-in)
+# ---------------------------------------------------------------------------------------------------------------------
+
+def load_json(name):
+    with open(os.path.join(FIXTURES, name), encoding='utf-8') as f:
+        return json.load(f)
+
+
+def load_capture_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('mono_depth_capture', os.path.join(FIXTURES, 'capture.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)                 # stdlib only at module scope: torch is imported inside measure()
+    return module
+
+
+@pytest.fixture(scope='module')
+def golden():
+    return load_json('golden_depths.json')
+
+
+class TestTheGoldenDepths:
+
+    def test_it_was_captured_with_the_pins(self, golden):
+        p = golden['provenance']
+        ck = md.CHECKPOINTS[md.DEFAULT_ENCODER]
+        assert (p['encoder'], p['checkpoint_revision'], p['checkpoint_sha256']) == (md.DEFAULT_ENCODER, ck.revision,
+                                                                                   ck.sha256)
+        assert (p['upstream_commit'], p['dataset'], p['max_depth_m'], p['input_size']) == (
+            md.UPSTREAM_COMMIT, md.DATASET, md.MAX_DEPTH_M, md.INPUT_SIZE)
+        assert p['device'] == 'cpu' and p['xformers'] is False
+
+    def test_it_was_captured_from_the_committed_sample(self, golden):
+        with open(os.path.join(REPO_ROOT, 'samples', 'sample_pano.jpg'), 'rb') as f:
+            assert hashlib.sha256(f.read()).hexdigest() == golden['pano']['sha256']
+
+    def test_every_candidate_is_recorded_once(self, golden):
+        names = [r['name'] for r in golden['views'] + golden['near_boundary']]
+        assert sorted(names) == sorted(c[0] for c in load_capture_module().CANDIDATES)
+
+    def test_the_wrapper_equalled_upstream_on_every_view(self, golden):
+        for row in golden['views'] + golden['near_boundary']:
+            assert row['bitwise_equal_to_infer_image'] is True and row['rgb_equals_bgr'] is True, row['name']
+
+    def test_the_half_widths_are_the_rule_and_the_split_is_the_tolerance(self, golden):
+        capture = load_capture_module()
+        tol = golden['tolerance_m']
+        assert tol == 0.005
+        for row in golden['views'] + golden['near_boundary']:
+            assert row['crop_half_px'] == md.crop_half_px(row['centre_depth_m']), row['name']
+        assert all(capture.stable(r['centre_depth_m'], tol) for r in golden['views'])
+        assert not any(capture.stable(r['centre_depth_m'], tol) for r in golden['near_boundary'])
+        assert len(golden['views']) >= 10
+
+    def test_the_second_environment_measured_the_same_depths(self, golden):
+        """torch 2.12.1 / OpenCV 5.1.0 / numpy 2.5 against the golden file's torch 2.13.0 / OpenCV 4.12.0: identical
+        to the last bit on the capture machine. The tolerance rests on the validator's cross-version figure instead."""
+        other = load_json('capture-torch2.12.1-cv2-5.1.0.json')
+        assert (other['provenance']['torch'], other['provenance']['cv2']) == ('2.12.1+cpu', '5.1.0')
+        mine = {r['name']: r['centre_depth_m'] for r in golden['views'] + golden['near_boundary']}
+        theirs = {r['name']: r['centre_depth_m'] for r in other['views'] + other['near_boundary']}
+        assert mine == theirs

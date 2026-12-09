@@ -497,7 +497,7 @@ def test_the_real_checkpoint_reproduces_the_golden_depths():
         golden = json.load(f)
     checkpoint = os.environ.get('SIDEWALK_DEPTH_CHECKPOINT') or md.fetch_checkpoint()
     est = md.DepthEstimator(checkpoint=checkpoint, device='cpu')
-    rows = capture.measure(est, compare_upstream=True)
+    rows = capture.measure(est, names=[g['name'] for g in golden['views']], compare_upstream=True)
     tolerance = golden['tolerance_m']
     assert [r['name'] for r in rows] == [g['name'] for g in golden['views']]
     for row, want in zip(rows, golden['views']):

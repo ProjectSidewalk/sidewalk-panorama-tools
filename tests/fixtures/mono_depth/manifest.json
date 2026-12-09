@@ -1,0 +1,10 @@
+{
+ "what": "Fixtures for sidewalk_panorama_tools.mono_depth (#222 step 3). Every file here is read by tests/test_mono_depth.py or tests/test_mono_depth_torch.py; none is read from reports/.",
+ "files": {
+  "vendor_manifest.json": "Size, sha256 and git blob id of each of the 12 files of upstream Depth Anything V2's metric_depth/depth_anything_v2 at commit a561b849ebae10a6f5ef49e26c83cbbcd36c71bf, and of upstream's notice file. Built from upstream's own files by build_vendor_manifest.py. Test 8 and the CI wheel step hash the vendored copy against it.",
+  "build_vendor_manifest.py": "Writes vendor_manifest.json from an upstream checkout at the pinned commit.",
+  "capture.py": "Runs the real vitb checkpoint (pinned revision e96fd0c8cedf1825a55b9c61309f754982948df0, sha256 4dad67a7cc10b462bca48e6b8569c762b8eb3c1adada170a3851a6d3ba37bb3e) on CPU over 16 candidate label views of samples/sample_pano.jpg and writes golden_depths.json. Test 17 imports its measure() so the test and the capture run one code path.",
+  "golden_depths.json": "The capture in the environment CI pins: torch 2.13.0+cpu, torchvision 0.28.0+cpu, opencv-python-headless 4.12.0.88, numpy 2.2.6, Python 3.12.10, x86_64 Windows, 8 torch threads, captured 2026-12-08. 14 golden views (asserted by test 17) and 2 near_boundary views (measured, not asserted). Tolerance 0.005 m.",
+  "capture-torch2.12.1-cv2-5.1.0.json": "The same capture on the same machine with torch 2.12.1+cpu, torchvision 0.27.1+cpu, opencv-python-headless 5.1.0.95 and numpy 2.5.0: every depth identical to golden_depths.json to the last bit. Kept as the second measurement behind the tolerance."
+ }
+}
