@@ -1648,3 +1648,79 @@ class TestTheTaggerArtifact:
                 assert all(cell['positives'][t] >= cs.TAGGER_MIN_POSITIVES for t in cell['included'])
         n = {rule: sum(c['n'] for c in summary['tagger']['rules'][rule]['strata'].values()) for rule in ('v2', 'v3')}
         assert n == {'v2': 2182, 'v3': 2182}
+
+
+def _d(e):
+    """A contrast as the report writes it: signed point and interval, minus signs typographic."""
+    return ('%+.4f [%+.4f, %+.4f]' % (e['point'], *e['interval'])).replace('-', '−')
+
+
+class TestTheTaggerReport:
+    """Section 5.11's prose, the Outcome bullet and question 2's answer, transcribed from the artifact."""
+
+    def test_the_counts(self, summary, report):
+        t = summary['tagger']
+        assert 'The test set is {:,} labels on {:,} panos in ten cities, all GSV; {:,} of them are leak-free'.format(
+            t['n_test'], t['n_panos'], t['n_leak_free']) in report
+        assert len(t['cities']) == 10
+        census = summary['tagger_census_test']
+        assert 'v2 cuts 70° or wider for %d of the {:,} test labels; v3 for %d.'.format(census['n']) % (
+            census['v2']['strata']['70_and_wider']['n'], census['v3']['strata']['70_and_wider']['n']) in report
+        assert 'so a join on `label_id` alone would cross-match 1,170 rows' in report
+        assert '1,045 `label_id` values recur across cities' in report
+
+    def test_the_reading(self, summary, report):
+        t = summary['tagger']
+        r = t['reading']
+        assert (r['result'], r['seed86'], r['seed87'], r['seed87_agrees']) == (
+            'consistent with the data', 'below 0', 'includes 0', False)
+        wide = t['rules']['v2']['strata']['70_and_wider']['contrasts']
+        s86, s87 = _d(wide['fov90_minus_fov25']['mAP']), _d(wide['fov90_s87_minus_fov25_s87']['mAP'])
+        assert 'That interval is %s, below 0, so the sentence is **consistent with the data**.' % s86 in report
+        assert '**does not agree**: %s includes 0.' % s87 in report
+        assert 'is **consistent with the data** for seed 86 (%s mAP %s, %d test labels)' % (
+            s86.split(' ')[0], s86.split(' ', 1)[1], t['rules']['v2']['strata']['70_and_wider']['n']) in report
+        assert 'The seed-87 pair does not agree (%s)' % s87 in report
+        assert "seed 86's fixed-90° tagger scores below its fixed-25° one (%s)" % s86 in report
+        assert r['sentence'] in report.replace('*', '')
+
+    def test_the_description(self, summary, report):
+        t = summary['tagger']
+        every = t['all']['contrasts']
+        v2 = t['rules']['v2']['strata']
+        assert 'below 0 on all test rows (%s)' % _d(every['fov90_minus_fov25']['mAP']) in report
+        assert "where v2 cuts its narrowest windows (%s)" % _d(v2['below_37.5']['contrasts']['fov90_minus_fov25']['mAP']) in report
+        below = {k: v2['below_37.5']['contrasts'][k]['mAP']['point'] for k in ('fov90_minus_fov25', 'fov90_s87_minus_fov25_s87')}
+        wide = {k: v2['70_and_wider']['contrasts'][k]['mAP']['point'] for k in below}
+        assert max(wide.values()) < 0 and max(below.values()) < 0, 'the sentence writes them without a sign'
+        assert ('seed 86 %.4f there against %.4f below 37.5°, seed 87 %.4f against %.4f' % (
+            wide['fov90_minus_fov25'], below['fov90_minus_fov25'], wide['fov90_s87_minus_fov25_s87'],
+            below['fov90_s87_minus_fov25_s87'])).replace('-', '−') in report
+        # every cell but v3's widest reads fov90 - fov25 below 0
+        cells = [t['all']] + [t['rules'][r]['strata'][n] for r in ('v2', 'v3') for n, _, _ in cs.TAGGER_STRATA]
+        readings = [c['contrasts']['fov90_minus_fov25']['mAP']['reading'] for c in cells]
+        assert readings == ['below 0'] * 6 + ['includes 0']
+        assert '(fov25px57 − fov90 %s)' % _d(every['fov25px57_minus_fov90']['mAP']) in report
+        assert "In v2's ≥ 70° stratum that contrast is %s" % _d(v2['70_and_wider']['contrasts']['fov25px57_minus_fov90']['mAP']) in report
+        assert 'fov50 has a lower mAP than fov25 on all test rows (%s) and a lower, better cross-entropy (%s)' % (
+            _d(every['fov50_minus_fov25']['mAP']), _d(every['fov50_minus_fov25']['bce'])) in report
+        assert "seed 86's fov90 is far worse on cross-entropy than fov25 (%s) where seed 87's is not distinguishable (%s)" % (
+            _d(every['fov90_minus_fov25']['bce']), _d(every['fov90_s87_minus_fov25_s87']['bce'])) in report
+        c = t['all']['arms']['control']['mAP']
+        assert 'control on all test rows: %.4f [%.4f, %.4f]' % (c['point'], *c['interval']) in report
+
+    def test_the_leak_free_cell_of_the_reading_is_empty(self, summary, report):
+        lf = summary['tagger']['rules']['v2']['strata']['70_and_wider']['leak_free']
+        assert not lf['scored']
+        assert 'its %d leak-free labels cannot be scored (%s)' % (
+            lf['n'], ', '.join('%s %d' % kv for kv in lf['short_tags'].items())) in report
+
+    def test_the_criteria_commit_and_runtime_are_named(self, report):
+        assert 'commit `%s`' % cs.TAGGER_CRITERIA_COMMIT[:7] in report
+        assert cs.TAGGER_CRITERIA_FILE.replace('reports/', '') in report
+
+    def test_the_mutation_record_is_cited_with_its_count(self, report):
+        with open(os.path.join(DATA_DIR, 'mutation_check', 'mutants_tagger.out.txt'), encoding='utf-8') as f:
+            last = f.read().strip().splitlines()[-1]
+        killed, total = (int(x) for x in last.replace('killed ', '').split(' of '))
+        assert '(%d of %d killed)' % (killed, total) in report and killed == total

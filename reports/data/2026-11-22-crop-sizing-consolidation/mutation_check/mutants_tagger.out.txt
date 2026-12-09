@@ -1,0 +1,23 @@
+T1 ties not grouped                              (groups_tied or long_way)        KILLED  2 failed, 120 deselected in 1.96s
+T2 the score is a float64 sigmoid                (float32_sigmoid)                KILLED  1 failed, 121 deselected in 1.96s
+T3 cross-entropy through log(sigmoid)            (stable_at_extreme)              KILLED  1 failed, 121 deselected, 3 warnings in 2.13s
+T4 rare-tag rule needs more than 10              (rare_tag)                       KILLED  1 failed, 121 deselected in 1.85s
+T5 gate at 4 dp                                  (gate_refuses)                   KILLED  1 failed, 121 deselected in 2.09s
+T6 gate skips the leak-free mAP                  (gate_refuses)                   KILLED  1 failed, 121 deselected in 1.90s
+T7 label_uid is label_id alone                   (label_uid_is)                   KILLED  1 failed, 121 deselected in 1.92s
+T8 join keeps a duplicate key                    (one_to_one_join)                KILLED  1 failed, 121 deselected in 1.68s
+T9 join drops an unmatched row                   (one_to_one_join)                KILLED  1 failed, 121 deselected in 1.60s
+T10 contrast is second minus first               (unit_weights_is_the_point)      KILLED  1 failed, 121 deselected in 1.59s
+T11 each arm on its own replicates               (paired_on_the_same)             KILLED  1 failed, 121 deselected in 1.65s
+T12 a short leak-free cell is scored anyway      (leak_free_cell_is_empty)        KILLED  1 failed, 121 deselected in 1.71s
+T13 the sentence read on v3                      (plan_sentence)                  KILLED  1 failed, 121 deselected in 1.58s
+T14 the sentence read on seed 87                 (plan_sentence)                  KILLED  1 failed, 121 deselected in 1.55s
+T15 an interval ending at 0 reads below 0        (interval_reading)               KILLED  1 failed, 121 deselected in 1.53s
+T16 strata closed on the upper edge              (strata_edges)                   KILLED  1 failed, 121 deselected in 1.64s
+T17 every window sized by v2                     (window_is_croprunners)          KILLED  1 failed, 121 deselected in 1.75s
+T18 no gate before the strata                    (gate_first)                     KILLED  1 failed, 121 deselected in 2.39s
+T19 weighted AP ignores the weights on positives (expanded_list)                  KILLED  1 failed, 121 deselected in 1.80s
+T20 cross-entropy over every tag                 (averages_rows)                  KILLED  1 failed, 121 deselected in 1.71s
+T21 sha256 not checked                           (sha256_check)                   KILLED  1 failed, 121 deselected in 1.77s
+T22 AP with no positive is 0                     (no_positive)                    KILLED  1 failed, 121 deselected in 1.79s
+killed 22 of 22

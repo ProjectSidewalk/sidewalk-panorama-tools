@@ -3,6 +3,11 @@ script with one textual change, written to a temporary directory placed first on
 it instead of the real one; the checkout is never edited. A mutant is killed when the named tests fail.
 
     python reports/data/2026-11-22-crop-sizing-consolidation/mutation_check/run_mutants.py .
+    python reports/data/2026-11-22-crop-sizing-consolidation/mutation_check/run_mutants.py . tagger
+
+The second form runs only the T mutants, PR-B's tagger re-analysis (2026-12-08; output: mutants_tagger.out.txt).
+The first runs the PR-A set, whose 2026-11-22 output is mutants.out.txt. Every T mutant is run against the
+synthetic tagger tests only (TestTaggerLogic), never the committed extract or the regeneration test.
 
 Output of the 2026-11-22 run: mutants.out.txt beside this file. M13 was first written as `max(..., key=-abs(...))`,
 which returns the FIRST of tied items just as `min` does, so it was an equivalent mutant and survived; it is now
@@ -105,6 +110,58 @@ MUTANTS = [
      'boundaries'),
 ]
 
+TAGGER_MUTANTS = [
+    ('T1 ties not grouped', "new_group = np.r_[False, ordered[1:] != ordered[:-1]]",
+     "new_group = np.r_[False, np.ones(n - 1, dtype=bool)]", 'groups_tied or long_way'),
+    ('T2 the score is a float64 sigmoid',
+     "return (np.float32(1.0) / (np.float32(1.0) + np.exp(-z, dtype=np.float32))).astype(np.float32).astype(float)",
+     "return 1.0 / (1.0 + np.exp(-z.astype(float)))", 'float32_sigmoid'),
+    ('T3 cross-entropy through log(sigmoid)', "return np.maximum(z, 0.0) - z * y + np.log1p(np.exp(-np.abs(z)))",
+     "return -(y * np.log(1 / (1 + np.exp(-z))) + (1 - y) * np.log(1 - 1 / (1 + np.exp(-z))))",
+     'stable_at_extreme'),
+    ('T4 rare-tag rule needs more than 10', "if p >= TAGGER_MIN_POSITIVES]", "if p > TAGGER_MIN_POSITIVES]",
+     'rare_tag'),
+    ('T5 gate at 4 dp', "'matches': round(mine, 6) == committed", "'matches': round(mine, 4) == round(committed, 4)",
+     'gate_refuses'),
+    ('T6 gate skips the leak-free mAP', "for name, mask in (('full', every), ('leak_free', data['leak_free'])):",
+     "for name, mask in (('full', every),):", 'gate_refuses'),
+    ('T7 label_uid is label_id alone', "return '%s:%s' % (city, label_id)", "return '%s' % (label_id,)",
+     'label_uid_is'),
+    ('T8 join keeps a duplicate key', "            if row[key] in out:\n                raise",
+     "            if False:\n                raise", 'one_to_one_join'),
+    ('T9 join drops an unmatched row', "    if missing:\n        raise", "    if False:\n        raise",
+     'one_to_one_join'),
+    ('T10 contrast is second minus first', "'mAP': _stat(a[0] - b[0], a[1] - b[1], reading=True),",
+     "'mAP': _stat(b[0] - a[0], b[1] - a[1], reading=True),", 'unit_weights_is_the_point'),
+    ('T11 each arm on its own replicates', "rep_aps = np.array([_ap_columns(Y[:, c], probs[:, c], Wt) for c in cols])",
+     "rep_aps = np.array([_ap_columns(Y[:, c], probs[:, c], Wt[:, np.random.permutation(Wt.shape[1])]) "
+     "for c in cols])", 'paired_on_the_same'),
+    ('T12 a short leak-free cell is scored anyway', "    if not short:\n        out.update(tagger_cell(",
+     "    if True:\n        out.update(tagger_cell(", 'leak_free_cell_is_empty'),
+    ('T13 the sentence read on v3', "cell = rules['v2']['strata'][TAGGER_STRATA[-1][0]]['contrasts']",
+     "cell = rules['v3']['strata'][TAGGER_STRATA[-1][0]]['contrasts']", 'plan_sentence'),
+    ('T14 the sentence read on seed 87', "'result': 'consistent with the data' if seed86 == 'below 0'",
+     "'result': 'consistent with the data' if seed87 == 'below 0'", 'plan_sentence'),
+    ('T15 an interval ending at 0 reads below 0', "    if hi < 0:\n        return 'below 0'",
+     "    if hi <= 0:\n        return 'below 0'", 'interval_reading'),
+    ('T16 strata closed on the upper edge', "(windows >= lo) & (windows < hi)", "(windows > lo) & (windows <= hi)",
+     'strata_edges'),
+    ('T17 every window sized by v2', "pano_height']), sizing_rule=rule)", "pano_height']), sizing_rule='v2')",
+     'window_is_croprunners'),
+    ('T18 no gate before the strata', "    gate = tagger_gate(data)\n", "    gate = {}\n", 'gate_first'),
+    ('T19 weighted AP ignores the weights on positives',
+     "tp = np.cumsum(Wo[positives], axis=0)[last].astype(float)",
+     "tp = np.cumsum(np.ones_like(Wo[positives]), axis=0)[last].astype(float)", 'expanded_list'),
+    ('T20 cross-entropy over every tag', "row_bce = stable_bce(data['arms'][arm]['logits'][rows][:, cols], Y[:, cols])",
+     "row_bce = stable_bce(data['arms'][arm]['logits'][rows], Y)", 'averages_rows'),
+    ('T21 sha256 not checked', "    if got != expected:\n        raise", "    if False:\n        raise",
+     'sha256_check'),
+    ('T22 AP with no positive is 0', "        return np.full(n_rep, np.nan)\n", "        return np.zeros(n_rep)\n",
+     'no_positive'),
+]
+if len(sys.argv) > 2 and sys.argv[2] == 'tagger':
+    MUTANTS = [(name, old, new, 'TestTaggerLogic and (%s)' % k) for name, old, new, k in TAGGER_MUTANTS]
+
 results = []
 for name, old, new, k in MUTANTS:
     with open(SRC, encoding='utf-8') as f:
@@ -122,6 +179,6 @@ for name, old, new, k in MUTANTS:
     tail = [l for l in proc.stdout.splitlines() if 'passed' in l or 'failed' in l or 'error' in l][-1:]
     killed = proc.returncode != 0
     results.append((name, k, killed, tail[0] if tail else proc.stdout[-200:]))
-    print('%-48s %-32s %s  %s' % (name, k, 'KILLED' if killed else 'SURVIVED', tail[0] if tail else ''), flush=True)
+    print('%-48s %-32s %s  %s' % (name, k.replace('TestTaggerLogic and ', ''), 'KILLED' if killed else 'SURVIVED', tail[0] if tail else ''), flush=True)
 shutil.rmtree(WORK, ignore_errors=True)
 print('killed %d of %d' % (sum(r[2] for r in results), len(results)))
