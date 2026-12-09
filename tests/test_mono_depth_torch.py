@@ -26,6 +26,7 @@ pytest.importorskip('torchvision')
 cv2 = pytest.importorskip('cv2')
 
 from sidewalk_panorama_tools import mono_depth as md  # noqa: E402
+from sidewalk_panorama_tools._vendor.depth_anything_v2.dpt import DepthAnythingV2 as Upstream  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIXTURES = os.path.join(REPO_ROOT, 'tests', 'fixtures', 'mono_depth')
@@ -49,7 +50,7 @@ class StandIn(torch.nn.Module):
 
     def forward(self, x):
         self.calls.append({'device': x.device, 'grad': torch.is_grad_enabled(), 'input': x.detach().clone()})
-        return (x * self.w[None, :, None, None].to(x.dtype)).sum(1).float() * 10 + 20
+        return (x * self.w[None, :, None, None]).sum(1) * 10 + 20      # no .to(): test 13 counts every move
 
 
 def stand_in_weights():
@@ -314,7 +315,7 @@ class TestInfer:
         monkeypatch.setattr(torch.backends.mps, 'is_available', lambda: False)
         rgb = random_rgb(60, 90)
         bgr = np.ascontiguousarray(rgb[..., ::-1])
-        want, size = md._vendored().DepthAnythingV2.image2tensor(None, bgr, md.INPUT_SIZE)
+        want, size = Upstream.image2tensor(None, bgr, md.INPUT_SIZE)
         for image, order in ((bgr, 'BGR'), (rgb, 'RGB')):
             estimator.infer(image, color_order=order)
             got = estimator.model.calls[-1]['input']
@@ -343,8 +344,8 @@ class TestInfer:
         monkeypatch.setattr(torch.backends.mps, 'is_available', lambda: False)
         bgr = np.ascontiguousarray(random_rgb(70, 50)[..., ::-1])
         model = estimator.model
-        model.image2tensor = types.MethodType(md._vendored().DepthAnythingV2.image2tensor, model)
-        want = md._vendored().DepthAnythingV2.infer_image(model, bgr, md.INPUT_SIZE)
+        model.image2tensor = types.MethodType(Upstream.image2tensor, model)
+        want = Upstream.infer_image(model, bgr, md.INPUT_SIZE)
         assert np.array_equal(estimator.infer(bgr, color_order='BGR'), want)
 
     @pytest.mark.parametrize('bad', [np.zeros((8, 8), np.uint8), np.zeros((8, 8, 4), np.uint8),
@@ -416,11 +417,11 @@ class TestPixelCrop:
         assert np.array_equal(crop, cv2.resize(view, (640, 640), interpolation=cv2.INTER_CUBIC))
 
     def test_a_non_square_crop_keeps_its_aspect_with_a_640_long_side(self):
-        view = ramp_view(1024, 2048)
+        view = ramp_view(1024, 2048)                     # 1600 x 1024 after clipping: int(640 * 1024 / 1600) = 409
         crop, half, clipped = md.centre_crop(view, 800)
-        assert crop.shape == (320, 640, 3) and clipped is True
-        crop = md.centre_crop(ramp_view(2048, 1024), 800, long_side=100)[0]
-        assert crop.shape == (100, 50, 3)
+        assert crop.shape == (409, 640, 3) and clipped is True
+        crop = md.centre_crop(ramp_view(2048, 1024), 800, long_side=100)[0]    # 1024 x 1600: int(100 * 1024 / 1600)
+        assert crop.shape == (100, 64, 3)
 
     def test_a_grey_view(self):
         crop = md.centre_crop(ramp_view()[..., 0], 300)[0]

@@ -14,7 +14,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sidewalk-panorama-tools"
 version = "1.3.0"
-description = "Project Sidewalk panorama geometry: perspective views of a label from an equirectangular pano, with rig-tilt correction; the pano store layout, the front end's click math, label vote arithmetic, and the GSV tile fetcher ([gsv] extra)."
+description = "Project Sidewalk panorama geometry: perspective views of a label from an equirectangular pano, with rig-tilt correction; the pano store layout, the front end's click math, label vote arithmetic, the GSV tile fetcher ([gsv] extra); Depth Anything V2 metric depth and the depth-sized crop rule ([depth] extra)."
 readme = "docs/geometry.md"
 requires-python = ">=3.9"
 # Since 1.4.0 the wheel also carries upstream Depth Anything V2's model code, vendored verbatim in
@@ -31,6 +31,10 @@ torch = ["torch"]
 # sidewalk_panorama_tools.gsv_tiles: the GSV tile fetcher (#222 step 2). Its import raises without these.
 # requirements.txt's floors; tests/test_gsv_tiles.py holds the two equal.
 gsv = ["requests>=2.31", "urllib3>=2.0", "aiohttp>=3.7.4", "backoff>=1.10.0"]
+# sidewalk_panorama_tools.mono_depth.DepthEstimator and fetch_checkpoint (#222 step 3). Imported lazily; the crop
+# rule needs none of it. OpenCV is deliberately not here: both consumers pin their own opencv-python, and an extra
+# naming either build would put two in one environment. Bring one, opencv-python or opencv-python-headless.
+depth = ["torch", "torchvision", "huggingface_hub"]
 
 [project.urls]
 Source = "https://github.com/ProjectSidewalk/sidewalk-panorama-tools"
