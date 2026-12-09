@@ -118,7 +118,8 @@ IMAGE_NO_SUCCESS_MIN_RAISED = 10
 # reports/2026-12-08-field20-post-deploy.md (#230) and left as it is: no raise toward the alarm was seen from
 # 2026-11-18 to 2026-12-07, so there was no slow perennial raiser to size it above (the photo-host answers the
 # condition sets aside took 0.2 s median and 12.2 s at most), while the blackhole it must stay below measured
-# 210 s a request (each city's pano-list request on 2026-11-21 and 11-22, same retry policy and timeout). The
+# about 211 s a request (each city's pano-list request on 2026-11-21 and 11-22: six attempts at the 30 s connect
+# timeout plus the backoff, the connect retries and timeout the image phase's first request has too). The
 # mean is written into the condition's detail on both arms, and each raise's own seconds onto its scrape.log line.
 IMAGE_NO_SUCCESS_MIN_MEAN_RAISE_SECONDS = 60.0
 
