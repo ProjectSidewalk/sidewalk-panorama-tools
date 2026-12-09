@@ -1958,7 +1958,7 @@ the fleet, beyond the analyzer:
   `| grep -vE "photo host answered 4[0-9][0-9], not 200|the photo host answered 200 with|the photo host body"`
   before the `sed`; a 5xx from the photo host is not set aside and stays in. The read this sized is
   [`reports/2026-12-08-field20-post-deploy.md`](../reports/2026-12-08-field20-post-deploy.md): nothing but
-  photo-host answers raised from 2026-11-18 to 2026-12-07, at 0.2 s each.
+  photo-host answers raised from 2026-11-18 to 2026-12-07, at a median of 0.2 s (12.2 s at most).
 - `tail -1 ~/cron_notify.log` carries last night's date. A failed publish is visible
   [only there](#hearing-about-a-bad-night).
 - `tail -1 ~/heartbeat.log` says `heartbeat published` with last night's date. A failed heartbeat
