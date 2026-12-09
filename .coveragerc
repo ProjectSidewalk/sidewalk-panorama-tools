@@ -52,6 +52,11 @@ omit =
     # edited here, so a coverage number over it measures nothing of ours. tests/test_mono_depth.py pins its bytes
     # instead, and tests/test_mono_depth_torch.py runs it against the wrapper. mono_depth.py itself is measured.
     ${SIDEWALK_COVERAGE_ROOT-.}/sidewalk_panorama_tools/_vendor/*
+    # Not a file of ours: OpenCV's loader (cv2/__init__.py) compiles its own config-3.py under that bare basename,
+    # so coverage records it at the repo root, where no such file exists, and `coverage report` (the CI summary step)
+    # then fails with "No source for code" (#222 step 3, the first run with OpenCV installed). Its config.py lands on
+    # this repo's config.py the same way, but only on a comment and a blank line, so no statement gets false credit.
+    ${SIDEWALK_COVERAGE_ROOT-.}/config-*.py
     # Agent worktrees live under .claude/worktrees/<branch>/ inside the primary checkout - without this a
     # `pytest --cov` run from there would walk a full second copy of the repo.
     ${SIDEWALK_COVERAGE_ROOT-.}/.claude/*

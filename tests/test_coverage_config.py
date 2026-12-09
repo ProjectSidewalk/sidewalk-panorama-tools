@@ -144,6 +144,9 @@ class TestEveryProductionModuleIsMeasured:
         assert is_omitted('build/lib/pano_pose.py', patterns)
         assert is_omitted('sidewalk_panorama_tools/_vendor/depth_anything_v2/dpt.py', patterns)
         assert not is_omitted('sidewalk_panorama_tools/mono_depth.py', patterns)
+        # OpenCV's phantom config-3.py (see .coveragerc), but never the repo's own config.py.
+        assert is_omitted('config-3.py', patterns) and is_omitted('config-3.12.py', patterns)
+        assert not is_omitted('config.py', patterns)
         assert is_omitted('sidewalk_panorama_tools.egg-info/top_level.txt', patterns)
 
 
