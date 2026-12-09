@@ -350,3 +350,421 @@ class TestMutationSurvivorsFromTheFirstPass:
 
     def test_an_unsettled_gate_says_so_when_178_stays_open(self):
         assert 'unsettled' in fpd.closes_178('keep', 'unsettled')['reason']
+
+
+# --------------------------------------------------------------------------------------------- the reducer
+
+import field20_raisers as f20  # noqa: E402
+import fleet_thresholds as ft  # noqa: E402
+
+
+def row(ts, raised, success=0, width=20):
+    """A packed log.csv row as read_log_csv returns it: field 20 = `raised` ('' blank), field 7 = success."""
+    fields = [ts] + ['0'] * 18 + [str(raised)]
+    fields[6] = str(success)
+    return {'ts': ts, 'fields': fields[:width] + [''] * (19 - width)}
+
+
+def at(day, hour=19, month=11, offset='-08:00'):
+    return '2026-%02d-%02d %02d:00:00.000000%s' % (month, day, hour, offset)
+
+
+class TestTheClocks:
+    """Section 2: night = the stamp's own clock minus 12 h; era and host go by the instant."""
+
+    def test_the_cutover_row_is_night_11_23_but_new_code_on_the_new_host(self):
+        ts = '2026-11-24 11:30:00-08:00'
+        assert f20.night_of(ts) == '2026-11-23'
+        assert f20.utc_date_of(ts) == '2026-11-24', 'the analyzer puts it on another date'
+        assert fpd.era_of(ts) == 'deee721' and fpd.host_of(ts) == 'new'
+
+    def test_the_old_hosts_last_night_and_the_era_boundaries(self):
+        assert (fpd.era_of(at(23)), fpd.host_of(at(23))) == ('8477b32', 'old')
+        assert fpd.era_of(at(15)) == 'to-11-15' and fpd.host_of(at(15)) == 'old'
+        assert fpd.era_of('2026-11-16 02:00:00-08:00') == 'to-11-15', "night 11-15's after-midnight pass"
+        assert fpd.era_of(at(18)) == '8477b32'
+        assert fpd.era_of(at(1, month=12)) == 'deee721'
+        assert fpd.era_of(at(7, month=12)) == 'unrecorded' and fpd.host_of(at(7, month=12)) == 'new'
+
+    def test_an_era_starts_at_its_own_instant(self):
+        """Mutation survivor: `>` for `>=` moved a row stamped at an era's start into the era before."""
+        for label, start in fpd.ERAS[1:]:
+            assert fpd.era_of(start) == label, label
+        assert fpd.host_of(fpd.NEW_HOST_FROM) == 'new'
+
+    def test_night_11_04s_after_midnight_row_is_before_the_first_night(self):
+        assert f20.night_of('2026-11-05 01:30:00-08:00') == '2026-11-04' < fpd.FIRST_NIGHT
+
+
+class TestCityNights:
+
+    def test_a_nights_value_is_the_max_of_its_passes(self):
+        nights = fpd.city_nights([row(at(18), 200), row(at(18, 23), 3), row(at(19), ''), row(at(19, 21), 7)])
+        assert nights['2026-11-18']['raised'] == 200 and nights['2026-11-19']['raised'] == 7
+
+    def test_the_three_kinds_of_unknown_night(self):
+        rows = [row(at(18), 1), row(at(20), ''), row(at(21), 5, width=19)]
+        nights = fpd.city_nights(rows)
+        days = f20.calendar('2026-11-18', '2026-11-21')
+        assert fpd.unknown_nights(nights, days) == {'no run': ['2026-11-19'], 'blank field 20': ['2026-11-20'],
+                                                     '19-field row': ['2026-11-21']}
+
+    def test_a_19_field_row_beside_a_blank_20_field_row_is_blank(self):
+        nights = fpd.city_nights([row(at(18), 4, width=19), row(at(18, 22), '')])
+        assert nights['2026-11-18']['raised'] is None and nights['2026-11-18']['unknown'] == 'blank field 20'
+
+    def test_a_night_is_partial_only_when_every_pass_stopped_on_max_runtime(self):
+        rows = [row(at(18), 9), row(at(18, 23), 9), row(at(19), 9)]
+        nights = fpd.city_nights(rows, stops={0: 'max-runtime', 1: 'max-runtime', 2: 'max-runtime'})
+        assert nights['2026-11-18']['partial'] and nights['2026-11-19']['partial']
+        nights = fpd.city_nights(rows, stops={0: 'max-runtime', 1: None})
+        assert not nights['2026-11-18']['partial']
+        assert not nights['2026-11-19']['partial'], 'an unpaired pass is not known to be partial'
+        assert nights['2026-11-19']['partial_unknown']
+
+    def test_a_paired_max_runtime_pass_beside_an_unpaired_one_is_not_partial(self):
+        """Mutation survivor: dropping the `unpaired == 0` term called this night partial."""
+        nights = fpd.city_nights([row(at(18), 9), row(at(18, 23), 9)], stops={0: 'max-runtime'})
+        assert not nights['2026-11-18']['partial'] and nights['2026-11-18']['partial_unknown']
+
+    def test_downloads_are_fields_7_and_8_summed(self):
+        nights = fpd.city_nights([row(at(18), 5, success=7), row(at(18, 22), 5, success=2)])
+        assert nights['2026-11-18']['downloaded'] == 9
+
+    def test_streaks_count_known_consecutive_nights_and_an_unknown_one_breaks_them(self):
+        values = {'2026-11-18': 3, '2026-11-19': 4, '2026-11-20': None, '2026-11-21': 3, '2026-11-22': 3,
+                  '2026-11-23': 0}
+        nights = {d: {'raised': v} for d, v in values.items()}
+        days = f20.calendar('2026-11-18', '2026-11-24')
+        assert fpd.streaks(nights, days, 1) == [('2026-11-18', '2026-11-19', 2, None),
+                                                 ('2026-11-21', '2026-11-22', 2, '2026-11-23')]
+        assert fpd.streaks(nights, days, 4) == [('2026-11-19', '2026-11-19', 1, None)]
+
+
+def attrib(ids=(), ph=0, partial=False, attributed=True):
+    """One night's attribution: the non-photo-host raise ids of its passes, and its photo-host answers."""
+    return {'ids': set(ids), 'photo_host': ph, 'other': len(ids), 'partial': partial, 'attributed': attributed}
+
+
+class TestSteadySets:
+
+    DAYS = f20.calendar('2026-11-18', '2026-11-27')
+
+    def nights(self, values):
+        return {d: {'raised': v, 'partial': False} for d, v in zip(self.DAYS, values)}
+
+    def test_a_set_needs_seven_known_consecutive_nights_at_one_or_more(self):
+        assert fpd.steady_sets(self.nights([1] * 6 + [0] * 4), self.DAYS, {}) == []
+        sets = fpd.steady_sets(self.nights([1] * 7 + [0] * 3), self.DAYS, {})
+        assert [(s['first_night'], s['streak'], s['ended_night']) for s in sets] == [('2026-11-18', 7, '2026-11-25')]
+
+    def test_a_streak_into_the_windows_end_has_not_ended(self):
+        (s,) = fpd.steady_sets(self.nights([2] * 10), self.DAYS, {})
+        assert s['ended_night'] is None and s['streak'] == 10
+
+    def test_photo_host_when_every_raise_is_a_photo_host_answer(self):
+        attr = {d: attrib(ph=13) for d in self.DAYS}
+        (s,) = fpd.steady_sets(self.nights([13] * 10), self.DAYS, attr)
+        assert s['label'] == 'photo-host' and s['size'] == 13
+
+    def test_same_ids_nightly_across_a_partial_night_that_saw_a_subset(self):
+        nights = self.nights([3] * 4 + [1] + [3] * 5)
+        nights[self.DAYS[4]]['partial'] = True
+        attr = {d: attrib(ids={'a', 'b', 'c'}) for d in self.DAYS}
+        attr[self.DAYS[4]] = attrib(ids={'a'}, partial=True)
+        (s,) = fpd.steady_sets(nights, self.DAYS, attr)
+        assert s['label'] == 'same-ids-nightly'
+        assert s['size'] == 3, 'the size is the smallest NON-partial night'
+        assert s['partial_nights'] == 1
+
+    def test_varying_when_ids_change_between_non_partial_nights(self):
+        attr = {d: attrib(ids={'a', d}) for d in self.DAYS}
+        (s,) = fpd.steady_sets(self.nights([2] * 10), self.DAYS, attr)
+        assert s['label'] == 'varying'
+
+    def test_mixed_when_photo_host_and_other_raises_share_the_set(self):
+        attr = {d: attrib(ids={'a'}, ph=1) for d in self.DAYS}
+        (s,) = fpd.steady_sets(self.nights([2] * 10), self.DAYS, attr)
+        assert s['label'] == 'mixed'
+
+    def test_unattributed_when_no_night_of_it_paired(self):
+        (s,) = fpd.steady_sets(self.nights([2] * 10), self.DAYS, {})
+        assert s['label'] == 'unattributed' and s['nights_attributed'] == 0
+
+
+# The photo-host classifier against production: every `raise Photosphere*Error` site in gsv.py, by its source.
+
+GSV_SOURCE = os.path.join(REPO_ROOT, 'downloaders', 'gsv.py')
+
+
+def photosphere_raise_sites():
+    """(exception class name, format string) for every `raise Photosphere*Error('...' % ...)` in gsv.py."""
+    import ast
+    with open(GSV_SOURCE, encoding='utf-8') as f:
+        tree = ast.parse(f.read())
+    sites = []
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call)
+                and getattr(node.exc.func, 'id', '').startswith('Photosphere')):
+            arg = node.exc.args[0]
+            assert isinstance(arg, ast.BinOp) and isinstance(arg.op, ast.Mod), ast.dump(arg)
+            sites.append((node.exc.func.id, arg.left.value))
+    return sites
+
+
+def fill(template, status=404):
+    """A format string filled the way its raise fills it: the first %s of a host error is the status."""
+    import re as _re
+    out, first = [], True
+    for piece in _re.split(r'(%[sdr])', template):
+        if piece in ('%s', '%d', '%r'):
+            out.append(str(status) if first else 'CAoSx')
+            first = False
+        else:
+            out.append(piece)
+    return ''.join(out)
+
+
+def raise_line_for(message):
+    return ('ERROR:root:IMAGEDOWNLOAD: Failed to download pano CAoSx due to error %s (after 0.4 s)' % message)
+
+
+class TestThePhotoHostClassifier:
+
+    def test_there_are_the_five_sites_the_plan_names(self):
+        names = [n for n, _ in photosphere_raise_sites()]
+        assert names.count('PhotosphereHostError') == 1 and names.count('PhotosphereBodyError') == 4
+
+    @pytest.mark.parametrize('status', [400, 403, 404, 410, 500, 502, 503])
+    def test_every_site_agrees_with_gsvs_own_predicate(self, status):
+        from downloaders import gsv
+        for name, template in photosphere_raise_sites():
+            message = fill(template, status)
+            error = (gsv.PhotosphereHostError(message, status) if name == 'PhotosphereHostError'
+                     else gsv.PhotosphereBodyError(message))
+            assert fpd.is_photo_host_line(raise_line_for(message)) is gsv.is_photo_host_answer(error), message
+
+    def test_a_landing_on_the_interstitial_is_not_an_answer(self):
+        line = raise_line_for('photo host landed on https://www.google.com/sorry/index for photosphere CAoSx: u')
+        assert fpd.is_photo_host_line(line) is False
+
+    def test_the_925fee6_era_texts(self):
+        """#227 as merged: no `(F form)` in the host error, and the older complete-JPEG wording."""
+        assert fpd.is_photo_host_line(raise_line_for('photo host answered 404, not 200, for photosphere CAoSx: u'))
+        assert not fpd.is_photo_host_line(raise_line_for('photo host answered 503, not 200, for photosphere CAoSx: u'))
+        assert fpd.is_photo_host_line(raise_line_for(
+            'pano CAoSx: the photo host answered 200 with 1234 bytes that are not a complete JPEG: u'))
+
+    def test_a_cbk_raise_and_a_timeout_are_not_answers(self):
+        assert not fpd.is_photo_host_line(raise_line_for('cbk probe answered 400, not 200: u'))
+        assert not fpd.is_photo_host_line(raise_line_for(
+            "HTTPSConnectionPool(host='lh3.ggpht.com', port=443): Max retries exceeded with url: /p/x (Caused by "
+            "ConnectTimeoutError(<x>, 'Connection to lh3.ggpht.com timed out. (connect timeout=30)'))"))
+
+
+class TestKindFolding:
+
+    def test_two_panos_with_the_same_error_are_one_kind(self):
+        a = raise_line_for('photo host answered 404, not 200, for photosphere CAoSaaa (CIHM form): '
+                           'https://lh3.ggpht.com/p/CIHM0og1=s0').replace('CAoSx', 'CAoSaaa')
+        b = raise_line_for('photo host answered 404, not 200, for photosphere CAoSbbb (CIHM form): '
+                           'https://lh3.ggpht.com/p/CIHM0og2=s0').replace('CAoSx', 'CAoSbbb')
+        assert fpd.fold_kind(a, 'CAoSaaa') == fpd.fold_kind(b, 'CAoSbbb')
+        assert 'CAoS' not in fpd.fold_kind(a, 'CAoSaaa') and 'http' not in fpd.fold_kind(a, 'CAoSaaa')
+
+    def test_a_panoramax_picture_id_folds_too(self):
+        u = '0a1b2c3d-0000-4000-8000-00000000abcd'
+        line = raise_line_for('Panoramax hd asset for picture %s redirected (302)' % u).replace('CAoSx', u)
+        assert '<uuid>' in fpd.fold_kind(line, u) or '<pano>' in fpd.fold_kind(line, u)
+
+    def test_different_errors_stay_different_kinds(self):
+        assert fpd.fold_kind(raise_line_for('photo host answered 404, not 200, for photosphere CAoSx: u'), 'CAoSx') \
+            != fpd.fold_kind(raise_line_for('cbk probe answered 400, not 200: u'), 'CAoSx')
+
+
+class TestPercentiles:
+
+    def test_undefined_below_the_sample_sizes(self):
+        p = fpd.seconds_summary([1.0] * 9)
+        assert p['n'] == 9 and p['median'] == 1.0 and p['p90'] is None and p['p99'] is None and p['max'] == 1.0
+        p = fpd.seconds_summary([float(i) for i in range(10)])
+        assert p['p90'] is not None and p['p99'] is None
+        assert fpd.seconds_summary([float(i) for i in range(100)])['p99'] is not None
+
+    def test_empty_is_all_undefined_but_n(self):
+        assert fpd.seconds_summary([]) == {'n': 0, 'median': None, 'p90': None, 'p99': None, 'max': None}
+
+
+class TestTheUtcFireDatesAndTheRunnersMean:
+    """Mutation survivors of the reducer pass: per-date max, and the mean only when every alarm raise has seconds."""
+
+    def test_a_utc_dates_value_is_the_max_of_its_rows(self):
+        rows = [row('2026-11-%02d 19:00:00-08:00' % d, 3) for d in range(18, 25)]
+        assert fpd._utc_fire_dates(rows) == ['2026-11-25']
+        rows.append(row('2026-11-24 20:00:00-08:00', 1))   # the same UTC date (11-25), a later, smaller pass
+        assert fpd._utc_fire_dates(rows) == ['2026-11-25']
+
+    def test_the_runners_mean_is_undefined_when_an_alarm_raise_has_no_seconds(self):
+        lines = ['ERROR:root:IMAGEDOWNLOAD: Failed to download pano A due to error boom (after 90.0 s)',
+                 'ERROR:root:IMAGEDOWNLOAD: Failed to download pano B due to error bang']
+        run = {'raise_ids': ['A', 'B'], 'raise_lines': lines, 'raise_seconds': [90.0, None],
+               'no_success_line': None}
+        rec = {'answered': 0, 'success': 0, 'fallback': 0, 'stop': 'max-runtime'}
+        out, _ = fpd._run_record('x', run, rec, row(at(18), 2))
+        assert out['runner_mean_seconds'] is None and out['alarm_raises_without_seconds'] == 1
+        run['raise_seconds'] = [90.0, 30.0]
+        out, _ = fpd._run_record('x', run, rec, row(at(18), 2))
+        assert out['runner_mean_seconds'] == 60.0
+
+
+class TestTheBlackholeAndTheRunnerLine:
+
+    def test_u_is_the_smallest_failed_duration_on_the_named_nights(self):
+        lines = ['2026-11-21 19:03:32,139 ERROR la-piedad: failed (exit 1) in 3.5 min',
+                 '2026-11-21 19:07:03,079 ERROR madison-wi: failed (exit 1) in 3.4 min',
+                 '2026-11-22 03:07:03,079 ERROR late: failed (exit 1) in 3.3 min',      # night 11-21
+                 '2026-11-20 19:07:03,079 ERROR other-night: failed (exit 1) in 0.1 min',
+                 '2026-11-21 19:10:00,000 INFO fine: ok (exit 0) in 0.2 min']
+        u = fpd.blackhole(lines, nights=('2026-11-21', '2026-11-22'))
+        assert u['U_seconds'] == pytest.approx(198.0) and u['cities'] == 3
+        assert u['mean_seconds'] == pytest.approx((3.5 + 3.4 + 3.3) / 3 * 60)
+
+    def test_an_outage_raise_is_a_max_retries_with_a_connect_or_read_timeout(self):
+        assert fpd.is_outage_line(raise_line_for('Max retries exceeded with url: /x (Caused by '
+                                                 'ConnectTimeoutError(...))'))
+        assert fpd.is_outage_line(raise_line_for('Max retries exceeded with url: /x (Caused by ReadTimeoutError(..))'))
+        assert not fpd.is_outage_line(raise_line_for('Max retries exceeded with url: /x (Caused by '
+                                                     'ResponseError(too many 500 error responses))'))
+        assert not fpd.is_outage_line(raise_line_for('ConnectTimeoutError without the retries'))
+
+    @pytest.mark.parametrize('line, raised, ph, ok', [
+        ('all 3 attempted panos raised and none was answered; nothing', 3, 0, True),
+        ('all 3 attempted panos raised and none was answered (2 photo-host answer(s) set aside); x', 5, 2, True),
+        ('all 5 attempted panos raised and none was answered (2 photo-host answer(s) set aside); x', 5, 2, False),
+        ('all 3 attempted panos raised and none was answered (2 photo-host answer(s) set aside); x', 5, 1, False),
+        # Before b038dea the line set nothing aside and said all the raises, photo-host answers included.
+        ('all 5 attempted panos raised and none was answered; nothing', 5, 1, True),
+        ('all 4 attempted panos raised and none was answered; nothing', 5, 1, False),
+    ])
+    def test_the_runner_line_counts_raises_net_of_the_set_aside(self, line, raised, ph, ok):
+        run = ft.split_image_runs(['ERROR:root:IMAGEDOWNLOAD: WARNING - ' + line,
+                                   'DEBUG:root:IMAGEDOWNLOAD: Final result: Completed 1 of 1 (0 success, 0 fallback '
+                                   'success, 1 failed, 0 skipped)'])[0]
+        assert fpd.runner_line_agrees(run, raised, ph) is ok
+
+
+# --------------------------------------------------------------------------------------------- the committed data
+
+import gzip  # noqa: E402
+import importlib.util  # noqa: E402
+import json  # noqa: E402
+
+DATA = os.path.join(REPO_ROOT, 'reports', 'data')
+REPORT = os.path.join(REPO_ROOT, 'reports', '2026-12-08-field20-post-deploy.md')
+
+_spec = importlib.util.spec_from_file_location('log_analyzer_analyze_230b',
+                                               os.path.join(REPO_ROOT, 'log_analyzer', 'analyze.py'))
+analyze_mod = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(analyze_mod)
+
+
+@pytest.fixture(scope='module')
+def result():
+    return fpd.analyze(DATA)
+
+
+class TestTheCommittedArtifact:
+
+    def test_the_json_is_what_the_extracts_reduce_to(self, result):
+        with open(os.path.join(DATA, fpd.RESULT_FILE), encoding='utf-8') as f:
+            committed = json.load(f)
+        assert json.loads(json.dumps(result)) == committed
+
+    @pytest.mark.parametrize('role', ['log_csv', 'scrape_log', 'queue_log'])
+    def test_no_extract_carries_a_token(self, role):
+        """richmond-va's scrape.log on the store still holds a Mapillary token (#100); the packer redacts it."""
+        with gzip.open(os.path.join(DATA, fpd.FILES[role]), 'rt', encoding='utf-8') as f:
+            text = f.read()
+        assert ft.redact(text) == text
+        assert 'MLY|' not in text.replace('MLY|<redacted>', '')
+
+    def test_both_run_checks_hold_on_every_run_they_apply_to(self, result):
+        c = result['checks']
+        assert c['field20_runs_checked'] > 0 and c['field20_equal_raise_lines'] == c['field20_runs_checked']
+        assert c['runner_lines'] > 0, 'guards the guard: five runs carry the line in the context nights'
+        assert c['runner_lines_agree'] == c['runner_lines']
+        assert result['alignment_summary']['paired'] == result['alignment_summary']['image_rows']
+
+    def test_the_real_analyzer_fires_on_exactly_the_utc_dates_the_script_says(self, result, tmp_path):
+        """rule 11 (analyze.steady_raisers) on each city's committed rows, cut at every UTC date that has a row."""
+        rows = {}
+        with gzip.open(os.path.join(DATA, fpd.FILES['log_csv']), 'rt', encoding='utf-8') as f:
+            for line in f:
+                city, rest = line.rstrip('\n').split(',', 1)
+                if f20.night_of(rest.split(',', 1)[0]) >= fpd.FIRST_NIGHT:
+                    rows.setdefault(city, []).append(rest)
+        fired = 0
+        for city, city_rows in sorted(rows.items()):
+            path = tmp_path / ('%s.csv' % city)
+            path.write_text('\n'.join(city_rows) + '\n', encoding='utf-8')
+            df = analyze_mod.read_log(path)
+            df['date'] = df['start_time'].dt.normalize()
+            expected = set(result['rule11'].get(city, {}).get('utc_fires', []))
+            for date in sorted(df['date'].unique()):
+                fires = analyze_mod.steady_raisers(df[df['date'] <= date]) is not None
+                assert fires is (date.date().isoformat() in expected), (city, date)
+                fired += fires
+        assert fired, 'guards the guard: a rule that fired nowhere would make this vacuous'
+
+    def test_every_photo_host_line_in_the_extract_is_one_of_the_kinds_the_report_names(self):
+        """The classifier on real lines: every raise line that mentions the photo host, classified."""
+        scrape = ft.read_scrape_logs(os.path.join(DATA, fpd.FILES['scrape_log']))
+        seen = {}
+        for lines in scrape.values():
+            for line in lines:
+                m = ft.RAISE_RE.search(line)
+                if m and 'photo host' in line and 'frame disagreement' not in line:
+                    seen.setdefault(fpd.fold_kind(line, m.group(1)), set()).add(fpd.is_photo_host_line(line))
+        assert seen == {
+            'photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>': {True},
+            'photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>': {True},
+            'photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>': {True},
+            'pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no '
+            'EOI last): <url>': {True},
+        }
+
+
+class TestTheReportMatchesTheArtifact:
+
+    def test_every_table_line_is_in_the_report(self, result):
+        with open(REPORT, encoding='utf-8') as f:
+            report = f.read()
+        missing = [line for line in fpd.tables(result).splitlines() if line and line not in report]
+        assert not missing, missing[:5]
+
+
+class TestTheCommentsNameTheReport:
+    """Section 4, test 8."""
+
+    def read(self, *parts):
+        with open(os.path.join(REPO_ROOT, *parts), encoding='utf-8') as f:
+            return f.read()
+
+    def test_the_todo_and_the_reviewers_figure_are_gone(self):
+        runner = self.read('DownloadRunner.py')
+        assert 'TODO(#161)' not in runner and "the reviewer's figure" not in runner
+
+    def test_both_threshold_comments_name_the_report(self):
+        runner = self.read('DownloadRunner.py')
+        for name in ('IMAGE_NO_SUCCESS_MIN_RAISED = ', 'IMAGE_NO_SUCCESS_MIN_MEAN_RAISE_SECONDS = '):
+            comment = runner[:runner.index(name)].rsplit('\n\n', 1)[-1]
+            assert '2026-12-08-field20-post-deploy.md' in comment, name
+
+    def test_both_analyzer_constants_name_the_report(self):
+        analyzer = self.read('log_analyzer', 'analyze.py')
+        for name in ('STEADY_RAISE_MIN_RAISED', 'STEADY_RAISE_NIGHTS'):
+            start = analyzer.index(name + ' ')
+            block = analyzer[start:analyzer.index('\n\n', start)]
+            nxt = [n for n in ('STEADY_RAISE_NIGHTS',) if n != name and n in block[len(name):]]
+            block = block[:block.index(nxt[0], len(name))] if nxt else block
+            assert '2026-12-08-field20-post-deploy.md' in block, name
