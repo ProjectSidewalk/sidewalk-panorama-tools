@@ -89,10 +89,16 @@ def rule11_verdict(sets, earlier_sizes=EARLIER_STEADY_SET_SIZES, annotations=Non
     """Section 5, rule 11 (floor 3, window 7), over the window's steady sets.
 
     `sets`: [{'city', 'label' (photo-host | same-ids-nightly | varying | mixed), 'size' (field 20 the rule
-    compares, the set's smallest non-partial night), 'streak' (its longest known-consecutive nights at or above
-    1), 'first_night', 'ended_night' (the known night below the floor directly after the streak, else None),
-    'kinds'}]. `annotations` is Jon's {city: 'no remedy' | 'has a remedy'}; absent means not yet annotated.
-    `our_changes` are nights a deploy, a re-admit run or a manifest edit happened.
+    compares, the set's smallest non-partial night), 'streak' (its known-consecutive nights at 1 or more),
+    'first_night', 'ended_night' (the known night after the streak, if below the floor, else None), 'kinds',
+    and, on a set steady_sets reduced, 'runs_at_floor'}]. `annotations` is Jon's {city: 'no remedy' | 'has a
+    remedy'}; absent means not yet annotated. `our_changes` are nights a deploy, a re-admit run or a manifest
+    edit happened.
+
+    The window rule reads `runs_at_floor` when a set carries it: [[first, last, nights, ended or None], ...],
+    every run inside the set at or above the floor, each judged on its own (a post-pull correction, PR 264
+    reviews 1 and 2; see the report's decision log). A set written without it, as the pre-pull tests write
+    them, is one run: its `streak`, if its `size` is at or above the floor.
 
         >>> rule11_verdict([{'city': 's', 'label': 'photo-host', 'size': 13, 'streak': 9,
         ...                  'first_night': '2026-11-23', 'ended_night': None, 'kinds': []}])['floor']['verdict']
@@ -134,34 +140,38 @@ def rule11_verdict(sets, earlier_sizes=EARLIER_STEADY_SET_SIZES, annotations=Non
                                    % (city, size, why)))
         else:
             floor_sets.append((city, None, '%s: a %s set of %d: keep' % (city, label, size)))
-        # The window.
-        # Section 5 counts the window's nights at or above the floor: a reduced set carries them (steady_sets'
-        # `*_at_floor`, a post-pull correction, PR 264 review 1); a set written by hand is taken at its own size.
-        if 'streak_at_floor' in s:
-            streak, ended, first = s['streak_at_floor'], s['ended_at_floor'], s['first_at_floor']
-            above = streak > 0
+        # The window. Section 5 counts a run's nights at or above the floor, and a set can hold several such runs:
+        # each is judged, and the set proposes a longer window if any run qualifies (the longest that does, + 1,
+        # which would have caught every qualifying run). Both are post-pull corrections (PR 264 reviews 1 and 2).
+        if 'runs_at_floor' in s:
+            runs = [(r[0], r[2], r[3]) for r in s['runs_at_floor']]
         else:
-            streak, ended, first = s['streak'], s.get('ended_night'), s.get('first_night')
-            above = size >= floor
-        if above and streak in WINDOW_STREAKS and ended is not None:
-            inside = sorted(c for c in our_changes if first <= c <= ended)
-            if inside:
-                window_sets.append((city, None, '%s: %d nights at or above the floor, ended %s, but our side changed '
-                                    'on %s: keep' % (city, streak, ended, ', '.join(inside))))
-            else:
-                window_sets.append((city, streak + 1, '%s: %d nights at or above the floor, then ended %s with no '
-                                    'change on our side: lengthen the window to %d' % (city, streak, ended,
-                                                                                         streak + 1)))
-        else:
-            why = ('below the floor' if not above else 'did not end on a known night' if ended is None
-                   else 'a streak of %d, not 7 to 9' % streak)
-            window_sets.append((city, None, '%s: %s: keep' % (city, why)))
+            runs = [(s.get('first_night'), s['streak'], s.get('ended_night'))] if size >= floor else []
+        if not runs:
+            window_sets.append((city, None, '%s: below the floor: keep' % city))
+            continue
+        judged = [_window_run(city, first, streak, ended, our_changes) for first, streak, ended in runs]
+        proposals = [p for p, _ in judged if p is not None]
+        window_sets.append((city, max(proposals) if proposals else None, '; '.join(r for _, r in judged)))
     return {'floor': _fleet(floor_sets, floor, 'a new floor'),
             'window': _fleet(window_sets, window, 'a longer window'),
             'misses': misses,
             'shared_kind_flags': {k: v for k, v in sorted(kinds_below.items()) if len(set(v)) >= 2},
             'photo_host_sets_warn': photo_host_warn,
             'annotations_needed': needed}
+
+
+def _window_run(city, first, streak, ended, our_changes):
+    """(proposed window or None, reason) for one run of `streak` nights at or above the floor (section 5)."""
+    if streak in WINDOW_STREAKS and ended is not None:
+        inside = sorted(c for c in our_changes if first <= c <= ended)
+        if inside:
+            return None, ('%s: %d nights at or above the floor, ended %s, but our side changed on %s: keep'
+                          % (city, streak, ended, ', '.join(inside)))
+        return streak + 1, ('%s: %d nights at or above the floor, then ended %s with no change on our side: '
+                            'lengthen the window to %d' % (city, streak, ended, streak + 1))
+    why = 'did not end on a known night' if ended is None else 'a streak of %d, not 7 to 9' % streak
+    return None, '%s: %s: keep' % (city, why)
 
 
 def count_floor_verdict(quiet_runs, uncaught_sets, earlier_quiet=EARLIER_QUIET_RUNS, floor=COUNT_FLOOR):
@@ -314,7 +324,10 @@ _URL_RE = re.compile(r'https?://\S+')
 _CAOS_RE = re.compile(r'CAoS[A-Za-z0-9_.-]*')
 _PHOTO_ID_RE = re.compile(r'\b(?:AF1Qip|CIHM|CIAB)[A-Za-z0-9_-]+')
 _FAILED_RE = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ \w+ (\S+): failed \(exit \S+\) in ([\d.]+) min')
-_STAMP_RE = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),(\d{3}) \w+ (\S+): (starting|failed)\b')
+# A city's `starting` line, or its result line (`<city>: <status> (exit N) in X min`, the only shape
+# scrape_queue writes after a city's run), for the stamp timing in blackhole().
+_STAMP_RE = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),(\d+) \w+ (\S+): '
+                       r'(starting|(\S+) \(exit \S+\) in [\d.]+ min)')
 
 
 def _instant(ts):
@@ -403,10 +416,10 @@ def streaks(nights, days, floor):
 def steady_sets(nights, days, attribution, floor=RULE_MIN_RAISED):
     """Section 3 C: field 20 >= 1 on STEADY_MIN_NIGHTS or more known-consecutive nights, labelled mechanically.
 
-    Each set also carries section 5's window inputs, which are taken at the rule's floor, not at 1: the longest
-    run inside the set at or above `floor` (`first_at_floor`, `streak_at_floor`, 0 when there is none) and the
-    known night below the floor directly after it (`ended_at_floor`). A set that falls from 13 to 2 has ended
-    for the rule though it is still a set (PR 264 review 1).
+    Each set also carries section 5's window inputs, taken at the rule's floor, not at 1: `runs_at_floor`, every
+    run inside the set at or above `floor`, as [first, last, nights, ended], where ended is the known night below
+    the floor directly after the run, else None. A set that falls from 13 to 2 has ended for the rule though it
+    is still a set, and one set can hold two such runs (PR 264 reviews 1 and 2).
 
     `attribution` is {night: {'ids', 'photo_host', 'other', 'attributed', 'kinds'?}} from the paired runs.
     photo-host: every raise a photo-host answer; same-ids-nightly / varying: no photo-host answer, and the
@@ -417,8 +430,8 @@ def steady_sets(nights, days, attribution, floor=RULE_MIN_RAISED):
     for first, last, length, ended in streaks(nights, days, 1):
         if length < STEADY_MIN_NIGHTS:
             continue
-        inside = [x for x in at_floor if first <= x[0] and x[1] <= last]
-        best = max(inside, key=lambda x: (x[2], x[0]), default=(None, None, 0, None))
+        # An at-floor run is at 1 or more too, so it lies wholly inside one set; this picks this set's.
+        runs_at_floor = [list(x) for x in at_floor if first <= x[0] and x[1] <= last]
         span = days[days.index(first):days.index(last) + 1]
         full = [d for d in span if not nights[d].get('partial')]
         size_nights = full or span
@@ -439,8 +452,7 @@ def steady_sets(nights, days, attribution, floor=RULE_MIN_RAISED):
                     'size': min(nights[d]['raised'] for d in size_nights),
                     'max': max(nights[d]['raised'] for d in span), 'partial_nights': len(span) - len(full),
                     'nights_attributed': len(attributed), 'photo_host_lines': ph, 'other_lines': other,
-                    'label': label, 'kinds': kinds, 'first_at_floor': best[0], 'streak_at_floor': best[2],
-                    'ended_at_floor': best[3]})
+                    'label': label, 'kinds': kinds, 'runs_at_floor': runs_at_floor})
     return out
 
 
@@ -510,11 +522,14 @@ def blackhole(queue_lines, nights=BLACKHOLE_NIGHTS):
         s = _STAMP_RE.match(line)
         if s:
             at = (datetime.datetime.strptime(s.group(1), '%Y-%m-%d %H:%M:%S')
-                  + datetime.timedelta(milliseconds=int(s.group(2))))
+                  + datetime.timedelta(seconds=float('0.' + s.group(2))))
             if s.group(4) == 'starting':
                 started[s.group(3)] = at
-            elif f20.queue_night_of(s.group(1)) in nights and s.group(3) in started:
-                stamped.append((at - started.pop(s.group(3))).total_seconds())
+                continue
+            # A result line ends the city's run whatever its status, so a start never outlives its own run.
+            start = started.pop(s.group(3), None)
+            if s.group(5) == 'failed' and start is not None and f20.queue_night_of(s.group(1)) in nights:
+                stamped.append((at - start).total_seconds())
         m = _FAILED_RE.match(line)
         if m and f20.queue_night_of(m.group(1)) in nights:
             durations.append(float(m.group(3)) * 60.0)

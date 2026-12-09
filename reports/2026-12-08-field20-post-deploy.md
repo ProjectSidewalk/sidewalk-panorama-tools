@@ -30,8 +30,9 @@ asks three things (section 5):
   and none was quiet with nothing answered. The context nights (11-05 to 11-15) hold none either: every raise there
   was a photo-host answer too.
 * **#227's prediction held for the cbk refusals.** No raise line in the window is a cbk refusal, and none of the
-  11-05 study's multi-pano sets (276, 16, 15, 10 and 4 a night) raises any more. What is left is photo-host 404s: **seattle-wa's 13 AF1Qip photospheres every night**, **taichung-tw's one**, and a few
-  CIHM and CIAB ids raising for a night or two in chicago-il, st-louis-mo and sao-paulo-brazil.
+  11-05 study's multi-pano sets (276, 16, 15, 10 and 4 a night) raises any more. What is left is photo-host 404s:
+  **seattle-wa's 13 AF1Qip photospheres every night**, **taichung-tw's one**, and a few CIHM and CIAB ids raising
+  for a night or two in chicago-il, st-louis-mo and sao-paulo-brazil.
 * **seattle-wa's 13 make rule 11 warn every night once 7 known nights pass** (it fired 11-29 to 12-01), as the plan
   expected. The rule is doing what it says, on a set `images-no-success` no longer sees.
 * **A photo-host answer costs 0.2 s** (median and p90, 230 lines over both hosts; at most 12.2 s). There is no slow
@@ -62,9 +63,10 @@ Definitions (section 2):
   rule 11 on both clocks, and its test runs the real `analyze.steady_raisers` on every UTC cut of every city.
 * **Code era and host go by a row's instant**, not its night: a row stamped 11-24 at 01:30 would be night 11-23
   but the new host's code. No row is: the cutover's daytime rows are stamped in the 14:00 hour, night 11-24, and no
-  row falls between 00:00 and 12:00 that day, so no night is counted in two eras there. Eras: `to-11-15` (the box's checkout before 11-16, with #227 and #229 already in it), `8477b32`
-  (from 11-18, the old host), `deee721` (from the 11-24 cutover, the new host), `unrecorded` (12-07, whose code is
-  not recorded). Counts pool across the host change; durations split by host.
+  row falls between 00:00 and 12:00 that day, so no night is counted in two eras there. Eras: `to-11-15` (the
+  box's checkout before 11-16, with #227 and #229 already in it), `8477b32` (from 11-18, the old host), `deee721`
+  (from the 11-24 cutover, the new host), `unrecorded` (12-07, whose code is not recorded). Counts pool across the
+  host change; durations split by host.
 * **A night's field 20** is the max of its passes. A night with no row, with only blank field 20s, or with only
   19-field rows is **unknown**, counted by kind and never filled, and it breaks a streak.
 * **A partial night** is one whose every pass paired with a run that stopped on `max-runtime`. It still counts as
@@ -373,9 +375,12 @@ On those nights every city's pano-list request failed, and the last error logged
 unreachable`. The stamps say each attempt still waited out the connect timeout: the session is `Retry(total=5,
 connect=5, backoff_factor=1)` with `timeout=(30, 600)`, so six attempts at 30 s plus about 30 s of backoff sleeps
 is 210 s, and the 118 runs took 210.8 to 211.2 s. Attempts refused at once would have cost about 31 s. So this is
-the blackhole the plan named: about 211 s a city for a request that never connects. Why the final error reads
-"unreachable" rather than a timeout is not known from the logs (one possibility: a second address failing at once
-after the first timed out, since the last error is the one reported). A blackholed GSV raise costs more again
+the blackhole the plan named: about 211 s a city for a request that never connects. The same queue log says a
+single attempt can wait the whole timeout and still report "unreachable": the roster check makes one 30 s request
+per host with no retry, and on each of those nights its three hosts' lines are 30.05 to 30.08 s apart, each
+reading `[Errno 101] Network is unreachable`. Why the error reads that way rather than as a timeout is still not
+in the logs (one possibility: a second address failing at once after the first timed out, since the last error is
+the one reported). A blackholed GSV raise costs more again
 (photometa, then the tile probe), so 210 s is the conservative end, as section 3 H says.
 
 L: n/a s (p90 per-raise seconds of ids raising every night (n = 0)). Distinct (city, pano) alarm raisers in the decision window: 0; nothing-answered runs with an alarm raise: 0; runs whose answered count is unknown (in neither population): 58, 0 of them with an alarm raise. Stand-in, photo-host answers: n 230, median 0.2 s, p90 0.2 s, p99 0.4 s, max 12.2 s.
@@ -397,11 +402,21 @@ that moves either.
 * 2026-12-08 **17:14:57 to 17:14:59 PST**: the pull. Packed and committed as 9e3ee4f at 17:16.
 * Then the reducer, tested on synthetic rows first, and this report. One case the rules have no branch for is
   coded as `unsettled` (the blackhole figure at or below the gate, or an unknown L or U); it did not arise.
-* 2026-12-08, after the pull, from review 1 of the PR: **one correction to how a rule is fed**, so that it reads
-  as section 5 is written. The window rule counted a set's nights at field 20 of 1 or more, so a set that fell
-  from 13 to 2 would never have read as ended; it now takes the longest run inside the set at or above the floor,
-  and the known night below the floor after it (`steady_sets`' `*_at_floor`). No verdict or reason in this window
-  moved. Every other decision rule is as committed in b3af963.
+* 2026-12-08 and 12-09, after the pull, from reviews 1 and 2 of the PR: **the window rule's inputs and body were
+  corrected** so that it reads as section 5 is written ("a set at or above the floor lasted 7 to 9 known-consecutive
+  nights and then ended"). Three changes, none of which moved a verdict or a reason in this window:
+  1. The rule counted a set's nights at field 20 of 1 or more, so a set that fell from 13 to 2 would never have
+     read as ended. `steady_sets` now gives each set `runs_at_floor`, every run inside it at or above the floor with
+     the known night below the floor after it, and `rule11_verdict`'s window branch judges each run. A first
+     version of this fix (review 1) kept only the longest run; review 2 showed a qualifying run could then be
+     shadowed by a longer one, so every run is judged. Where the plan is silent, two choices made after the pull:
+     a set proposes a longer window if **any** of its runs qualifies, and when two qualify, the longer one + 1,
+     which would have caught both. A set written by hand without `runs_at_floor`, as the pre-pull tests write
+     them, still takes the old path, so `rule11_verdict` now accepts both shapes.
+  2. `OUR_CHANGES` lost 11-23, which rested on a misread of the cutover (review 1, nit 1). seattle-wa's streak also
+     holds 11-24, and neither decision-window set ended, so nothing reads it differently.
+  3. No other decision rule changed: `count_floor_verdict`, `gate_verdict`, `closes_178`, `_fleet` and the
+     constants are as committed in b3af963, and b3af963's tests still pass.
 
 ## Verdicts
 
@@ -423,8 +438,8 @@ Provisional decisions (section 9; Jon has not answered them, and the work procee
 4. A verdict of "change" would have changed the constant in the same PR; none did.
 5. With no alarm-raise population, #178 closes: over 13 known nights across the fleet nothing raised toward the
    alarm with photo-host answers set aside, so the count arm's false-alarm rate is zero, the gate is bounded above
-   by a measured 210 s (about 211 s from the stamps), and the comments say what was and was not observed. A later false alarm would announce
-   itself, since the condition fails the night.
+   by a measured 210 s (about 211 s from the stamps), and the comments say what was and was not observed. A later
+   false alarm would announce itself, since the condition fails the night.
 6. Follow-ups are named below, not filed.
 
 ## What changed
@@ -448,10 +463,11 @@ Provisional decisions (section 9; Jon has not answered them, and the work procee
   made of retries. Review 1 timed the same runs from the queue log's stamps: 210.8 to 211.2 s each, which is six
   attempts at the 30 s connect timeout plus the backoff, not 31 s of instant failures. The plan's reading was right,
   and section H now says so. U never fed a verdict here, since the evidence bar was not met.
-* **The window rule was fed at the wrong threshold.** Section 5 counts a set's nights "at or above the floor" and
-  needs a known night "below the floor" to call it ended; the first reduction took both from the set's nights at
-  1 or more. Review 1 found it; it changed nothing in this window (seattle-wa is 13 throughout, taichung-tw below
-  the floor), and the fix is tested on a synthetic set that falls from 13 to 2.
+* **The window rule was fed at the wrong threshold, and then from one run only.** Section 5 counts a set's nights
+  "at or above the floor" and needs a known night "below the floor" to call it ended; the first reduction took
+  both from the set's nights at 1 or more (review 1). The first fix kept the longest run at the floor, which hid a
+  shorter qualifying run in the same set (review 2, with a case from the second reviewer). Neither changed anything
+  in this window (seattle-wa is 13 throughout, taichung-tw below the floor); both are tested on synthetic sets.
 * **A verdict test whose blocker blocked the wrong thing.** The first "sets point different ways" case gave a
   same-ids set of 6 a neighbour of 4, which lies in [3, 7) and so blocked the raise on its own; there was no split to
   see. The neighbour became 8.

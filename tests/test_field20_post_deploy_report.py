@@ -372,7 +372,8 @@ def at(day, hour=19, month=11, offset='-08:00'):
 class TestTheClocks:
     """Section 2: night = the stamp's own clock minus 12 h; era and host go by the instant."""
 
-    def test_the_cutover_row_is_night_11_23_but_new_code_on_the_new_host(self):
+    def test_a_row_stamped_on_the_morning_of_11_24_is_night_11_23_but_new_code_on_the_new_host(self):
+        """Hypothetical: the real cutover rows are stamped in the 14:00 hour, night 11-24 (review 1, nit 1)."""
         ts = '2026-11-24 11:30:00-08:00'
         assert f20.night_of(ts) == '2026-11-23'
         assert f20.utc_date_of(ts) == '2026-11-24', 'the analyzer puts it on another date'
@@ -785,7 +786,8 @@ class SyntheticExtracts:
     def __init__(self):
         self.rows, self.lines, self.queue = [], [], []
 
-    def run(self, city, day, raises, success=0, stopped=True, month=11, hour=19, row_raised=None, row_failed=None):
+    def run(self, city, day, raises, success=0, stopped=True, month=11, hour=19, row_raised=None, row_failed=None,
+            extra_lines=()):
         ts = '2026-%02d-%02d %02d:00:00.000000-08:00' % (month, day, hour)
         failed = self.BASE + len(raises)
         skipped = 50
@@ -795,6 +797,7 @@ class SyntheticExtracts:
             suffix = '' if seconds is None else ' (after %.1f s)' % seconds
             self.lines.append('%s\tERROR:root:IMAGEDOWNLOAD: Failed to download pano %s due to error %s%s'
                               % (city, pano, error, suffix))
+        self.lines.extend('%s\t%s' % (city, line) for line in extra_lines)
         self.lines.append('%s\tDEBUG:root:IMAGEDOWNLOAD: Final result: Completed %d of %d (%d success, 0 fallback '
                           'success, %d failed, %d skipped)' % (city, completed, total, success, failed, skipped))
         row_failed = failed if row_failed is None else row_failed
@@ -831,40 +834,75 @@ def photo_host(pano):
 
 @pytest.fixture(scope='module')
 def slow_fleet(tmp_path_factory):
-    """slowtown: 12 ids raise at 75 s with nothing answered and a max-runtime stop on nights 11-18 to 11-25, beside
-    one photo-host answer a night (a different id each night); 2 raises and 5 downloads on 11-26; none on 11-27.
-    busytown: 3 slow raises a night beside downloads, so never quiet. The values are the ones review 1's
-    injection into the real extracts produced: 13 distinct alarm raisers there, 15 here with busytown."""
+    """A synthetic fleet whose values differ wherever a choice feeding a verdict could go two ways (PR 264 reviews
+    1 and 2).
+
+    slowtown: 12 ids raise at 75 s with nothing answered and a max-runtime stop on nights 11-18 to 11-25, beside
+    one photo-host answer a night (a different id each night); its 11-19 run also logs the runner's
+    images-no-success line. 2 raises and 5 downloads on 11-26; none on 11-27.
+    busytown: 3 raises a night beside downloads, so never quiet.
+    midtown: 6 then 7 ids at 50 s, nothing answered, on 11-19 and 11-20, and no budget stop.
+    outagetown: 2 connect-timeout raises at 210 s on 11-19, nothing answered: an outage, never L's population.
+    oncetown: 5 ids at 20 s on 11-19 only, nothing answered; the ids share their names with slowtown's.
+    Each city's first run has no seed, so its `answered` is unknown unless it downloaded.
+    """
     x = SyntheticExtracts()
     ids = ['SLOW%02d' % i for i in range(12)]
+    warning = ('ERROR:root:IMAGEDOWNLOAD: WARNING - all 12 attempted panos raised and none was answered (1 photo-host '
+               'answer(s) set aside); nothing was ledgered, so they retry next run. Look at the errors in scrape.log.')
     for day in range(18, 26):
-        x.run('slowtown', day, [(p, SLOW, 75.0) for p in ids] + [photo_host('CAoSPH%d' % day)])
+        x.run('slowtown', day, [(p, SLOW, 75.0) for p in ids] + [photo_host('CAoSPH%d' % day)],
+              extra_lines=[warning] if day == 19 else ())
     x.run('slowtown', 26, [(p, SLOW, 75.0) for p in ids[:2]], success=5)
     x.run('slowtown', 27, [], success=5)
     for day in (18, 19, 20):
         x.run('busytown', day, [(p, SLOW, 75.0) for p in ('B1', 'B2', 'B3')], success=4)
+    mids = ['M%d' % i for i in range(7)]
+    for day, n in ((18, 6), (19, 6), (20, 7)):
+        x.run('midtown', day, [(p, SLOW, 50.0) for p in mids[:n]], stopped=False)
+    outage = ('HTTPSConnectionPool(host=h, port=443): Max retries exceeded with url: /x (Caused by '
+              'ConnectTimeoutError(c, Connection to h timed out. (connect timeout=30)))')
+    for day in (18, 19):
+        x.run('outagetown', day, [('U1', outage, 210.0), ('U2', outage, 210.0)])
+    for day, success in ((18, 3), (19, 0), (20, 3)):
+        x.run('oncetown', day, [(p, SLOW, 20.0) for p in ids[:5]], success=success)
     x.blackhole()
     return fpd.analyze(x.write(tmp_path_factory.mktemp('slow')))
 
 
 class TestTheGlueOnASlowQuietCity:
-    """Review 1, finding 1: runs into the verdicts' inputs, on a city the real window never had."""
+    """Runs into the verdicts' inputs, on cities the real window never had (PR 264 reviews 1 and 2)."""
+
+    def quiet(self, fleet):
+        return {(r['city'], r['night']): (r['alarm_raised'], r['label']) for r in fleet['quiet_runs']}
 
     def test_the_quiet_runs_are_the_nothing_answered_ones_with_an_alarm_raise(self, slow_fleet):
-        q = slow_fleet['quiet_runs']
-        assert {r['city'] for r in q} == {'slowtown'}, 'busytown answers every night; 11-18 has no seed yet'
-        assert [r['night'] for r in q] == ['2026-11-%02d' % d for d in range(19, 26)]
-        assert {r['alarm_raised'] for r in q} == {12} and {r['label'] for r in q} == {'same-ids-nightly'}
+        q = self.quiet(slow_fleet)
+        assert {c for c, _ in q} == {'slowtown', 'midtown', 'outagetown', 'oncetown'}, \
+            'busytown answers every night; no first run has a seed'
+        assert [n for c, n in sorted(q) if c == 'slowtown'] == ['2026-11-%02d' % d for d in range(19, 26)]
+        assert {q[k] for k in q if k[0] == 'slowtown'} == {(12, 'same-ids-nightly')}
+        assert q[('midtown', '2026-11-19')] == (6, 'varying') and q[('midtown', '2026-11-20')] == (7, 'varying')
+        assert q[('oncetown', '2026-11-19')] == (5, 'one-night')
+        assert q[('outagetown', '2026-11-19')] == (2, 'one-night')
 
-    def test_uncaught_is_the_quiet_nights_rule_11_did_not_fire_on(self, slow_fleet):
+    def test_uncaught_leaves_out_the_nights_images_no_success_or_rule_11_caught(self, slow_fleet):
         assert slow_fleet['rule11']['slowtown']['fires'] == ['2026-11-24', '2026-11-25']
-        assert slow_fleet['uncaught_sets'] == [{'city': 'slowtown', 'nights': 5, 'smallest': 12, 'largest': 12}]
+        assert slow_fleet['checks']['runner_lines'] == slow_fleet['checks']['runner_lines_agree'] == 1
+        uncaught = {u['city']: (u['nights'], u['smallest'], u['largest']) for u in slow_fleet['uncaught_sets']}
+        assert uncaught == {'slowtown': (4, 12, 12), 'midtown': (2, 6, 7), 'oncetown': (1, 5, 5),
+                            'outagetown': (1, 2, 2)}
 
-    def test_l_is_the_largest_runner_mean_and_the_raisers_are_counted(self, slow_fleet):
+    def test_l_is_the_largest_runner_mean_over_the_non_outage_quiet_runs(self, slow_fleet):
         L = slow_fleet['L']
-        assert (L['seconds'], L['source']) == (75.0, 'largest runner-equivalent mean')
-        assert L['distinct_alarm_raisers'] == 15 and L['quiet_runs'] == 7
+        assert (L['seconds'], L['source']) == (75.0, 'largest runner-equivalent mean'), \
+            'not 20 (the smallest) and not 210 (the outage run)'
+        assert L['distinct_alarm_raisers'] == 12 + 3 + 7 + 2 + 5, 'keyed on (city, pano): oncetown reuses names'
+        assert L['quiet_runs'] == 11
+        assert (L['answered_unknown_runs'], L['answered_unknown_with_alarm_raise']) == (3, 3)
         assert slow_fleet['blackhole']['U_seconds'] == 210.0
+        assert (slow_fleet['blackhole']['stamp_runs'], slow_fleet['blackhole']['stamp_min_seconds'],
+                slow_fleet['blackhole']['stamp_max_seconds']) == (4, 211.0, 211.0)
 
     def test_the_verdicts_follow_from_those_inputs(self, slow_fleet):
         v = slow_fleet['verdicts']
@@ -873,12 +911,18 @@ class TestTheGlueOnASlowQuietCity:
         assert any('slowtown' in r and 'same-ids-nightly' in r for r in v['count_floor']['reasons'])
         assert v['closes_178']['closes'] is True
 
+    def test_the_two_sweeps(self, slow_fleet):
+        assert [(c['floor'], c['runs']) for c in slow_fleet['count_sweep']] == [
+            (1, 11), (2, 11), (3, 10), (5, 10), (10, 7), (16, 0), (17, 0)]
+        assert [(g['gate_seconds'], g['runs']) for g in slow_fleet['gate_sweep']] == [
+            (30.0, 8), (60.0, 8), (90.0, 1), (120.0, 1), (180.0, 1), (210.0, 1)], 'midtown never stopped on budget'
+
     def test_the_steady_set_is_mixed_and_its_window_inputs_are_taken_at_the_floor(self, slow_fleet):
         (s,) = [s for s in slow_fleet['steady_sets'] if s['city'] == 'slowtown']
         assert s['label'] == 'mixed' and (s['photo_host_lines'], s['other_lines']) == (8, 98) and s['size'] == 2
         assert (s['first_night'], s['streak'], s['ended_night']) == ('2026-11-18', 9, '2026-11-27')
         # Review 1 nit 5: at the floor of 3 the set is 8 nights and ends on 11-26, where field 20 fell to 2.
-        assert (s['streak_at_floor'], s['ended_at_floor']) == (8, '2026-11-26')
+        assert s['runs_at_floor'] == [['2026-11-18', '2026-11-25', 8, '2026-11-26']]
 
     def test_the_window_rule_sees_our_changes_inside_the_streak(self, slow_fleet):
         window = slow_fleet['verdicts']['rule11']['window']
@@ -886,22 +930,84 @@ class TestTheGlueOnASlowQuietCity:
         assert ('slowtown: 8 nights at or above the floor, ended 2026-11-26, but our side changed on 2026-11-18, '
                 '2026-11-24: keep') in window['reasons']
 
-    def test_the_seconds_table_holds_both_kinds_on_both_hosts(self, slow_fleet):
+    def test_the_seconds_table_holds_every_kind_on_both_hosts(self, slow_fleet):
         rows = {(r['kind'], r['host']): (r['n'], r['median'], r['unsuffixed']) for r in slow_fleet['seconds']}
         slow = fpd.fold_kind('x due to error ' + SLOW, 'x')
-        assert rows == {(slow, 'old'): (12 * 6 + 9, 75.0, 0), (slow, 'new'): (12 * 2 + 2, 75.0, 0),
-                        ('photo-host answer', 'old'): (6, 0.2, 0), ('photo-host answer', 'new'): (2, 0.2, 0)}
+        assert rows[(slow, 'new')] == (12 * 2 + 2, 75.0, 0)
+        assert rows[(slow, 'old')][0] == 12 * 6 + 9 + 19 + 15
+        assert rows[('photo-host answer', 'old')] == (6, 0.2, 0) and rows[('photo-host answer', 'new')] == (2, 0.2, 0)
+
+
+class TestTheWindowRuleOnEveryRunAtTheFloor:
+    """Review 2, should-fix B and Gemini's finding 1: a set can hold several runs at or above the floor, and the
+    window rule judges each (section 5: 'a set at or above the floor lasted 7 to 9 ... nights and then ended')."""
+
+    DAYS = f20.calendar('2026-11-18', '2026-12-31')
+
+    def sets(self, values):
+        nights = {d: {'raised': v} for d, v in zip(self.DAYS, values) if v is not None}
+        out = fpd.steady_sets(nights, self.DAYS[:len(values)], {})
+        for s in out:
+            s['city'] = 'x'
+        return out
+
+    def test_every_run_at_the_floor_inside_the_set_and_none_outside_it(self):
+        first, second = self.sets([1, 1] + [13] * 8 + [2] + [13] * 3 + [0] + [4] * 7)
+        d = self.DAYS
+        assert first['runs_at_floor'] == [[d[2], d[9], 8, d[10]], [d[11], d[13], 3, d[14]]]
+        assert second['runs_at_floor'] == [[d[15], d[21], 7, None]]
+
+    def test_a_qualifying_run_is_not_shadowed_by_a_longer_one(self):
+        """Gemini's case: 8 nights at 5 with our changes inside, 2, then 7 nights at 5 with none, then 2."""
+        (s,) = self.sets([5] * 8 + [2] + [5] * 7 + [2])
+        v = fpd.rule11_verdict([s], earlier_sizes=(), our_changes=('2026-11-18', '2026-11-24'))['window']
+        assert (v['verdict'], v['value']) == ('change', 8)
+        assert v['reasons'] == ['x: 8 nights at or above the floor, ended 2026-11-26, but our side changed on '
+                                '2026-11-18, 2026-11-24: keep; x: 7 nights at or above the floor, then ended '
+                                '2026-12-04 with no change on our side: lengthen the window to 8']
+
+    def test_a_run_is_judged_from_its_own_first_night(self):
+        (s,) = self.sets([1] * 3 + [5] * 7 + [2])
+        assert s['first_night'] == '2026-11-18' and s['runs_at_floor'][0][0] == '2026-11-21'
+        v = fpd.rule11_verdict([s], earlier_sizes=(), our_changes=('2026-11-19',))['window']
+        assert (v['verdict'], v['value']) == ('change', 8), "11-19 is in the set, not in the run"
+
+    def test_two_qualifying_runs_propose_the_longer_window(self):
+        (s,) = self.sets([5] * 7 + [2] + [5] * 9 + [2])
+        v = fpd.rule11_verdict([s], earlier_sizes=(), our_changes=())['window']
+        assert (v['verdict'], v['value']) == ('change', 10)
+
+    def test_a_reduced_set_with_no_run_at_the_floor_is_below_it_whatever_its_size(self):
+        s = {'city': 'x', 'label': 'varying', 'size': 5, 'streak': 8, 'first_night': '2026-11-18',
+             'ended_night': '2026-11-26', 'kinds': [], 'runs_at_floor': []}
+        assert fpd.rule11_verdict([s], earlier_sizes=())['window']['reasons'] == ['x: below the floor: keep']
+
+
+class TestTheStampTiming:
+    """Gemini's findings 2 and 3 on blackhole()'s stamp timing."""
+
+    def test_only_a_result_line_ends_a_run(self):
+        lines = ['2026-11-21 19:00:01,000 INFO a: starting: x', '2026-11-21 19:00:05,000 ERROR a: failed to acquire lock',
+                 '2026-11-21 19:03:32,000 ERROR a: failed (exit 1) in 3.5 min']
+        h = fpd.blackhole(lines)
+        assert (h['stamp_runs'], h['stamp_min_seconds']) == (1, 211.0)
+
+    def test_a_result_without_its_own_start_is_not_timed(self):
+        lines = ['2026-11-20 19:00:01,000 INFO b: starting: x', '2026-11-20 19:01:01,000 INFO b: ok (exit 0) in 1.0 min',
+                 '2026-11-21 19:03:32,000 ERROR b: failed (exit 1) in 3.5 min']
+        h = fpd.blackhole(lines)
+        assert (h['lines'], h['stamp_runs'], h['stamp_min_seconds']) == (1, 0, None)
 
 
 @pytest.fixture(scope='module')
 def fallback_fleet(tmp_path_factory):
-    """fallbacktown downloads every night, so no run is quiet, while X and Y raise at 40 s on all six nights and Z
-    once with no seconds. torntown: field 20 of 1 on seven nights, but only the last pass of its last night pairs
-    (the pass before it disagrees with its row), so that night is not attributed."""
+    """fallbacktown downloads every night, so no run is quiet, while X, W and Y raise at 10, 30 and 50 s on all six
+    nights and Z once with no seconds. torntown: field 20 of 1 on seven nights, but only the last pass of its last
+    night pairs (the pass before it disagrees with its row), so that night is not attributed."""
     x = SyntheticExtracts()
     for day in range(18, 24):
         extra = [('Z', SLOW, None)] if day == 20 else []
-        x.run('fallbacktown', day, [('X', SLOW, 40.0), ('Y', SLOW, 40.0)] + extra, success=3)
+        x.run('fallbacktown', day, [('X', SLOW, 10.0), ('W', SLOW, 30.0), ('Y', SLOW, 50.0)] + extra, success=3)
     for day in range(18, 24):
         x.row_only('torntown', day, 1)
     x.run('torntown', 24, [photo_host('CAoSPT1')], success=1, row_failed=103)    # does not pair
@@ -915,14 +1021,61 @@ class TestTheGlueWithNoQuietRun:
     def test_l_falls_back_to_the_p90_of_ids_raising_every_night(self, fallback_fleet):
         L = fallback_fleet['L']
         assert fallback_fleet['quiet_runs'] == []
-        assert L['seconds'] == 40.0 and L['source'].startswith('p90 per-raise seconds of ids raising every night')
-        assert '(n = 12)' in L['source'], 'Z raised on one night only, and has no seconds'
+        assert L['seconds'] == 50.0, 'the p90 of six each of 10, 30 and 50 s; the median would be 30'
+        assert L['source'] == 'p90 per-raise seconds of ids raising every night (n = 18)', \
+            'Z raised on one night only, and has no seconds'
 
     def test_an_unsuffixed_raise_is_counted_never_read_as_0(self, fallback_fleet):
         (row,) = [r for r in fallback_fleet['seconds'] if r['kind'] != 'photo-host answer']
-        assert (row['n'], row['unsuffixed'], row['median']) == (12, 1, 40.0)
+        assert (row['n'], row['unsuffixed'], row['median']) == (18, 1, 30.0)
 
     def test_a_night_with_an_unpaired_pass_is_not_attributed(self, fallback_fleet):
         assert fallback_fleet['alignment']['torntown']['mismatch'] is not None
         (s,) = [s for s in fallback_fleet['steady_sets'] if s['city'] == 'torntown']
         assert (s['streak'], s['nights_attributed'], s['label']) == (7, 0, 'unattributed')
+
+
+@pytest.fixture(scope='module')
+def report():
+    """The report's text with its hard wraps undone, so a phrase that wraps still matches."""
+    with open(REPORT, encoding='utf-8') as f:
+        return ' '.join(f.read().split())
+
+
+class TestTheProseNumbersOfSectionH:
+    """Review 2, nit e: the numbers section H states in prose, each held to what it is derived from."""
+
+    def test_the_stamp_range_and_run_count(self, result, report):
+        h = result['blackhole']
+        stated = 'the %d runs took %s to %s s' % (h['stamp_runs'], fmt_s(h['stamp_min_seconds']),
+                                                 fmt_s(h['stamp_max_seconds']))
+        assert stated == 'the 118 runs took 210.8 to 211.2 s' and stated in report
+
+    def test_the_retry_arithmetic(self, report):
+        """Six attempts and 30 s of backoff, from the pano-list session's own Retry; instant refusals cost ~31 s."""
+        from urllib3.util.retry import Retry
+        retry, sleeps = Retry(total=5, connect=5, read=0, backoff_factor=1), []
+        for _ in range(5):
+            retry = retry.increment(error=ConnectionError('x'))
+            sleeps.append(retry.get_backoff_time())
+        assert len(sleeps) + 1 == 6 and sum(sleeps) == 30
+        assert 6 * 30 + sum(sleeps) == 210
+        assert 'six attempts at 30 s plus about 30 s of backoff sleeps is 210 s' in report
+        assert 'Attempts refused at once would have cost about 31 s' in report
+
+    def test_the_roster_checks_gaps(self, report):
+        import datetime
+        with gzip.open(os.path.join(DATA, fpd.FILES['queue_log']), 'rt', encoding='utf-8') as f:
+            lines = [ln for ln in f if 'served no roster ([Errno 101] Network is unreachable)' in ln]
+        gaps = []
+        for night in fpd.BLACKHOLE_NIGHTS:
+            ts = [datetime.datetime.strptime(ln[:23], '%Y-%m-%d %H:%M:%S,%f') for ln in lines
+                  if f20.queue_night_of(ln[:19]) == night]
+            assert len(ts) == 3, night
+            gaps += [(b - a).total_seconds() for a, b in zip(ts, ts[1:])]
+        assert len(gaps) == 4 and all(30.05 <= g <= 30.08 for g in gaps), gaps
+        assert '30.05 to 30.08 s apart' in report
+
+
+def fmt_s(x):
+    return '%.1f' % x
