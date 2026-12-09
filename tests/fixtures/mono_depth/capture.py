@@ -17,6 +17,10 @@ Usage, from the repo root (needs torch, torchvision, OpenCV; huggingface_hub too
 
     python tests/fixtures/mono_depth/capture.py --checkpoint <vitb .pth> --tolerance 0.005 --out <json>
 
+``--device cuda`` (or ``mps``) runs the same capture on a GPU, compared with upstream's ``infer_image`` on that device;
+the provenance then also records the GPU, the CUDA and cuDNN versions, the driver, and the TF32 switches, which
+change results on Ampere and later GPUs and are left at PyTorch's defaults, as a consumer would run them.
+
 tests/test_mono_depth_torch.py imports :func:`measure` from this file, so the test and the capture run one code path.
 """
 
@@ -27,6 +31,7 @@ import hashlib
 import json
 import os
 import platform
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -138,11 +143,39 @@ def measure(estimator, names=None, compare_upstream=False):
     return rows
 
 
+def gpu_provenance(torch, device):
+    """What decides a GPU result besides the code: the card, CUDA, cuDNN, the driver and the TF32 switches."""
+    if device.type != 'cuda':
+        return {}
+    try:
+        driver = subprocess.run(['nvidia-smi', '--query-gpu=driver_version', '--format=csv,noheader', '-i',
+                                 str(torch.cuda.current_device())], capture_output=True, text=True,
+                                check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        driver = None
+    return {'gpu': torch.cuda.get_device_name(device), 'gpu_capability': list(torch.cuda.get_device_capability(device)),
+            'cuda': torch.version.cuda, 'cudnn': torch.backends.cudnn.version(), 'driver': driver,
+            'cudnn_allow_tf32': read(lambda: torch.backends.cudnn.allow_tf32),
+            'matmul_allow_tf32': read(lambda: torch.backends.cuda.matmul.allow_tf32),
+            'float32_matmul_precision': read(torch.get_float32_matmul_precision),
+            'cudnn_benchmark': torch.backends.cudnn.benchmark,
+            'cudnn_deterministic': torch.backends.cudnn.deterministic}
+
+
+def read(getter):
+    """A setting's value, or None where this torch has renamed or dropped it."""
+    try:
+        return getter()
+    except (AttributeError, RuntimeError):
+        return None
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     parser.add_argument('--checkpoint', help='the pinned vitb file; omitted, fetch_checkpoint() supplies it')
     parser.add_argument('--tolerance', type=float, required=True, help='metres; see the module docstring')
     parser.add_argument('--out', default=os.path.join(HERE, 'golden_depths.json'))
+    parser.add_argument('--device', default='cpu', help='cpu (the golden file), cuda or mps')
     args = parser.parse_args(argv)
 
     import numpy as np
@@ -151,7 +184,7 @@ def main(argv=None):
     from sidewalk_panorama_tools.mono_depth import DepthEstimator, fetch_checkpoint
 
     checkpoint = args.checkpoint or fetch_checkpoint()
-    estimator = DepthEstimator(checkpoint=checkpoint, device='cpu')
+    estimator = DepthEstimator(checkpoint=checkpoint, device=args.device)
     rows = measure(estimator, compare_upstream=True)
     for row in rows:
         row['stable'] = stable(row['centre_depth_m'], args.tolerance)
@@ -167,7 +200,7 @@ def main(argv=None):
         'render': 'geometry.label_view(x_norm, y_norm, fov_h_deg=90.0, size=2048), no tilt; geometry.render_view',
         'provenance': dict(estimator.provenance, numpy=np.__version__, python=platform.python_version(),
                            machine=platform.machine(), system=platform.system(),
-                           torch_threads=torch.get_num_threads()),
+                           torch_threads=torch.get_num_threads(), **gpu_provenance(torch, estimator.device)),
         'views': [r for r in rows if r['stable']],
         'near_boundary': [r for r in rows if not r['stable']],
     }
