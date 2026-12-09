@@ -6,7 +6,7 @@ CropRunner's own sizing primitives, as `crop_sizing_v3.window_for` does, and pro
 this file. The criteria it answers were committed before it ran:
 `reports/plans/2026-11-22-issue-186-crop-sizing-consolidation-plan.md` (commit `CRITERIA_COMMIT`).
 
-Three subcommands:
+Subcommands (and `tables`, which prints the report's tables from the summary):
 
     # 1. Copy the inputs out of a RampNet checkout and a sidewalk-auto-labeler checkout (read-only: every
     #    file is read with `git show <HEAD>:<path>`, so a dirty working tree cannot leak in).
@@ -19,10 +19,21 @@ Three subcommands:
     python reports/scripts/crop_sizing_consolidation.py power \\
         --write reports/data/2026-11-22-crop-sizing-consolidation/power_first.json
 
-    # 3. The study, from the committed extract only.
+    # 3. The study, from the committed extract only (the tagger blocks of 5 included).
     python reports/scripts/crop_sizing_consolidation.py study \\
         --write reports/data/2026-11-22-crop-sizing-consolidation.json \\
         --per-ramp reports/data/2026-11-22-crop-sizing-consolidation/per_ramp.csv.gz
+
+    # 4. PR-B: copy RampNet's tagger FOV experiment out of a RampNet checkout (logits, truth, scores files, the
+    #    cut input and the common split; read-only, committed blobs at HEAD).
+    python reports/scripts/crop_sizing_consolidation.py tagger-extract --rampnet <RampNet>
+
+    # 5. PR-B: the tagger re-analysis alone (its criteria: TAGGER_CRITERIA_FILE), merged into the summary.
+    python reports/scripts/crop_sizing_consolidation.py tagger \\
+        --write reports/data/2026-11-22-crop-sizing-consolidation.json
+
+**Tagger identity.** A tagger label is `label_uid = city:label_id` (Project Sidewalk's `label_id` restarts in every
+city), every join is one to one and complete (`join_one_to_one`), and nothing joins on `label_id` alone.
 
 **Identity.** A gold ramp is `(city, pano_id, key)`; `pano_id` is the provider's and globally unique, and the
 gold carries no Project Sidewalk `label_id`, so the `city:label_id` key the label studies need does not arise.
@@ -1215,11 +1226,506 @@ def gzip_bytes(raw):
     return buf.getvalue()
 
 
+# ---------------------------------------------------------------------------------------------------------
+# PR-B: the re-analysis of RampNet's tagger experiment (the #186 plan's section 2.5), from the committed logits.
+# Its criteria were committed before any of this ran: TAGGER_CRITERIA_FILE at TAGGER_CRITERIA_COMMIT. Nothing is
+# retrained; the arms are RampNet's fixed-FOV taggers, re-read by the window each sizing rule would cut.
+
+TAGGER_CRITERIA_FILE = 'reports/plans/2026-12-08-issue-186-tagger-reanalysis-plan.md'
+TAGGER_CRITERIA_COMMIT = '578b27e13f580e27cc54eed3227cdd6eb1caae81'
+TAGGER_DIR = os.path.join(DATA_DIR, 'tagger')
+TAGGER_SRC = 'analysis_out/context_fov_86/'
+# Every labels file an arm's scores file can name by sha256. The control (#178's, re-scored on the common test
+# rows) has no labels_control.csv: its scores file names the benchmark's own label table.
+TAGGER_LABEL_FILES = ('analysis_out/tag_benchmark_86/hf_curbramp_labels.csv',) + tuple(
+    TAGGER_SRC + 'labels_%s.csv' % a for a in ('fov25', 'fov50', 'fov90', 'fov25px57', 'fov25px122'))
+# The plan's eight arms, by RampNet file stem. Seed 86 unless named; px57 / px122 are fov25 crops downsampled to
+# fov90's and fov50's pixels per degree.
+TAGGER_ARMS = {'control': 'control', 'fov25': 'train_fov25_final', 'fov50': 'train_fov50_final',
+               'fov90': 'train_fov90_final', 'fov25_s87': 'train_fov25_s87_final',
+               'fov90_s87': 'train_fov90_s87_final', 'fov25px57': 'train_fov25px57_final',
+               'fov25px122': 'train_fov25px122_final'}
+# RampNet tag_benchmark_86.FIXED_TAGS: the eight tags every committed mAP averages.
+TAGGER_FIXED_TAGS = ('missing-tactile-warning', 'narrow', 'not-enough-landing-space', 'not-level-with-street',
+                     'points-into-traffic', 'pooled-water', 'steep', 'surface-problem')
+TAGGER_ALL_TAGS = ('missing-tactile-warning', 'narrow', 'not-enough-landing-space', 'not-level-with-street',
+                   'parallel-lines', 'points-into-traffic', 'pooled-water', 'steep', 'surface-problem',
+                   'tactile-warning')
+TAGGER_MIN_POSITIVES = 10
+TAGGER_BOOT_SEED = 1865
+TAGGER_RULES = ('v2', 'v3')
+TAGGER_STRATA = (('below_37.5', 0.0, 37.5), ('37.5_to_70', 37.5, 70.0), ('70_and_wider', 70.0, math.inf))
+TAGGER_CONTRASTS = (('fov50_minus_fov25', 'fov50', 'fov25'), ('fov90_minus_fov25', 'fov90', 'fov25'),
+                    ('fov90_s87_minus_fov25_s87', 'fov90_s87', 'fov25_s87'),
+                    ('fov25px57_minus_fov90', 'fov25px57', 'fov90'), ('fov25px122_minus_fov50', 'fov25px122', 'fov50'))
+TAGGER_SENTENCE = ('models trained at a fixed 90° score below fixed-25° models on the labels where v2 cuts 70° or '
+                   'wider')
+TAGGER_CUT_CSV = 'tagger_cut_input.csv.gz'
+TAGGER_CUT_COLUMNS = ('city', 'label_id', 'label_uid', 'pano_id', 'hf_split', 'pano_y', 'pano_width', 'pano_height')
+TAGGER_SPLIT_CSV = 'split_common.csv.gz'
+TAGGER_TRUTH_CSV = 'truth.csv.gz'
+TAGGER_TRUTH_COLUMNS = ('labels_file', 'filename', 'label_uid', 'city', 'label_id', 'pano_id',
+                        'pano_in_train') + TAGGER_ALL_TAGS
+TAGGER_PROVENANCE = 'provenance.json'
+
+
+class TaggerGateError(RuntimeError):
+    """An arm's committed mAP does not reproduce from its committed logits, so nothing by stratum is read."""
+
+
+def label_uid(city, label_id):
+    """A Project Sidewalk label's identity across cities: `label_id` restarts at 1 in every deployment."""
+    return '%s:%s' % (city, label_id)
+
+
+def add_label_uids(rows):
+    """Set each row's `label_uid`, refusing a duplicate (city, label_id)."""
+    seen = set()
+    for row in rows:
+        uid = label_uid(row['city'], row['label_id'])
+        if uid in seen:
+            raise ValueError('label_uid %s is not unique' % uid)
+        seen.add(uid)
+        row['label_uid'] = uid
+    return rows
+
+
+def recurring_label_ids(rows):
+    """(label_id values that occur in more than one city, rows beyond one per label_id value): what a join on
+    `label_id` alone would cross-match."""
+    cities = {}
+    for row in rows:
+        cities.setdefault(row['label_id'], set()).add(row['city'])
+    return sum(1 for c in cities.values() if len(c) > 1), len(rows) - len(cities)
+
+
+def join_one_to_one(left, right, key, right_complete=False):
+    """[(left row, right row)] in left's order, joined on `key`: pandas' `validate="one_to_one"` plus "every left
+    row matched" (and every right row too when `right_complete`). Raises ValueError otherwise."""
+    def index(rows, side):
+        out = {}
+        for row in rows:
+            if row[key] in out:
+                raise ValueError('the %s side of the join has %s %r more than once' % (side, key, row[key]))
+            out[row[key]] = row
+        return out
+    li, ri = index(left, 'left'), index(right, 'right')
+    missing = [k for k in li if k not in ri]
+    if missing:
+        raise ValueError('%d left rows unmatched on %s, e.g. %r' % (len(missing), key, missing[0]))
+    if right_complete:
+        extra = [k for k in ri if k not in li]
+        if extra:
+            raise ValueError('%d right rows unmatched on %s, e.g. %r' % (len(extra), key, extra[0]))
+    return [(row, ri[row[key]]) for row in left]
+
+
+def check_sha256(label, data, expected):
+    got = _sha256(data)
+    if got != expected:
+        raise ValueError('%s: sha256 %s, expected %s' % (label, got, expected))
+
+
+def float32_sigmoid(z):
+    """The tagger's score: a float32 sigmoid of the float32 logit (RampNet `score_probs`, what evaluate.py's
+    `torch.sigmoid` computes), returned as float64. Logits above about 17 all round to 1.0, so they tie."""
+    z = np.asarray(z, dtype=np.float32)
+    with np.errstate(over='ignore'):
+        return (np.float32(1.0) / (np.float32(1.0) + np.exp(-z, dtype=np.float32))).astype(np.float32).astype(float)
+
+
+def tie_grouped_ap(y, s, W=None):
+    """Average precision with tied scores grouped (scikit-learn's `average_precision_score`): precision and recall
+    at each distinct threshold, summed as recall step times precision. With W (replicates x rows of
+    non-negative integer weights) it is each replicate's AP on its expanded list, since a row's copies tie with
+    each other. Undefined (nan) when there is no positive; a float without W, an array of len(W) with it."""
+    y = np.asarray(y, dtype=float)
+    s = np.asarray(s, dtype=float)
+    w = np.ones((1, len(y))) if W is None else np.asarray(W, dtype=float)
+    if len(y) == 0:
+        out = np.full(len(w), np.nan)
+        return float(out[0]) if W is None else out
+    order = np.argsort(-s, kind='stable')
+    ends = np.r_[np.flatnonzero(np.diff(s[order]) != 0), len(y) - 1]
+    ws = w[:, order]
+    tp = np.cumsum(ws * y[order], axis=1)[:, ends]
+    seen = np.cumsum(ws, axis=1)[:, ends]
+    pos = tp[:, -1]
+    with np.errstate(invalid='ignore', divide='ignore'):
+        precision = np.where(seen > 0, tp / np.where(seen > 0, seen, 1.0), 0.0)
+        recall = tp / pos[:, None]
+        step = np.diff(np.concatenate([np.zeros((len(w), 1)), recall], axis=1), axis=1)
+        ap = np.where(pos > 0, (step * precision).sum(axis=1), np.nan)
+    return float(ap[0]) if W is None else ap
+
+
+def stable_bce(z, y):
+    """Binary cross-entropy from the logit, -[y log s + (1 - y) log(1 - s)], written so no term overflows."""
+    z = np.asarray(z, dtype=float)
+    y = np.asarray(y, dtype=float)
+    return np.maximum(z, 0.0) - z * y + np.log1p(np.exp(-np.abs(z)))
+
+
+def included_tags(Y, mask, tags):
+    """(tags with at least TAGGER_MIN_POSITIVES positives among the masked rows, {left-out tag: positives})."""
+    positives = np.asarray(Y)[np.asarray(mask)].sum(axis=0)
+    included = [t for t, p in zip(tags, positives) if p >= TAGGER_MIN_POSITIVES]
+    excluded = {t: int(p) for t, p in zip(tags, positives) if p < TAGGER_MIN_POSITIVES}
+    return included, excluded
+
+
+def tagger_windows(rows, rule):
+    """The window (degrees) `rule` cuts for each label, at its stored pano_y."""
+    return np.array([CropRunner.crop_window_fov_deg(float(r['pano_y']), float(r['pano_height']), sizing_rule=rule)
+                     for r in rows])
+
+
+def tagger_stratum_masks(windows):
+    windows = np.asarray(windows, dtype=float)
+    return {name: (windows >= lo) & (windows < hi) for name, lo, hi in TAGGER_STRATA}
+
+
+def interval_reading(interval):
+    lo, hi = interval
+    if lo is None or hi is None:
+        return 'includes 0'
+    if hi < 0:
+        return 'below 0'
+    if lo > 0:
+        return 'above 0'
+    return 'includes 0'
+
+
+def _tagger_probs(data, arm):
+    entry = data['arms'][arm]
+    if '_probs' not in entry:
+        entry['_probs'] = float32_sigmoid(entry['logits'])
+    return entry['_probs']
+
+
+def _tag_columns(data, tags):
+    return [list(data['tags']).index(t) for t in tags]
+
+
+def tagger_map(data, arm, mask, tags, W=None):
+    """Mean AP over `tags` on the masked rows: a float, or with W one value per replicate (nan where a tag has
+    no positive)."""
+    mask = np.asarray(mask, dtype=bool)
+    probs = _tagger_probs(data, arm)
+    weights = mask[None, :].astype(float) if W is None else np.asarray(W) * mask[None, :]
+    aps = np.array([tie_grouped_ap(data['Y'][:, c], probs[:, c], weights) for c in _tag_columns(data, tags)])
+    out = aps.mean(axis=0)
+    return float(out[0]) if W is None else out
+
+
+def tagger_gate(data):
+    """The plan's gate: every arm's full-test and leak-free mAP over the eight tags, to 6 dp, against its scores
+    file. Raises TaggerGateError naming every miss; returns the block otherwise."""
+    every = np.ones(len(data['uids']), dtype=bool)
+    out = {}
+    for arm in data['arms']:
+        subsets = data['arms'][arm]['scores']['subsets']
+        out[arm] = {}
+        for name, mask in (('full', every), ('leak_free', data['leak_free'])):
+            mine = tagger_map(data, arm, mask, data['tags'])
+            committed = subsets[name]['fixed_tags']['mAP']
+            out[arm][name] = {'mine': num(mine), 'committed': committed, 'matches': round(mine, 6) == committed}
+    misses = ['%s (%s)' % (arm, 'leak-free' if name == 'leak_free' else name)
+              for arm, row in out.items() for name, e in row.items() if not e['matches']]
+    if misses:
+        raise TaggerGateError('the committed mAP does not reproduce to 6 dp for ' + ', '.join(misses))
+    return out
+
+
+def _stat(point, reps, reading=False):
+    reps = np.asarray(reps, dtype=float)
+    out = {'point': num(point), 'interval': _interval(reps), 'undefined_replicates': _n_undefined(reps)}
+    if reading:
+        out['reading'] = interval_reading(out['interval'])
+    return out
+
+
+def tagger_cell(data, mask, W, tags, contrasts=TAGGER_CONTRASTS, arms=None):
+    """Each arm's mAP and cross-entropy on the masked rows over `tags`, and each contrast (first minus second),
+    point and interval, every arm on the same replicates W."""
+    mask = np.asarray(mask, dtype=bool)
+    arms = list(arms or data['arms'])
+    cols = _tag_columns(data, tags)
+    Wm = np.asarray(W, dtype=float) * mask[None, :]
+    total = Wm.sum(axis=1)
+    Y = data['Y']
+    values, out = {}, {'arms': {}, 'contrasts': {}}
+    for arm in arms:
+        probs = _tagger_probs(data, arm)
+        point_aps = [tie_grouped_ap(Y[:, c], probs[:, c], mask[None, :].astype(float))[0] for c in cols]
+        rep_aps = np.array([tie_grouped_ap(Y[:, c], probs[:, c], Wm) for c in cols])
+        row_bce = stable_bce(data['arms'][arm]['logits'][:, cols], Y[:, cols]).mean(axis=1)
+        with np.errstate(invalid='ignore', divide='ignore'):
+            bce_reps = np.where(total > 0, (Wm @ row_bce) / np.where(total > 0, total, 1.0), np.nan)
+        values[arm] = (float(np.mean(point_aps)), rep_aps.mean(axis=0), float(row_bce[mask].mean()), bce_reps)
+        out['arms'][arm] = {'mAP': _stat(values[arm][0], values[arm][1]),
+                            'bce': _stat(values[arm][2], values[arm][3]),
+                            'ap': {t: num(a) for t, a in zip(tags, point_aps)}}
+    for name, first, second in contrasts:
+        a, b = values[first], values[second]
+        out['contrasts'][name] = {'first': first, 'second': second,
+                                  'mAP': _stat(a[0] - b[0], a[1] - b[1], reading=True),
+                                  'bce': _stat(a[2] - b[2], a[3] - b[3], reading=True)}
+    return out
+
+
+def _n_panos(data, mask):
+    return len({data['pano_id'][i] for i in np.flatnonzero(mask)})
+
+
+def tagger_leak_free_cell(data, mask, W, tags, contrasts=TAGGER_CONTRASTS, arms=None):
+    """The stratum's leak-free rows, scored on the stratum's own tags only if each keeps TAGGER_MIN_POSITIVES
+    positives there; otherwise its n and the short tags, and nothing else."""
+    lf = np.asarray(mask, dtype=bool) & np.asarray(data['leak_free'], dtype=bool)
+    positives = {t: int(data['Y'][lf, c].sum()) for t, c in zip(tags, _tag_columns(data, tags))}
+    short = {t: p for t, p in positives.items() if p < TAGGER_MIN_POSITIVES}
+    out = {'n': int(lf.sum()), 'n_panos': _n_panos(data, lf), 'positives': positives, 'short_tags': short,
+           'scored': not short}
+    if not short:
+        out.update(tagger_cell(data, lf, W, tags, contrasts, arms))
+    return out
+
+
+def tagger_stratum(data, mask, W, window_deg=None):
+    """One stratum: its counts and the rare-tag rule, then (when any tag is left) every arm and contrast, and its
+    leak-free cell."""
+    mask = np.asarray(mask, dtype=bool)
+    tags, excluded = included_tags(data['Y'], mask, data['tags'])
+    out = {'n': int(mask.sum()), 'n_panos': _n_panos(data, mask),
+           'positives': {t: int(data['Y'][mask, c].sum()) for t, c in zip(data['tags'], _tag_columns(data, data['tags']))},
+           'included': tags, 'excluded': excluded}
+    if window_deg is not None:
+        out['window_deg'] = [window_deg[0], window_deg[1] if math.isfinite(window_deg[1]) else None]
+    if mask.any() and tags:
+        out.update(tagger_cell(data, mask, W, tags))
+        out['leak_free'] = tagger_leak_free_cell(data, mask, W, tags)
+    return out
+
+
+def tagger_reading(rules):
+    """The plan's one sentence, read on v2's widest stratum by the seed-86 fov90 - fov25 mAP interval; the seed-87
+    contrast beside it, by the same rule, changes nothing."""
+    cell = rules['v2']['strata'][TAGGER_STRATA[-1][0]]['contrasts']
+    seed86 = interval_reading(cell['fov90_minus_fov25']['mAP']['interval'])
+    seed87 = interval_reading(cell['fov90_s87_minus_fov25_s87']['mAP']['interval'])
+    return {'sentence': TAGGER_SENTENCE, 'cell': 'v2, window %g deg and wider, fov90 - fov25 mAP' % TAGGER_STRATA[-1][1],
+            'seed86': seed86, 'seed87': seed87,
+            'result': 'consistent with the data' if seed86 == 'below 0' else 'not supported on this test set',
+            'seed87_agrees': seed87 == 'below 0'}
+
+
+def tagger_census(rows):
+    """Each rule's window over `rows` (cut_input rows): nearest-rank p10 / p50 / p90 and the share in each stratum."""
+    out = {'n': len(rows)}
+    for rule in TAGGER_RULES:
+        windows = tagger_windows(rows, rule)
+        masks = tagger_stratum_masks(windows)
+        values = [float(v) for v in windows]
+        out[rule] = {'window_deg_p10': pct(values, 10), 'window_deg_p50': pct(values, 50),
+                     'window_deg_p90': pct(values, 90),
+                     'strata': {name: {'n': int(m.sum()), 'share': num(m.sum() / len(rows))} for name, m in masks.items()}}
+    return out
+
+
+def _read_gz_csv(path):
+    with gzip.open(path, 'rt', encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f))
+
+
+def load_tagger(tagger_dir=TAGGER_DIR):
+    """The committed tagger extract as arrays over the 2,182 test rows, ordered by label_uid. Each arm's logits are
+    checked against its scores file's sha256 and joined to its own labels file's truth on filename; every arm
+    must cover the same rows with the same truth and the same leak-free flag."""
+    with open(os.path.join(tagger_dir, TAGGER_PROVENANCE), encoding='utf-8') as f:
+        provenance = json.load(f)
+    with gzip.open(os.path.join(tagger_dir, TAGGER_SPLIT_CSV), 'rb') as f:
+        split_raw = f.read()
+    truth_by_file = {}
+    for row in _read_gz_csv(os.path.join(tagger_dir, TAGGER_TRUTH_CSV)):
+        truth_by_file.setdefault(row['labels_file'], []).append(row)
+    data = {'tags': list(TAGGER_FIXED_TAGS), 'arms': {}}
+    first = None
+    for arm, entry in provenance['arms'].items():
+        with open(os.path.join(tagger_dir, entry['scores_file']), encoding='utf-8') as f:
+            scores = json.load(f)
+        with gzip.open(os.path.join(tagger_dir, entry['pred_file'] + '.gz'), 'rb') as f:
+            raw = f.read()
+        check_sha256('%s predictions' % arm, raw, scores['pred_sha256'])
+        check_sha256('split_common.csv (%s)' % arm, split_raw, scores['split_csv_sha256'])
+        preds = list(csv.DictReader(io.StringIO(raw.decode('utf-8'))))
+        pairs = sorted(join_one_to_one(preds, truth_by_file[entry['labels_file']], 'filename', right_complete=True),
+                       key=lambda p: p[1]['label_uid'])
+        truth = [t for _, t in pairs]
+        if any(t['pano_in_train'] not in ('True', 'False') for t in truth):
+            raise ValueError('%s: pano_in_train is not True/False on every row' % arm)
+        state = ([t['label_uid'] for t in truth],
+                 np.array([[int(t[tag]) for tag in TAGGER_FIXED_TAGS] for t in truth]),
+                 np.array([t['pano_in_train'] == 'False' for t in truth]))
+        if first is None:
+            first = (arm, state, truth)
+        elif state[0] != first[1][0] or not np.array_equal(state[1], first[1][1]) or \
+                not np.array_equal(state[2], first[1][2]):
+            raise ValueError("%s: its test rows, truth or leak-free flags differ from %s's" % (arm, first[0]))
+        data['arms'][arm] = {'logits': np.array([[float(p['logit:' + t]) for t in TAGGER_FIXED_TAGS] for p, _ in pairs]),
+                             'scores': scores}
+    _, (uids, Y, leak_free), truth = first
+    add_label_uids([{'city': t['city'], 'label_id': t['label_id']} for t in truth])
+    if any(t['label_uid'] != label_uid(t['city'], t['label_id']) for t in truth):
+        raise ValueError('a truth row\'s label_uid is not its city:label_id')
+    cut = _read_gz_csv(os.path.join(tagger_dir, TAGGER_CUT_CSV))
+    cut_pairs = join_one_to_one(truth, cut, 'label_uid')
+    if any(t['pano_id'] != c['pano_id'] or t['city'] != c['city'] for t, c in cut_pairs):
+        raise ValueError('a test row\'s pano or city differs between its labels file and cut_input')
+    split = list(csv.DictReader(io.StringIO(split_raw.decode('utf-8'))))
+    data.update({'uids': uids, 'Y': Y, 'leak_free': leak_free, 'city': [t['city'] for t in truth],
+                 'pano_id': [t['pano_id'] for t in truth], 'test_cut': [c for _, c in cut_pairs],
+                 'split_cut': [c for _, c in join_one_to_one(split, cut, 'label_uid')], 'provenance': provenance})
+    if '' in data['pano_id']:
+        raise ValueError('a test row has no pano_id, so it cannot be resampled by pano')
+    return data
+
+
+def tagger_block(tagger_dir=TAGGER_DIR, n_boot=N_BOOT):
+    """{'tagger', 'tagger_census_all', 'tagger_census_test'}: the gate first, then every stratum."""
+    data = load_tagger(tagger_dir)
+    gate = tagger_gate(data)
+    n = len(data['uids'])
+    W = pano_bootstrap_weights([{'city': c, 'pano_id': p} for c, p in zip(data['city'], data['pano_id'])],
+                               n_boot, TAGGER_BOOT_SEED)
+    rules = {}
+    for rule in TAGGER_RULES:
+        masks = tagger_stratum_masks(tagger_windows(data['test_cut'], rule))
+        rules[rule] = {'strata': {name: tagger_stratum(data, masks[name], W, (lo, hi))
+                                  for name, lo, hi in TAGGER_STRATA}}
+    cities = {}
+    for c in data['city']:
+        cities[c] = cities.get(c, 0) + 1
+    tagger = {
+        'criteria_file': TAGGER_CRITERIA_FILE, 'criteria_commit': TAGGER_CRITERIA_COMMIT,
+        'rampnet_commit': data['provenance']['rampnet_commit'],
+        'arms': {arm: TAGGER_ARMS[arm] for arm in data['arms']}, 'tags': list(data['tags']),
+        'min_positives': TAGGER_MIN_POSITIVES, 'n_boot': n_boot, 'boot_seed': TAGGER_BOOT_SEED,
+        'contrasts': {name: [first, second] for name, first, second in TAGGER_CONTRASTS},
+        'n_test': n, 'n_panos': _n_panos(data, np.ones(n, bool)), 'n_leak_free': int(data['leak_free'].sum()),
+        'cities': dict(sorted(cities.items())),
+        'gate': gate,
+        'all': tagger_stratum(data, np.ones(n, bool), W),
+        'rules': rules,
+        'reading': tagger_reading(rules),
+        'not_done': 'pooling predictions from different arms into one ranking to emulate a rule',
+    }
+    return {'tagger': tagger, 'tagger_census_all': tagger_census(data['split_cut']),
+            'tagger_census_test': tagger_census(data['test_cut'])}
+
+
+def tagger_input_hashes(tagger_dir=TAGGER_DIR):
+    """sha256 of each tagger extract file, uncompressed for the gzipped ones (as provenance records them)."""
+    out = {}
+    for name in sorted(os.listdir(tagger_dir)):
+        if name == TAGGER_PROVENANCE:
+            continue
+        opener = gzip.open if name.endswith('.gz') else open
+        with opener(os.path.join(tagger_dir, name), 'rb') as f:
+            out[name] = _sha256(f.read())
+    return out
+
+
+def _csv_bytes(columns, rows):
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator='\n')
+    writer.writerow(columns)
+    for row in rows:
+        writer.writerow([row[c] for c in columns])
+    return out.getvalue().encode('utf-8')
+
+
+def build_tagger_extract(rampnet_root):
+    """{filename: bytes} for the tagger extract plus its provenance.json, gzipped where the name ends .gz. Reads
+    committed blobs only, at the checkout's HEAD; refuses an arm whose logits, labels or split file do not hash
+    to what its scores file records, and label files that disagree on a test row's truth."""
+    rev = _git_head(rampnet_root)
+    sources, blobs = [], {}
+
+    def read(path):
+        if path not in blobs:
+            blobs[path] = _git_show(rampnet_root, rev, path)
+            sources.append({'repo': 'RampNet', 'commit': rev, 'path': path, 'sha256': _sha256(blobs[path])})
+        return blobs[path]
+
+    def rows_of(data):
+        return list(csv.DictReader(io.StringIO(data.decode('utf-8'))))
+
+    files = {}
+    cut = add_label_uids(rows_of(read(TAGGER_SRC + 'cut_input.csv')))
+    files[TAGGER_CUT_CSV] = _csv_bytes(TAGGER_CUT_COLUMNS, cut)
+    split_raw = read(TAGGER_SRC + 'split_common.csv')
+    files[TAGGER_SPLIT_CSV] = split_raw
+    arms, truth = {}, {}
+    for arm, stem in TAGGER_ARMS.items():
+        scores_raw = read(TAGGER_SRC + stem + '_scores.json')
+        scores = json.loads(scores_raw.decode('utf-8'))
+        pred_raw = read(TAGGER_SRC + scores['pred_file'])
+        check_sha256('%s predictions' % arm, pred_raw, scores['pred_sha256'])
+        check_sha256('split_common.csv (%s)' % arm, split_raw, scores['split_csv_sha256'])
+        labels_path = next((p for p in TAGGER_LABEL_FILES if _sha256(read(p)) == scores['labels_sha256']), None)
+        if labels_path is None:
+            raise ValueError('%s: no labels file hashes to %s' % (arm, scores['labels_sha256']))
+        preds = rows_of(pred_raw)
+        with_labels = join_one_to_one(preds, rows_of(read(labels_path)), 'filename')
+        with_flags = join_one_to_one(preds, rows_of(read(TAGGER_SRC + stem + '_per_label.csv')), 'filename',
+                                     right_complete=True)
+        rows = []
+        for (pred, lab), (_, flag) in zip(with_labels, with_flags):
+            uid = label_uid(lab['city'], lab['label_id'])
+            if lab['label_uid'] != uid or (flag['city'], flag['label_id']) != (lab['city'], lab['label_id']):
+                raise ValueError('%s: %s names two labels' % (arm, pred['filename']))
+            row = {'labels_file': labels_path, 'filename': pred['filename'], 'label_uid': uid, 'city': lab['city'],
+                   'label_id': lab['label_id'], 'pano_id': lab['pano_id'], 'pano_in_train': flag['pano_in_train']}
+            row.update({t: lab[t] for t in TAGGER_ALL_TAGS})
+            rows.append(row)
+        rows.sort(key=lambda r: r['label_uid'])
+        if truth.setdefault(labels_path, rows) != rows:
+            raise ValueError('%s: arms sharing %s disagree on its test rows' % (arm, labels_path))
+        files[stem + '_scores.json'] = scores_raw
+        files[scores['pred_file'] + '.gz'] = pred_raw
+        arms[arm] = {'stem': stem, 'scores_file': stem + '_scores.json', 'pred_file': scores['pred_file'],
+                     'labels_file': labels_path, 'labels_sha256': scores['labels_sha256']}
+    by_uid = {}
+    for rows in truth.values():
+        for r in rows:
+            if by_uid.setdefault(r['label_uid'], [r[t] for t in TAGGER_ALL_TAGS + ('pano_in_train',)]) != \
+                    [r[t] for t in TAGGER_ALL_TAGS + ('pano_in_train',)]:
+                raise ValueError('the labels files disagree on the truth of %s' % r['label_uid'])
+    files[TAGGER_TRUTH_CSV] = _csv_bytes(TAGGER_TRUTH_COLUMNS,
+                                         [r for path in TAGGER_LABEL_FILES if path in truth for r in truth[path]])
+    provenance = {
+        'rampnet_commit': rev,
+        'generated_by': ('python reports/scripts/crop_sizing_consolidation.py tagger-extract --rampnet %s'
+                         % RAMPNET_PLACEHOLDER),
+        'sources': sources,
+        'arms': arms,
+        'extracts': {name: {'sha256': _sha256(data), 'bytes': len(data), 'gzip': name.endswith('.gz')}
+                     for name, data in sorted(files.items())},
+        'not_copied': ('the label files\' other columns (coordinates, split, normalised position), the per-label '
+                       'probabilities (rounded, they do not reproduce the mAPs) and the *.meta.json files'),
+    }
+    out = {name: gzip_bytes(data) if name.endswith('.gz') else data for name, data in files.items()}
+    out[TAGGER_PROVENANCE] = _json_bytes(provenance)
+    return out
+
+
 GOLD_KEYS = ('gold', 'reproduction', 'rules', 'rule_intervals', 'ceiling', 'ceiling_intervals', 'paired',
              'loco', 'selection_bootstrap', 'd6', 'shape', 'selection_at_gy')
 GSV_KEYS = ('tilt', 'power', 'power_both_ways', 'e14_gold_panos')
 NO_POSE_KEYS = ('no_pose',)
 CENSUS_KEYS = ('label_types',)
+TAGGER_ALL_KEYS = ('tagger_census_all',)
+TAGGER_TEST_KEYS = ('tagger', 'tagger_census_test')
 NO_POPULATION_KEYS = ('constants', 'camera_heights')
 
 
@@ -1238,6 +1744,15 @@ def populations(summary):
         'clamp_census': {'name': 'production labels in the 2026-08-09 clamp census, by label type',
                          'source': (summary.get('label_types') or {}).get('source'),
                          'covers': [k for k in CENSUS_KEYS if k in summary]},
+        'tagger_all': {'name': 'the labels of RampNet\'s tagger FOV experiment common to every arm '
+                               '(split_common.csv), all GSV',
+                       'n': (summary.get('tagger_census_all') or {}).get('n'),
+                       'covers': [k for k in TAGGER_ALL_KEYS if k in summary]},
+        'tagger_test': {'name': 'their test rows, on which every arm is scored',
+                        'n': (summary.get('tagger_census_test') or {}).get('n'),
+                        'covers': [k for k in TAGGER_TEST_KEYS if k in summary],
+                        'subsets': {'strata': 'all test rows, and each rule\'s window strata; each cell names its own '
+                                              'n and its leak-free part'}},
         'no_population': [k for k in NO_POPULATION_KEYS if k in summary],
     }
 
@@ -1251,7 +1766,7 @@ def _canonical(path):
     return os.path.relpath(absolute, REPO_ROOT).replace(os.sep, '/') if inside else '<outside the repo>'
 
 
-def build_summary(ramps, rows, n_boot=N_BOOT, power=None, data_dir=DATA_DIR):
+def build_summary(ramps, rows, n_boot=N_BOOT, power=None, data_dir=DATA_DIR, tagger_dir=TAGGER_DIR):
     pooled_v2 = v2_fill_p50(ramps)
     W = pano_bootstrap_weights(ramps, n_boot, BOOT_SEED)
     boxes_by_rule = {name: [cut_box(r, spec) for r in ramps] for name, spec in RULES.items()}
@@ -1303,6 +1818,7 @@ def build_summary(ramps, rows, n_boot=N_BOOT, power=None, data_dir=DATA_DIR):
         'label_types': label_type_block(),
         'camera_heights': camera_height_block(),
     }
+    summary.update(tagger_block(tagger_dir, n_boot=n_boot))
     summary['populations'] = populations(summary)
     return summary, boxes_by_rule, gsv_ramps
 
@@ -1627,6 +2143,34 @@ def print_power(power):
             block['mde_multiplier']))
 
 
+def tagger_meta(tagger_dir, n_boot, command):
+    out = {'tagger_criteria_file': TAGGER_CRITERIA_FILE, 'tagger_criteria_commit': TAGGER_CRITERIA_COMMIT,
+           'tagger_inputs_sha256': tagger_input_hashes(tagger_dir)}
+    if command:
+        out['tagger_generated_by'] = 'python reports/scripts/crop_sizing_consolidation.py %s%s' % (
+            command, ' --boot %d' % n_boot if n_boot != N_BOOT else '')
+    return out
+
+
+def print_tagger(blocks):
+    t = blocks['tagger']
+    print('tagger: %d test rows on %d panos, %d leak-free; gate passed for %s' % (
+        t['n_test'], t['n_panos'], t['n_leak_free'], ', '.join(t['gate'])))
+    for rule in TAGGER_RULES:
+        census = blocks['tagger_census_test'][rule]
+        print('  %s windows on the test rows: p10/p50/p90 %s / %s / %s deg; strata %s' % (
+            rule, fmt(census['window_deg_p10'], '.1f'), fmt(census['window_deg_p50'], '.1f'),
+            fmt(census['window_deg_p90'], '.1f'), ', '.join('%s %d' % (k, v['n']) for k, v in census['strata'].items())))
+        for name, cell in t['rules'][rule]['strata'].items():
+            for cname, c in (cell.get('contrasts') or {}).items():
+                e = c['mAP']
+                print('    %-13s %-26s mAP %s [%s, %s] %s' % (
+                    name, cname, fmt(e['point'], '+.4f'), fmt(e['interval'][0], '+.4f'), fmt(e['interval'][1], '+.4f'),
+                    e['reading']))
+    r = t['reading']
+    print('reading: %s (seed 86 %s, seed 87 %s)' % (r['result'], r['seed86'], r['seed87']))
+
+
 def _write_json(path, obj):
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         json.dump(obj, f, indent=1, sort_keys=True, allow_nan=False)
@@ -1651,6 +2195,13 @@ def main(argv=None):
     st.add_argument('--boot', type=int, default=N_BOOT)
     tb = sub.add_parser('tables', help="print the report's tables from a committed summary")
     tb.add_argument('--summary', default=SUMMARY_JSON)
+    tx = sub.add_parser('tagger-extract', help="copy the tagger experiment's logits and truth out of a RampNet checkout")
+    tx.add_argument('--rampnet', required=True, help='a RampNet checkout (read with git show, never written)')
+    tx.add_argument('--out', default=TAGGER_DIR)
+    tg = sub.add_parser('tagger', help='the tagger re-analysis alone, from the committed tagger extract')
+    tg.add_argument('--data', default=TAGGER_DIR)
+    tg.add_argument('--write', help='a committed summary to merge the tagger blocks into (rewritten in place)')
+    tg.add_argument('--boot', type=int, default=N_BOOT)
     args = parser.parse_args(argv)
 
     if args.command == 'tables':
@@ -1664,6 +2215,25 @@ def main(argv=None):
         files = build_extract(args.rampnet, args.labeler)
         write_extract(files, args.out)
         print('wrote %d files to %s' % (len(files), _canonical(args.out)))
+        return 0
+
+    if args.command == 'tagger-extract':
+        files = build_tagger_extract(args.rampnet)
+        write_extract(files, args.out)
+        print('wrote %d files to %s' % (len(files), _canonical(args.out)))
+        return 0
+
+    if args.command == 'tagger':
+        blocks = tagger_block(args.data, n_boot=args.boot)
+        print_tagger(blocks)
+        if args.write:
+            with open(args.write, encoding='utf-8') as f:
+                summary = json.load(f)
+            summary.update(blocks)
+            summary['populations'] = populations(summary)
+            summary['meta'].update(tagger_meta(args.data, args.boot, 'tagger --write %s' % _canonical(args.write)))
+            _write_json(args.write, summary)
+            print('wrote %s' % _canonical(args.write))
         return 0
 
     rows = read_gold(os.path.join(args.data, GOLD_CSV))
@@ -1686,6 +2256,7 @@ def main(argv=None):
                            ' --write %s' % _canonical(args.write) if args.write else '',
                            ' --per-ramp %s' % _canonical(args.per_ramp) if args.per_ramp else '',
                            ' --boot %d' % args.boot if args.boot != N_BOOT else '')}
+    summary['meta'].update(tagger_meta(TAGGER_DIR, args.boot, None))
     print_summary(summary)
     if args.per_ramp:
         raw, n = per_ramp_rows(ramps, boxes_by_rule, gsv_ramps, tilt_boxes_for_rows(gsv_ramps))
