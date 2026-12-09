@@ -135,8 +135,15 @@ def rule11_verdict(sets, earlier_sizes=EARLIER_STEADY_SET_SIZES, annotations=Non
         else:
             floor_sets.append((city, None, '%s: a %s set of %d: keep' % (city, label, size)))
         # The window.
-        streak, ended, first = s['streak'], s.get('ended_night'), s.get('first_night')
-        if size >= floor and streak in WINDOW_STREAKS and ended is not None:
+        # Section 5 counts the window's nights at or above the floor: a reduced set carries them (steady_sets'
+        # `*_at_floor`, a post-pull correction, PR 264 review 1); a set written by hand is taken at its own size.
+        if 'streak_at_floor' in s:
+            streak, ended, first = s['streak_at_floor'], s['ended_at_floor'], s['first_at_floor']
+            above = streak > 0
+        else:
+            streak, ended, first = s['streak'], s.get('ended_night'), s.get('first_night')
+            above = size >= floor
+        if above and streak in WINDOW_STREAKS and ended is not None:
             inside = sorted(c for c in our_changes if first <= c <= ended)
             if inside:
                 window_sets.append((city, None, '%s: %d nights at or above the floor, ended %s, but our side changed '
@@ -146,7 +153,7 @@ def rule11_verdict(sets, earlier_sizes=EARLIER_STEADY_SET_SIZES, annotations=Non
                                     'change on our side: lengthen the window to %d' % (city, streak, ended,
                                                                                          streak + 1)))
         else:
-            why = ('below the floor' if size < floor else 'did not end on a known night' if ended is None
+            why = ('below the floor' if not above else 'did not end on a known night' if ended is None
                    else 'a streak of %d, not 7 to 9' % streak)
             window_sets.append((city, None, '%s: %s: keep' % (city, why)))
     return {'floor': _fleet(floor_sets, floor, 'a new floor'),
@@ -260,8 +267,9 @@ def closes_178(count, gate):
 #
 # * A NIGHT is the stamp's own clock minus 12 h (field20_raisers.night_of). The analyzer groups by UTC date;
 #   the script computes rule 11 on both clocks, and the test runs the real analyzer on the UTC one.
-# * The CODE ERA and the HOST of a row go by its instant, not its night: the 2026-11-24 11:30 cutover run is
-#   night 11-23 but the new host's code.
+# * The CODE ERA and the HOST of a row go by its instant, not its night: a row stamped 2026-11-24 01:30 would be
+#   night 11-23 on the new host's code. (No row does: the cutover's daytime rows are stamped in the 14:00 hour,
+#   night 11-24.)
 # * A night's field 20 is the max of its passes; a night with no row, only blank field 20s, or only 19-field
 #   rows is UNKNOWN, by kind, never 0.
 # * A city-night is PARTIAL when every pass of it paired with a run that stopped on max-runtime; a pass that did
@@ -286,9 +294,9 @@ NEW_HOST_FROM = '2026-11-24 00:00:00-08:00'
 # Section 3 H: the nights every city's pano-list request failed.
 BLACKHOLE_NIGHTS = ('2026-11-21', '2026-11-22')
 # Nights a change on our side happened (section 5's window rule): the 8477b32 deploy's first night, the
-# cutover (night 11-23's daytime run and the new host's first night), and 12-07 (manifest at 62 cities, code
-# unrecorded). Re-admit runs in the window are not recorded.
-OUR_CHANGES = ('2026-11-18', '2026-11-23', '2026-11-24', '2026-12-07')
+# cutover (its daytime rows are stamped 11-24 in the 14:00 hour, so night 11-24, the new host's first night),
+# and 12-07 (manifest at 62 cities, code unrecorded). Re-admit runs in the window are not recorded.
+OUR_CHANGES = ('2026-11-18', '2026-11-24', '2026-12-07')
 # Jon's dated annotations of the decision window's steady sets: {city: ('no remedy' | 'has a remedy', date)}.
 # TODO(Jon): none yet - the report carries a placeholder for each set that needs one.
 JON_ANNOTATIONS = {}
@@ -306,6 +314,7 @@ _URL_RE = re.compile(r'https?://\S+')
 _CAOS_RE = re.compile(r'CAoS[A-Za-z0-9_.-]*')
 _PHOTO_ID_RE = re.compile(r'\b(?:AF1Qip|CIHM|CIAB)[A-Za-z0-9_-]+')
 _FAILED_RE = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),\d+ \w+ (\S+): failed \(exit \S+\) in ([\d.]+) min')
+_STAMP_RE = re.compile(r'^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}),(\d{3}) \w+ (\S+): (starting|failed)\b')
 
 
 def _instant(ts):
@@ -391,17 +400,25 @@ def streaks(nights, days, floor):
     return out
 
 
-def steady_sets(nights, days, attribution):
+def steady_sets(nights, days, attribution, floor=RULE_MIN_RAISED):
     """Section 3 C: field 20 >= 1 on STEADY_MIN_NIGHTS or more known-consecutive nights, labelled mechanically.
+
+    Each set also carries section 5's window inputs, which are taken at the rule's floor, not at 1: the longest
+    run inside the set at or above `floor` (`first_at_floor`, `streak_at_floor`, 0 when there is none) and the
+    known night below the floor directly after it (`ended_at_floor`). A set that falls from 13 to 2 has ended
+    for the rule though it is still a set (PR 264 review 1).
 
     `attribution` is {night: {'ids', 'photo_host', 'other', 'attributed', 'kinds'?}} from the paired runs.
     photo-host: every raise a photo-host answer; same-ids-nightly / varying: no photo-host answer, and the
     other ids the same (or not) on every non-partial night; mixed: both; unattributed: no night of it paired.
     """
     out = []
+    at_floor = streaks(nights, days, floor)
     for first, last, length, ended in streaks(nights, days, 1):
         if length < STEADY_MIN_NIGHTS:
             continue
+        inside = [x for x in at_floor if first <= x[0] and x[1] <= last]
+        best = max(inside, key=lambda x: (x[2], x[0]), default=(None, None, 0, None))
         span = days[days.index(first):days.index(last) + 1]
         full = [d for d in span if not nights[d].get('partial')]
         size_nights = full or span
@@ -422,7 +439,8 @@ def steady_sets(nights, days, attribution):
                     'size': min(nights[d]['raised'] for d in size_nights),
                     'max': max(nights[d]['raised'] for d in span), 'partial_nights': len(span) - len(full),
                     'nights_attributed': len(attributed), 'photo_host_lines': ph, 'other_lines': other,
-                    'label': label, 'kinds': kinds})
+                    'label': label, 'kinds': kinds, 'first_at_floor': best[0], 'streak_at_floor': best[2],
+                    'ended_at_floor': best[3]})
     return out
 
 
@@ -480,10 +498,23 @@ def seconds_summary(values):
 
 
 def blackhole(queue_lines, nights=BLACKHOLE_NIGHTS):
-    """Section 3 H: U is the smallest per-city `failed ... in X min` on the named nights, in seconds."""
-    durations = []
+    """Section 3 H: U is the smallest per-city `failed ... in X min` on the named nights, in seconds.
+
+    That figure has the log line's 0.1 min resolution, so the same runs are also timed from the lines' own
+    stamps, each `failed` less the same city's `starting` before it (`stamp_*`, PR 264 review 1).
+    """
+    durations, stamped = [], []
     cities = set()
+    started = {}
     for line in queue_lines:
+        s = _STAMP_RE.match(line)
+        if s:
+            at = (datetime.datetime.strptime(s.group(1), '%Y-%m-%d %H:%M:%S')
+                  + datetime.timedelta(milliseconds=int(s.group(2))))
+            if s.group(4) == 'starting':
+                started[s.group(3)] = at
+            elif f20.queue_night_of(s.group(1)) in nights and s.group(3) in started:
+                stamped.append((at - started.pop(s.group(3))).total_seconds())
         m = _FAILED_RE.match(line)
         if m and f20.queue_night_of(m.group(1)) in nights:
             durations.append(float(m.group(3)) * 60.0)
@@ -491,7 +522,9 @@ def blackhole(queue_lines, nights=BLACKHOLE_NIGHTS):
     return {'nights': list(nights), 'lines': len(durations), 'cities': len(cities),
             'U_seconds': num(min(durations)) if durations else None,
             'mean_seconds': num(sum(durations) / len(durations)) if durations else None,
-            'max_seconds': num(max(durations)) if durations else None}
+            'max_seconds': num(max(durations)) if durations else None,
+            'stamp_runs': len(stamped), 'stamp_min_seconds': num(min(stamped)) if stamped else None,
+            'stamp_max_seconds': num(max(stamped)) if stamped else None}
 
 
 def runner_line_agrees(run, raised, photo_host):
@@ -827,6 +860,11 @@ def analyze(data_dir=DATA_DIR):
         'blackhole': hole,
         'outage_raises': dict(sorted(outage.items())),
         'L': {'seconds': L, 'source': L_source, 'distinct_alarm_raisers': distinct_alarm, 'quiet_runs': len(quiet),
+              # Review 1: `quiet` needs answered == 0, so a run whose answered is unknown (no seed) is in neither
+              # population; counted here so the report can say how many.
+              'answered_unknown_runs': sum(1 for r in window_runs if r['answered'] is None),
+              'answered_unknown_with_alarm_raise': sum(1 for r in window_runs if r['answered'] is None
+                                                       and r['alarm_raised'] >= 1),
               'photo_host_seconds_stand_in': ph_seconds},
         'verdicts': {'rule11': v11, 'count_floor': vcount, 'gate': vgate, 'closes_178': close},
     }
@@ -938,15 +976,19 @@ def tables(result):
     out.append('')
     h, L = result['blackhole'], result['L']
     out.append('U: the smallest of %d `failed ... in X min` lines (%d cities) on nights %s is %s s (mean %s s, max '
-               '%s s). Outage raises in the decision window: %s.' % (
+               '%s s), at the line\'s 0.1 min resolution; timed from the lines\' own stamps, `starting` to `failed`, '
+               'the same %d runs took %s to %s s. Outage raises in the decision window: %s.' % (
                    h['lines'], h['cities'], ' and '.join(h['nights']), fmt(h['U_seconds'], '.0f'),
-                   fmt(h['mean_seconds'], '.1f'), fmt(h['max_seconds'], '.0f'),
+                   fmt(h['mean_seconds'], '.1f'), fmt(h['max_seconds'], '.0f'), h['stamp_runs'],
+                   fmt(h['stamp_min_seconds'], '.1f'), fmt(h['stamp_max_seconds'], '.1f'),
                    ', '.join('%s %d' % kv for kv in result['outage_raises'].items()) or 'none'))
     out.append('')
     ph = L['photo_host_seconds_stand_in']
     out.append('L: %s s (%s). Distinct (city, pano) alarm raisers in the decision window: %d; nothing-answered runs '
-               'with an alarm raise: %d. Stand-in, photo-host answers: n %d, median %s s, p90 %s s, p99 %s s, max %s s.'
-               % (fmt(L['seconds'], '.1f'), L['source'], L['distinct_alarm_raisers'], L['quiet_runs'], ph['n'],
+               'with an alarm raise: %d; runs whose answered count is unknown (in neither population): %d, %d of them '
+               'with an alarm raise. Stand-in, photo-host answers: n %d, median %s s, p90 %s s, p99 %s s, max %s s.'
+               % (fmt(L['seconds'], '.1f'), L['source'], L['distinct_alarm_raisers'], L['quiet_runs'],
+                  L['answered_unknown_runs'], L['answered_unknown_with_alarm_raise'], ph['n'],
                   fmt(ph['median'], '.1f'), fmt(ph['p90'], '.1f'), fmt(ph['p99'], '.1f'), fmt(ph['max'], '.1f')))
     out.append('')
     v = result['verdicts']

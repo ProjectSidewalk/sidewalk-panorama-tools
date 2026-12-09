@@ -768,3 +768,161 @@ class TestTheCommentsNameTheReport:
             nxt = [n for n in ('STEADY_RAISE_NIGHTS',) if n != name and n in block[len(name):]]
             block = block[:block.index(nxt[0], len(name))] if nxt else block
             assert '2026-12-08-field20-post-deploy.md' in block, name
+
+
+# --------------------------------------------------------------------------------------------- the glue, end to end
+
+class SyntheticExtracts:
+    """Builds the three packed extracts analyze() reads, in tmp_path, from per-city runs (PR 264 review 1, finding 1).
+
+    Each run is one log.csv row and one scrape.log image run that pair: `raises` is a list of (pano, error,
+    seconds or None). The ledger's old downloaded=0 rows are a constant 100, so the seed chain makes `answered`
+    known from a city's second paired run on: successes plus 0 permanent verdicts.
+    """
+
+    BASE = 100
+
+    def __init__(self):
+        self.rows, self.lines, self.queue = [], [], []
+
+    def run(self, city, day, raises, success=0, stopped=True, month=11, hour=19, row_raised=None, row_failed=None):
+        ts = '2026-%02d-%02d %02d:00:00.000000-08:00' % (month, day, hour)
+        failed = self.BASE + len(raises)
+        skipped = 50
+        completed = success + failed + skipped
+        total = completed + 10 if stopped else completed
+        for pano, error, seconds in raises:
+            suffix = '' if seconds is None else ' (after %.1f s)' % seconds
+            self.lines.append('%s\tERROR:root:IMAGEDOWNLOAD: Failed to download pano %s due to error %s%s'
+                              % (city, pano, error, suffix))
+        self.lines.append('%s\tDEBUG:root:IMAGEDOWNLOAD: Final result: Completed %d of %d (%d success, 0 fallback '
+                          'success, %d failed, %d skipped)' % (city, completed, total, success, failed, skipped))
+        row_failed = failed if row_failed is None else row_failed
+        fields = [ts, '0', '0', '9', '9', '0', str(success), '0', str(row_failed), str(skipped),
+                  str(success + row_failed + skipped), '6'] + [''] * 7
+        fields.append(str(len(raises) if row_raised is None else row_raised))
+        self.rows.append('%s,%s' % (city, ','.join(fields)))
+
+    def row_only(self, city, day, raised, month=11):
+        """A log.csv row with no scrape.log run behind it: an unpaired night."""
+        ts = '2026-%02d-%02d 19:00:00.000000-08:00' % (month, day)
+        fields = [ts, '0', '0', '9', '9', '0', '1', '0', '100', '50', '151', '6'] + [''] * 7 + [str(raised)]
+        self.rows.append('%s,%s' % (city, ','.join(fields)))
+
+    def blackhole(self, cities=('a', 'b')):
+        for night in (21, 22):
+            for city in cities:
+                self.queue.append('2026-11-%02d 19:00:01,000 INFO %s: starting: python DownloadRunner.py' % (night, city))
+                self.queue.append('2026-11-%02d 19:03:32,000 ERROR %s: failed (exit 1) in 3.5 min' % (night, city))
+
+    def write(self, directory):
+        for role, lines in (('log_csv', self.rows), ('scrape_log', self.lines), ('queue_log', self.queue)):
+            with gzip.open(os.path.join(str(directory), fpd.FILES[role]), 'wt', encoding='utf-8') as f:
+                f.write(''.join(line + '\n' for line in lines))
+        return str(directory)
+
+
+SLOW = 'tile fetch failed: 500 Server Error'
+
+
+def photo_host(pano):
+    return (pano, 'photo host answered 404, not 200, for photosphere %s (AF1Qip form): https://h/x' % pano, 0.2)
+
+
+@pytest.fixture(scope='module')
+def slow_fleet(tmp_path_factory):
+    """slowtown: 12 ids raise at 75 s with nothing answered and a max-runtime stop on nights 11-18 to 11-25, beside
+    one photo-host answer a night (a different id each night); 2 raises and 5 downloads on 11-26; none on 11-27.
+    busytown: 3 slow raises a night beside downloads, so never quiet. The values are the ones review 1's
+    injection into the real extracts produced: 13 distinct alarm raisers there, 15 here with busytown."""
+    x = SyntheticExtracts()
+    ids = ['SLOW%02d' % i for i in range(12)]
+    for day in range(18, 26):
+        x.run('slowtown', day, [(p, SLOW, 75.0) for p in ids] + [photo_host('CAoSPH%d' % day)])
+    x.run('slowtown', 26, [(p, SLOW, 75.0) for p in ids[:2]], success=5)
+    x.run('slowtown', 27, [], success=5)
+    for day in (18, 19, 20):
+        x.run('busytown', day, [(p, SLOW, 75.0) for p in ('B1', 'B2', 'B3')], success=4)
+    x.blackhole()
+    return fpd.analyze(x.write(tmp_path_factory.mktemp('slow')))
+
+
+class TestTheGlueOnASlowQuietCity:
+    """Review 1, finding 1: runs into the verdicts' inputs, on a city the real window never had."""
+
+    def test_the_quiet_runs_are_the_nothing_answered_ones_with_an_alarm_raise(self, slow_fleet):
+        q = slow_fleet['quiet_runs']
+        assert {r['city'] for r in q} == {'slowtown'}, 'busytown answers every night; 11-18 has no seed yet'
+        assert [r['night'] for r in q] == ['2026-11-%02d' % d for d in range(19, 26)]
+        assert {r['alarm_raised'] for r in q} == {12} and {r['label'] for r in q} == {'same-ids-nightly'}
+
+    def test_uncaught_is_the_quiet_nights_rule_11_did_not_fire_on(self, slow_fleet):
+        assert slow_fleet['rule11']['slowtown']['fires'] == ['2026-11-24', '2026-11-25']
+        assert slow_fleet['uncaught_sets'] == [{'city': 'slowtown', 'nights': 5, 'smallest': 12, 'largest': 12}]
+
+    def test_l_is_the_largest_runner_mean_and_the_raisers_are_counted(self, slow_fleet):
+        L = slow_fleet['L']
+        assert (L['seconds'], L['source']) == (75.0, 'largest runner-equivalent mean')
+        assert L['distinct_alarm_raisers'] == 15 and L['quiet_runs'] == 7
+        assert slow_fleet['blackhole']['U_seconds'] == 210.0
+
+    def test_the_verdicts_follow_from_those_inputs(self, slow_fleet):
+        v = slow_fleet['verdicts']
+        assert (v['gate']['verdict'], v['gate']['value']) == ('change', 130.0)
+        assert v['count_floor']['verdict'] == 'keep'
+        assert any('slowtown' in r and 'same-ids-nightly' in r for r in v['count_floor']['reasons'])
+        assert v['closes_178']['closes'] is True
+
+    def test_the_steady_set_is_mixed_and_its_window_inputs_are_taken_at_the_floor(self, slow_fleet):
+        (s,) = [s for s in slow_fleet['steady_sets'] if s['city'] == 'slowtown']
+        assert s['label'] == 'mixed' and (s['photo_host_lines'], s['other_lines']) == (8, 98) and s['size'] == 2
+        assert (s['first_night'], s['streak'], s['ended_night']) == ('2026-11-18', 9, '2026-11-27')
+        # Review 1 nit 5: at the floor of 3 the set is 8 nights and ends on 11-26, where field 20 fell to 2.
+        assert (s['streak_at_floor'], s['ended_at_floor']) == (8, '2026-11-26')
+
+    def test_the_window_rule_sees_our_changes_inside_the_streak(self, slow_fleet):
+        window = slow_fleet['verdicts']['rule11']['window']
+        assert window['verdict'] == 'keep'
+        assert ('slowtown: 8 nights at or above the floor, ended 2026-11-26, but our side changed on 2026-11-18, '
+                '2026-11-24: keep') in window['reasons']
+
+    def test_the_seconds_table_holds_both_kinds_on_both_hosts(self, slow_fleet):
+        rows = {(r['kind'], r['host']): (r['n'], r['median'], r['unsuffixed']) for r in slow_fleet['seconds']}
+        slow = fpd.fold_kind('x due to error ' + SLOW, 'x')
+        assert rows == {(slow, 'old'): (12 * 6 + 9, 75.0, 0), (slow, 'new'): (12 * 2 + 2, 75.0, 0),
+                        ('photo-host answer', 'old'): (6, 0.2, 0), ('photo-host answer', 'new'): (2, 0.2, 0)}
+
+
+@pytest.fixture(scope='module')
+def fallback_fleet(tmp_path_factory):
+    """fallbacktown downloads every night, so no run is quiet, while X and Y raise at 40 s on all six nights and Z
+    once with no seconds. torntown: field 20 of 1 on seven nights, but only the last pass of its last night pairs
+    (the pass before it disagrees with its row), so that night is not attributed."""
+    x = SyntheticExtracts()
+    for day in range(18, 24):
+        extra = [('Z', SLOW, None)] if day == 20 else []
+        x.run('fallbacktown', day, [('X', SLOW, 40.0), ('Y', SLOW, 40.0)] + extra, success=3)
+    for day in range(18, 24):
+        x.row_only('torntown', day, 1)
+    x.run('torntown', 24, [photo_host('CAoSPT1')], success=1, row_failed=103)    # does not pair
+    x.run('torntown', 24, [photo_host('CAoSPT1')], success=1, hour=22)
+    x.blackhole()
+    return fpd.analyze(x.write(tmp_path_factory.mktemp('fallback')))
+
+
+class TestTheGlueWithNoQuietRun:
+
+    def test_l_falls_back_to_the_p90_of_ids_raising_every_night(self, fallback_fleet):
+        L = fallback_fleet['L']
+        assert fallback_fleet['quiet_runs'] == []
+        assert L['seconds'] == 40.0 and L['source'].startswith('p90 per-raise seconds of ids raising every night')
+        assert '(n = 12)' in L['source'], 'Z raised on one night only, and has no seconds'
+
+    def test_an_unsuffixed_raise_is_counted_never_read_as_0(self, fallback_fleet):
+        (row,) = [r for r in fallback_fleet['seconds'] if r['kind'] != 'photo-host answer']
+        assert (row['n'], row['unsuffixed'], row['median']) == (12, 1, 40.0)
+
+    def test_a_night_with_an_unpaired_pass_is_not_attributed(self, fallback_fleet):
+        assert fallback_fleet['alignment']['torntown']['mismatch'] is not None
+        (s,) = [s for s in fallback_fleet['steady_sets'] if s['city'] == 'torntown']
+        assert (s['streak'], s['nights_attributed'], s['label']) == (7, 0, 'unattributed')

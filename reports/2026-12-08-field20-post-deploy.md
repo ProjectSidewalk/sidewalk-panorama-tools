@@ -60,8 +60,9 @@ Definitions (section 2):
 
 * **A night** is the stamp's own clock minus 12 h. The analyzer groups by UTC date instead; the script evaluates
   rule 11 on both clocks, and its test runs the real `analyze.steady_raisers` on every UTC cut of every city.
-* **Code era and host go by a row's instant**, not its night: a daytime run on 11-24 is night 11-23 but the new
-  host's code. Eras: `to-11-15` (the box's checkout before 11-16, with #227 and #229 already in it), `8477b32`
+* **Code era and host go by a row's instant**, not its night: a row stamped 11-24 at 01:30 would be night 11-23
+  but the new host's code. No row is: the cutover's daytime rows are stamped in the 14:00 hour, night 11-24, and no
+  row falls between 00:00 and 12:00 that day, so no night is counted in two eras there. Eras: `to-11-15` (the box's checkout before 11-16, with #227 and #229 already in it), `8477b32`
   (from 11-18, the old host), `deee721` (from the 11-24 cutover, the new host), `unrecorded` (12-07, whose code is
   not recorded). Counts pool across the host change; durations split by host.
 * **A night's field 20** is the max of its passes. A night with no row, with only blank field 20s, or with only
@@ -366,14 +367,18 @@ Over the decision window's runs, using alarm raises and the runner's own mean:
 
 ## H. The blackhole side
 
-U: the smallest of 118 `failed ... in X min` lines (59 cities) on nights 2026-11-21 and 2026-11-22 is 210 s (mean 210.0 s, max 210 s). Outage raises in the decision window: none.
+U: the smallest of 118 `failed ... in X min` lines (59 cities) on nights 2026-11-21 and 2026-11-22 is 210 s (mean 210.0 s, max 210 s), at the line's 0.1 min resolution; timed from the lines' own stamps, `starting` to `failed`, the same 118 runs took 210.8 to 211.2 s. Outage raises in the decision window: none.
 
-On those nights every city's pano-list request failed with `[Errno 101] Network is unreachable` through the
-session's five retries, so 210 s is the per-city cost of a request that never connects. A dropped-packet blackhole
-rides the 30 s connect timeout instead, and a blackholed GSV raise costs more again (photometa, then the tile
-probe), so 210 s is the conservative end, as section 3 H says.
+On those nights every city's pano-list request failed, and the last error logged is `[Errno 101] Network is
+unreachable`. The stamps say each attempt still waited out the connect timeout: the session is `Retry(total=5,
+connect=5, backoff_factor=1)` with `timeout=(30, 600)`, so six attempts at 30 s plus about 30 s of backoff sleeps
+is 210 s, and the 118 runs took 210.8 to 211.2 s. Attempts refused at once would have cost about 31 s. So this is
+the blackhole the plan named: about 211 s a city for a request that never connects. Why the final error reads
+"unreachable" rather than a timeout is not known from the logs (one possibility: a second address failing at once
+after the first timed out, since the last error is the one reported). A blackholed GSV raise costs more again
+(photometa, then the tile probe), so 210 s is the conservative end, as section 3 H says.
 
-L: n/a s (p90 per-raise seconds of ids raising every night (n = 0)). Distinct (city, pano) alarm raisers in the decision window: 0; nothing-answered runs with an alarm raise: 0. Stand-in, photo-host answers: n 230, median 0.2 s, p90 0.2 s, p99 0.4 s, max 12.2 s.
+L: n/a s (p90 per-raise seconds of ids raising every night (n = 0)). Distinct (city, pano) alarm raisers in the decision window: 0; nothing-answered runs with an alarm raise: 0; runs whose answered count is unknown (in neither population): 58, 0 of them with an alarm raise. Stand-in, photo-host answers: n 230, median 0.2 s, p90 0.2 s, p99 0.4 s, max 12.2 s.
 
 ## Reachability (section 5, before the pull)
 
@@ -390,9 +395,13 @@ that moves either.
   b3af963 at **17:14:02 PST** and pushed before any field 20 value or raise duration of the decision window was
   read.
 * 2026-12-08 **17:14:57 to 17:14:59 PST**: the pull. Packed and committed as 9e3ee4f at 17:16.
-* Then the reducer, tested on synthetic rows first, and this report. No decision rule was changed after the pull.
-  One case the rules have no branch for is coded as `unsettled` (the blackhole figure at or below the gate, or an
-  unknown L or U); it did not arise.
+* Then the reducer, tested on synthetic rows first, and this report. One case the rules have no branch for is
+  coded as `unsettled` (the blackhole figure at or below the gate, or an unknown L or U); it did not arise.
+* 2026-12-08, after the pull, from review 1 of the PR: **one correction to how a rule is fed**, so that it reads
+  as section 5 is written. The window rule counted a set's nights at field 20 of 1 or more, so a set that fell
+  from 13 to 2 would never have read as ended; it now takes the longest run inside the set at or above the floor,
+  and the known night below the floor after it (`steady_sets`' `*_at_floor`). No verdict or reason in this window
+  moved. Every other decision rule is as committed in b3af963.
 
 ## Verdicts
 
@@ -414,7 +423,7 @@ Provisional decisions (section 9; Jon has not answered them, and the work procee
 4. A verdict of "change" would have changed the constant in the same PR; none did.
 5. With no alarm-raise population, #178 closes: over 13 known nights across the fleet nothing raised toward the
    alarm with photo-host answers set aside, so the count arm's false-alarm rate is zero, the gate is bounded above
-   by a measured 210 s, and the comments say what was and was not observed. A later false alarm would announce
+   by a measured 210 s (about 211 s from the stamps), and the comments say what was and was not observed. A later false alarm would announce
    itself, since the condition fails the night.
 6. Follow-ups are named below, not filed.
 
@@ -434,10 +443,15 @@ Provisional decisions (section 9; Jon has not answered them, and the work procee
 
 ## Wrong turns
 
-* **The 11-21 and 11-22 nights are not a dropped-packet blackhole.** The plan called them the blackhole; the logs
-  say every request failed at once with `Network is unreachable`, and the 210 s is the retries. The figure is still
-  the measured cost of a request that never connects, and the gate's verdict does not use it, because the evidence
-  bar was not met.
+* **A wrong turn of its own: I first called 11-21 and 11-22 "not a blackhole".** The logged error is `Network is
+  unreachable`, and the first version of this report read that as every request failing at once, with the 210 s
+  made of retries. Review 1 timed the same runs from the queue log's stamps: 210.8 to 211.2 s each, which is six
+  attempts at the 30 s connect timeout plus the backoff, not 31 s of instant failures. The plan's reading was right,
+  and section H now says so. U never fed a verdict here, since the evidence bar was not met.
+* **The window rule was fed at the wrong threshold.** Section 5 counts a set's nights "at or above the floor" and
+  needs a known night "below the floor" to call it ended; the first reduction took both from the set's nights at
+  1 or more. Review 1 found it; it changed nothing in this window (seattle-wa is 13 throughout, taichung-tw below
+  the floor), and the fix is tested on a synthetic set that falls from 13 to 2.
 * **A verdict test whose blocker blocked the wrong thing.** The first "sets point different ways" case gave a
   same-ids set of 6 a neighbour of 4, which lies in [3, 7) and so blocked the raise on its own; there was no split to
   see. The neighbour became 8.

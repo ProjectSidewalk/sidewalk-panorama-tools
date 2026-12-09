@@ -1,5 +1,7 @@
 {
  "L": {
+  "answered_unknown_runs": 58,
+  "answered_unknown_with_alarm_raise": 0,
   "distinct_alarm_raisers": 0,
   "photo_host_seconds_stand_in": {
    "max": 12.2,
@@ -627,7 +629,10 @@
   "nights": [
    "2026-11-21",
    "2026-11-22"
-  ]
+  ],
+  "stamp_max_seconds": 211.206,
+  "stamp_min_seconds": 210.806,
+  "stamp_runs": 118
  },
  "boundaries": {
   "amsterdam": {
@@ -2766,7 +2771,9 @@
  "context_steady_sets": [
   {
    "city": "chicago-il",
+   "ended_at_floor": "2026-11-07",
    "ended_night": "2026-11-13",
+   "first_at_floor": "2026-11-05",
    "first_night": "2026-11-05",
    "kinds": [
     "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
@@ -2782,11 +2789,14 @@
    "partial_nights": 0,
    "photo_host_lines": 67,
    "size": 1,
-   "streak": 8
+   "streak": 8,
+   "streak_at_floor": 2
   },
   {
    "city": "cuenca",
+   "ended_at_floor": null,
    "ended_night": "2026-11-14",
+   "first_at_floor": null,
    "first_night": "2026-11-05",
    "kinds": [
     "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
@@ -2800,11 +2810,14 @@
    "partial_nights": 0,
    "photo_host_lines": 10,
    "size": 1,
-   "streak": 9
+   "streak": 9,
+   "streak_at_floor": 0
   },
   {
    "city": "seattle-wa",
+   "ended_at_floor": null,
    "ended_night": null,
+   "first_at_floor": "2026-11-05",
    "first_night": "2026-11-05",
    "kinds": [
     "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
@@ -2818,11 +2831,14 @@
    "partial_nights": 0,
    "photo_host_lines": 157,
    "size": 13,
-   "streak": 11
+   "streak": 11,
+   "streak_at_floor": 11
   },
   {
    "city": "taichung-tw",
+   "ended_at_floor": null,
    "ended_night": null,
+   "first_at_floor": null,
    "first_night": "2026-11-05",
    "kinds": [
     "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
@@ -2835,11 +2851,14 @@
    "partial_nights": 0,
    "photo_host_lines": 13,
    "size": 1,
-   "streak": 11
+   "streak": 11,
+   "streak_at_floor": 0
   },
   {
    "city": "zurich",
+   "ended_at_floor": "2026-11-13",
    "ended_night": "2026-11-13",
+   "first_at_floor": "2026-11-05",
    "first_night": "2026-11-05",
    "kinds": [
     "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
@@ -2853,7 +2872,8 @@
    "partial_nights": 0,
    "photo_host_lines": 55,
    "size": 5,
-   "streak": 8
+   "streak": 8,
+   "streak_at_floor": 8
   }
  ],
  "count_sweep": [
@@ -3895,7 +3915,6 @@
   "2026-11-05",
   "2026-11-13",
   "2026-11-18",
-  "2026-11-23",
   "2026-11-24",
   "2026-12-07"
  ],
@@ -5371,7 +5390,9 @@
  "steady_sets": [
   {
    "city": "seattle-wa",
+   "ended_at_floor": null,
    "ended_night": null,
+   "first_at_floor": "2026-11-23",
    "first_night": "2026-11-23",
    "kinds": [
     "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
@@ -5384,11 +5405,14 @@
    "partial_nights": 0,
    "photo_host_lines": 130,
    "size": 13,
-   "streak": 9
+   "streak": 9,
+   "streak_at_floor": 9
   },
   {
    "city": "taichung-tw",
+   "ended_at_floor": null,
    "ended_night": null,
+   "first_at_floor": null,
    "first_night": "2026-11-23",
    "kinds": [
     "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
@@ -5401,7 +5425,8 @@
    "partial_nights": 0,
    "photo_host_lines": 10,
    "size": 1,
-   "streak": 9
+   "streak": 9,
+   "streak_at_floor": 0
   }
  ],
  "uncaught_sets": [],
