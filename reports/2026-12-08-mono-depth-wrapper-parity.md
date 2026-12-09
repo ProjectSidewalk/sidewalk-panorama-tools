@@ -1,6 +1,6 @@
 # The monocular depth wrapper: bit parity with upstream, and the real checkpoint's golden depths
 
-*2026-12-08, #222 step 3. Module: `sidewalk_panorama_tools.mono_depth` (docs/geometry.md, "Monocular depth and the
+*2026-12-08, #222 step 3; the GPU section added 2026-12-09. Module: `sidewalk_panorama_tools.mono_depth` (docs/geometry.md, "Monocular depth and the
 crop"). Fixtures: `tests/fixtures/mono_depth/`. Tests: `tests/test_mono_depth.py`, `tests/test_mono_depth_torch.py`.*
 
 ## The question
@@ -78,6 +78,54 @@ upstream is bit-exact and the input is prepared as the API prepares it, so this 
 a wrapper fault. The constant 6100 was tuned on depths from the same model (sidewalk-validator-ai#21), so a consistent
 scale is absorbed by it; whether it is consistent is that issue's question, not this step's.
 
+## On a GPU (added 2026-12-09)
+
+**Why.** Everything above ran on a CPU, and both consumers train and serve on GPUs. Review 1 of the PR found that the
+capture refused to compare with upstream on any machine with a GPU; once that was fixed, the same capture ran on one.
+
+**Method.** One Slurm job on an NVIDIA A40 GPU on the lab's cluster (compute capability 8.6), from the PR head's
+`git archive` (7067ae5), with the same vitb file (sha256 re-checked on the node). Software matched the golden file's
+except where a GPU needs otherwise: torch 2.13.0+cu130 (CUDA 13.0, cuDNN 9.20, driver 580.196.11), torchvision
+0.28.0+cu130, opencv-python-headless 4.12.0.88, numpy 2.2.6, Python 3.12.16, Linux x86_64. TF32 and cuDNN were left
+at PyTorch's defaults, as a consumer runs them: TF32 on for cuDNN convolutions, off for matmuls, no cuDNN benchmark or
+deterministic mode; xformers absent. The job ran the capture twice with `--device cuda`, then once on the same node's
+CPU. All three files are committed beside the golden one, and `TestOtherMachines` in `tests/test_mono_depth.py` checks
+the figures below against them.
+
+**Results.**
+
+- **On the GPU the wrapper is still upstream's code bit for bit**: on all 16 views, `infer` equals upstream's
+  `infer_image` run on the same GPU, and RGB in equals BGR in.
+- **Every depth moved, by at most 1.86 mm** (`stop-line-right`; 1.74 mm over the 14 golden views, `sidewalk-right`).
+  **No half-width of the 16 changed**, including the two near-boundary views. The 5 mm tolerance holds with 2.7 times
+  margin over all 16, so it stays.
+- **The GPU is deterministic run to run**: the two runs gave the same depths to the last bit.
+- **Another x86_64 CPU moves less than a GPU**: the node's CPU, on Linux, differs from the golden file's Windows
+  machine by at most 0.019 mm (3 of 16 identical), with no half-width changed. That is this repo's first
+  cross-machine CPU measurement, and it is about a hundred times smaller than the GPU's.
+
+| View | CPU golden (m) | A40 − golden (mm) | Other CPU − golden (mm) | Half-width |
+|---|---|---|---|---|
+| manhole-right | 9.2014 | -0.715 | +0.003 | 662, same |
+| road-near | 9.6584 | +0.572 | -0.003 | 631, same |
+| manhole-left | 13.2192 | +1.361 | +0.001 | 461, same |
+| stop-line-right | 14.7344 | +1.860 | +0.007 | 413, same |
+| curb-right | 17.2560 | +1.211 | +0.000 | 353, same |
+| crosswalk-left | 17.6532 | +0.795 | -0.002 | 345, same |
+| road-centre-line | 18.6253 | +0.103 | -0.006 | 327, same |
+| mailbox | 19.6213 | +0.608 | -0.002 | 310, same |
+| curb-cone | 24.7348 | -0.261 | +0.002 | 246, same |
+| corner-curb | 26.1015 | +0.736 | -0.006 | 233, same |
+| sidewalk-right | 33.8661 | +1.736 | +0.004 | 180, same |
+| house-steps | 38.7338 | -0.053 | -0.008 | 157, same |
+| sidewalk-church | 54.6730 | +1.339 | -0.019 | 111, same |
+| road-far | 76.9408 | +0.008 | -0.008 | 79, same |
+| side-street-far | 78.2520 | +1.656 | +0.000 | 77, same |
+| sidewalk-far-left | 78.9840 | +0.511 | +0.000 | 77, same |
+
+**Not measured.** Whether TF32 is the source of the GPU's millimetres (a run with `torch.backends.cudnn.allow_tf32 =
+False` would say); other GPU models; Apple's mps; arm64.
+
 ## What the consumer repos hold, against what the issue said (checked 2026-12-08)
 
 The inventory row in #222 was out of date:
@@ -114,6 +162,9 @@ The inventory row in #222 was out of date:
 - **Two of my own test expectations were wrong at first:** a non-square crop of 1600 x 1024 resizes to 640 x 409, not
   640 x 320; and the stand-in model's own dtype cast counted as a device move in test 13. Both were test errors, not
   module errors, and are fixed in the commit that added the module.
+- **The capture harness refused to run its comparison on any machine with a GPU** (review 1 of the PR), because
+  upstream's `infer_image` picks cuda or mps by itself; I had treated that as a reason to refuse rather than to make
+  upstream's rule pick the estimator's device. Fixed before the GPU run, which needed exactly that.
 - **A capture across two software versions on one machine does not measure version drift** if the two agree bit for bit,
   which they did. The tolerance therefore rests on the validator's earlier measurement, not on this one.
 
@@ -125,6 +176,6 @@ version 1.4.0: the commits on the PR for #222 step 3.
 ## Open questions
 
 - Whether the near-ground depth scale above is consistent across views (sidewalk-validator-ai#21).
-- A cross-machine measurement (arm64 against x86_64, a GPU against the CPU) would replace the borrowed 1.8 mm with this
-  repo's own number. The known one-grey-level `INTER_CUBIC` difference between arm64 and x86_64 OpenCV builds is
+- Two cross-machine measurements now exist (an A40 GPU, 1.86 mm; another x86_64 CPU, 0.019 mm; "On a GPU" above).
+  arm64, Apple's mps and other GPU models are still unmeasured, and so is the GPU figure's cause. The known one-grey-level `INTER_CUBIC` difference between arm64 and x86_64 OpenCV builds is
   documented in docs/geometry.md, not measured here.

@@ -1,0 +1,211 @@
+{
+ "what": "Centre depths of the real vitb checkpoint on label views of samples/sample_pano.jpg (#222 step 3). Written by tests/fixtures/mono_depth/capture.py; test 17 in tests/test_mono_depth_torch.py asserts the views under \"views\" (SIDEWALK_LIVE_DEPTH_TESTS=1). \"near_boundary\" views are measured, not asserted: their half-width can flip within the tolerance.",
+ "captured": "2026-12-09",
+ "tolerance_m": 0.005,
+ "pano": {
+  "file": "samples/sample_pano.jpg",
+  "sha256": "3a85e22b22b994986560f45e923c6ad42ec3e62e95a0131da278dc0b69b69706",
+  "prepared": "cv2.imread (BGR), cv2.resize to 8192 x 4096 with INTER_LINEAR"
+ },
+ "render": "geometry.label_view(x_norm, y_norm, fov_h_deg=90.0, size=2048), no tilt; geometry.render_view",
+ "provenance": {
+  "encoder": "vitb",
+  "dataset": "vkitti",
+  "max_depth_m": 80,
+  "input_size": 518,
+  "checkpoint_revision": "e96fd0c8cedf1825a55b9c61309f754982948df0",
+  "checkpoint_sha256": "4dad67a7cc10b462bca48e6b8569c762b8eb3c1adada170a3851a6d3ba37bb3e",
+  "upstream_commit": "a561b849ebae10a6f5ef49e26c83cbbcd36c71bf",
+  "package_version": "1.4.0",
+  "torch": "2.13.0+cu130",
+  "torchvision": "0.28.0+cu130",
+  "cv2": "4.12.0",
+  "device": "cpu",
+  "xformers": false,
+  "numpy": "2.2.6",
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "system": "Linux",
+  "torch_threads": 4
+ },
+ "views": [
+  {
+   "name": "crosswalk-left",
+   "x_norm": 0.06,
+   "y_norm": 0.62,
+   "centre_depth_m": 17.6532039642334,
+   "crop_half_px": 345,
+   "quotient": 345.546338917231,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "sidewalk-church",
+   "x_norm": 0.12,
+   "y_norm": 0.54,
+   "centre_depth_m": 54.67302322387695,
+   "crop_half_px": 111,
+   "quotient": 111.57239238484239,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "curb-cone",
+   "x_norm": 0.215,
+   "y_norm": 0.58,
+   "centre_depth_m": 24.73478126525879,
+   "crop_half_px": 246,
+   "quotient": 246.6162904204756,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "manhole-left",
+   "x_norm": 0.278,
+   "y_norm": 0.704,
+   "centre_depth_m": 13.219226837158203,
+   "crop_half_px": 461,
+   "quotient": 461.4490752858088,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "corner-curb",
+   "x_norm": 0.33,
+   "y_norm": 0.585,
+   "centre_depth_m": 26.10154151916504,
+   "crop_half_px": 233,
+   "quotient": 233.70267213992244,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "road-centre-line",
+   "x_norm": 0.44,
+   "y_norm": 0.62,
+   "centre_depth_m": 18.62533950805664,
+   "crop_half_px": 327,
+   "quotient": 327.510808453256,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "road-far",
+   "x_norm": 0.495,
+   "y_norm": 0.52,
+   "centre_depth_m": 76.94082641601562,
+   "crop_half_px": 79,
+   "quotient": 79.28170626888736,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "road-near",
+   "x_norm": 0.55,
+   "y_norm": 0.8,
+   "centre_depth_m": 9.658409118652344,
+   "crop_half_px": 631,
+   "quotient": 631.5739916442,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "house-steps",
+   "x_norm": 0.6,
+   "y_norm": 0.56,
+   "centre_depth_m": 38.73381042480469,
+   "crop_half_px": 157,
+   "quotient": 157.48515142454536,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "side-street-far",
+   "x_norm": 0.745,
+   "y_norm": 0.515,
+   "centre_depth_m": 78.25202941894531,
+   "crop_half_px": 77,
+   "quotient": 77.95324984278493,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "sidewalk-right",
+   "x_norm": 0.79,
+   "y_norm": 0.56,
+   "centre_depth_m": 33.86614990234375,
+   "crop_half_px": 180,
+   "quotient": 180.12085866240855,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "curb-right",
+   "x_norm": 0.86,
+   "y_norm": 0.63,
+   "centre_depth_m": 17.256000518798828,
+   "crop_half_px": 353,
+   "quotient": 353.5002211755041,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "mailbox",
+   "x_norm": 0.894,
+   "y_norm": 0.578,
+   "centre_depth_m": 19.621334075927734,
+   "crop_half_px": 310,
+   "quotient": 310.88609859019385,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  },
+  {
+   "name": "sidewalk-far-left",
+   "x_norm": 0.02,
+   "y_norm": 0.515,
+   "centre_depth_m": 78.9840316772461,
+   "crop_half_px": 77,
+   "quotient": 77.2308005867128,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": true
+  }
+ ],
+ "near_boundary": [
+  {
+   "name": "manhole-right",
+   "x_norm": 0.92,
+   "y_norm": 0.83,
+   "centre_depth_m": 9.20142650604248,
+   "crop_half_px": 662,
+   "quotient": 662.9406859897423,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": false
+  },
+  {
+   "name": "stop-line-right",
+   "x_norm": 0.96,
+   "y_norm": 0.66,
+   "centre_depth_m": 14.734380722045898,
+   "crop_half_px": 413,
+   "quotient": 413.9977183345784,
+   "bitwise_equal_to_infer_image": true,
+   "rgb_equals_bgr": true,
+   "stable": false
+  }
+ ]
+}

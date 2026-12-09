@@ -541,3 +541,47 @@ class TestTheGoldenDepths:
         mine = {r['name']: r['centre_depth_m'] for r in golden['views'] + golden['near_boundary']}
         theirs = {r['name']: r['centre_depth_m'] for r in other['views'] + other['near_boundary']}
         assert mine == theirs
+
+
+def depths_by_name(capture):
+    return {r['name']: r for r in capture['views'] + capture['near_boundary']}
+
+
+class TestOtherMachines:
+    """The same 16 views on other hardware (2026-12-09; reports/2026-12-08-mono-depth-wrapper-parity.md, "On a GPU").
+    The golden file stays the CPU capture; these say how far another machine moves it."""
+
+    def gap(self, golden, other):
+        mine, theirs = depths_by_name(golden), depths_by_name(other)
+        assert set(mine) == set(theirs)
+        flips = [n for n in mine if theirs[n]['crop_half_px'] != mine[n]['crop_half_px']]
+        return max(abs(theirs[n]['centre_depth_m'] - mine[n]['centre_depth_m']) for n in mine), flips
+
+    def test_a_cuda_gpu_moves_every_depth_by_under_2_mm_and_flips_no_half_width(self, golden):
+        gpu = load_json('capture-cuda-a40-torch2.13.0.json')
+        p = gpu['provenance']
+        assert (p['device'], p['gpu'], p['torch'], p['cuda'], p['xformers']) == (
+            'cuda', 'NVIDIA A40', '2.13.0+cu130', '13.0', False)
+        assert (p['checkpoint_sha256'], p['cv2'], p['numpy']) == (
+            golden['provenance']['checkpoint_sha256'], golden['provenance']['cv2'], golden['provenance']['numpy'])
+        assert (p['cudnn_allow_tf32'], p['matmul_allow_tf32']) == (True, False)       # PyTorch's defaults
+        worst, flips = self.gap(golden, gpu)
+        assert round(worst * 1000, 2) == 1.86 and worst <= golden['tolerance_m'] and flips == []
+        moved = [n for n, r in depths_by_name(gpu).items() if r['centre_depth_m'] != depths_by_name(golden)[n][
+            'centre_depth_m']]
+        assert len(moved) == 16
+        for r in gpu['views'] + gpu['near_boundary']:       # on the GPU too, the wrapper is upstream bit for bit
+            assert r['bitwise_equal_to_infer_image'] is True and r['rgb_equals_bgr'] is True, r['name']
+
+    def test_the_gpu_gave_the_same_depths_twice(self):
+        one = depths_by_name(load_json('capture-cuda-a40-torch2.13.0.json'))
+        two = depths_by_name(load_json('capture-cuda-a40-torch2.13.0-run2.json'))
+        assert {n: r['centre_depth_m'] for n, r in one.items()} == {n: r['centre_depth_m'] for n, r in two.items()}
+
+    def test_another_x86_64_cpu_moves_every_depth_by_under_a_tenth_of_a_mm(self, golden):
+        """The GPU's node, on its CPU: Linux against the golden file's Windows, same versions but torch's CUDA build."""
+        cpu = load_json('capture-linux-cpu-torch2.13.0.json')
+        assert (cpu['provenance']['device'], cpu['provenance']['system'], cpu['provenance']['machine']) == (
+            'cpu', 'Linux', 'x86_64')
+        worst, flips = self.gap(golden, cpu)
+        assert round(worst * 1000, 3) == 0.019 and flips == []
