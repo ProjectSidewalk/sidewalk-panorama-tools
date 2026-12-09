@@ -1266,7 +1266,30 @@
    "gold.csv": "b52a5a76abf8787ce4a63e809271a80c432116afde99b0069da8d8c876939a7d"
   },
   "per_ramp_csv_sha256": "9f2c2effebc198c7a804d228d868ff48cb82de7d0f50422775496b3a6efa5e35",
-  "per_ramp_rows": 10430
+  "per_ramp_rows": 10430,
+  "tagger_criteria_commit": "578b27e13f580e27cc54eed3227cdd6eb1caae81",
+  "tagger_criteria_file": "reports/plans/2026-12-08-issue-186-tagger-reanalysis-plan.md",
+  "tagger_inputs_sha256": {
+   "control_scores.json": "66c4b7e58e8f0038cdf95f360edaf49e7970e190d4ca828f897660369cb73fe0",
+   "control_test_predictions.csv.gz": "c721b614012649655d1eca9a35e459c10f3a3435d4c8be1a0ae2862b02a796ea",
+   "split_common.csv.gz": "6611c4aaf24e4e36c5a578003f49dbcf8bca26a8323f91aa8c5d60e31bd2b939",
+   "tagger_cut_input.csv.gz": "e792cdd4dcd41bbd2063027f5e98fd6a4fec4101d9f9b339b09b3c6f40378119",
+   "train_fov25_final_scores.json": "ac3898b37b1577355e13ba629712d54edfe6088400876583babae49050781601",
+   "train_fov25_final_test_predictions.csv.gz": "afe0e4dad10b89313169ce4f88724794950f4b7b29d75d4faca68c79733f7e4c",
+   "train_fov25_s87_final_scores.json": "4ccdf98557f593f0726d477ad4a00ae86c8a438f2cb6c2c6fab2067ecaac4232",
+   "train_fov25_s87_final_test_predictions.csv.gz": "10b192e51eb363dae87d2afd7f95f989c6104d6d4faa32faef5ebdf46ab77c31",
+   "train_fov25px122_final_scores.json": "93f5a7a849b12746dd7da49ae6a66c0b3e905b7e76850f279b3fadf081cb0a57",
+   "train_fov25px122_final_test_predictions.csv.gz": "107f6eee63c89ea9aaaccc20b8a5ae1f0e4b215a820dbd6d08d1d06194eeba56",
+   "train_fov25px57_final_scores.json": "7a04f28ce1e00f173f70d23dd0acbd0d831f8d1efd051d48de9bff9898221c42",
+   "train_fov25px57_final_test_predictions.csv.gz": "cc4a6df6935bc681ddc22c4400033df1f86558e4b95505060124a2096b0f40ed",
+   "train_fov50_final_scores.json": "2d60b7b6f7e613676475a86a0705f5e30133607bc0f15a49a63a7bccfb6f8be6",
+   "train_fov50_final_test_predictions.csv.gz": "5b780ed094429720927b3e6ac2edcf5d4f0dc045f4a4b4fb74bcaf0ac67e1080",
+   "train_fov90_final_scores.json": "28a99680d8ee77d002215e3854dc1f0bb232a99d3026e0b5454b98a2748b0a59",
+   "train_fov90_final_test_predictions.csv.gz": "1a5026662a7d8f21117c9325e28199cac075abf3096f3396516d2084a19fd271",
+   "train_fov90_s87_final_scores.json": "57720748414ceaae27b6aef2ad1526f8200da5c074bb2e5866a9efc48636e1bb",
+   "train_fov90_s87_final_test_predictions.csv.gz": "12297238207ab6a38f597f078b0e453610e52a03d47cd19dbc9990af3f6537e4",
+   "truth.csv.gz": "bc73ff47b07c4b8de058559af2e97677b6a0baee927593b7b398ab3361a21534"
+  }
  },
  "no_pose": {
   "cities": [
@@ -1655,7 +1678,25 @@
   "no_population": [
    "constants",
    "camera_heights"
-  ]
+  ],
+  "tagger_all": {
+   "covers": [
+    "tagger_census_all"
+   ],
+   "n": 10848,
+   "name": "the labels of RampNet's tagger FOV experiment common to every arm (split_common.csv), all GSV"
+  },
+  "tagger_test": {
+   "covers": [
+    "tagger",
+    "tagger_census_test"
+   ],
+   "n": 2182,
+   "name": "their test rows, on which every arm is scored",
+   "subsets": {
+    "strata": "all test rows, and each rule's window strata; each cell names its own n and its leak-free part"
+   }
+  }
  },
  "power": {
   "v2": {
@@ -7509,6 +7550,4543 @@
   "apron_aspect_w_over_h_p50": 3.3333333333333335,
   "window_aspect_3_2": 1.5,
   "window_aspect_square": 1.0
+ },
+ "tagger": {
+  "all": {
+   "arms": {
+    "control": {
+     "ap": {
+      "missing-tactile-warning": 0.9731474127281536,
+      "narrow": 0.23404500405451162,
+      "not-enough-landing-space": 0.1821855066794605,
+      "not-level-with-street": 0.1414803724592314,
+      "points-into-traffic": 0.3234971118875265,
+      "pooled-water": 0.3226428865225341,
+      "steep": 0.061802715984149784,
+      "surface-problem": 0.5968525796151474
+     },
+     "bce": {
+      "interval": [
+       0.42863811990411677,
+       0.49521115319938963
+      ],
+      "point": 0.46229418706599246,
+      "undefined_replicates": 0
+     },
+     "mAP": {
+      "interval": [
+       0.3352492778313571,
+       0.3894627575663142
+      ],
+      "point": 0.35445669874133934,
+      "undefined_replicates": 0
+     }
+    },
+    "fov25": {
+     "ap": {
+      "missing-tactile-warning": 0.9757049216038463,
+      "narrow": 0.26535007545343725,
+      "not-enough-landing-space": 0.14921978650628157,
+      "not-level-with-street": 0.12635423029879164,
+      "points-into-traffic": 0.3409604232121838,
+      "pooled-water": 0.32038855027399693,
+      "steep": 0.05273483534876009,
+      "surface-problem": 0.5646555513719869
+     },
+     "bce": {
+      "interval": [
+       0.4236601714731787,
+       0.4875999489264273
+      ],
+      "point": 0.4546513293598314,
+      "undefined_replicates": 0
+     },
+     "mAP": {
+      "interval": [
+       0.3285020545824942,
+       0.38020411267963616
+      ],
+      "point": 0.34942104675866054,
+      "undefined_replicates": 0
+     }
+    },
+    "fov25_s87": {
+     "ap": {
+      "missing-tactile-warning": 0.9720762062977927,
+      "narrow": 0.22775088066497584,
+      "not-enough-landing-space": 0.1531713367204539,
+      "not-level-with-street": 0.09227450712138442,
+      "points-into-traffic": 0.33905185403683036,
+      "pooled-water": 0.22382289883751547,
+      "steep": 0.0717736262003573,
+      "surface-problem": 0.5150069399923052
+     },
+     "bce": {
+      "interval": [
+       0.444392302977464,
+       0.5118012870126263
+      ],
+      "point": 0.47776936139563636,
+      "undefined_replicates": 0
+     },
+     "mAP": {
+      "interval": [
+       0.3057809318723603,
+       0.35513274708256887
+      ],
+      "point": 0.3243660312339519,
+      "undefined_replicates": 0
+     }
+    },
+    "fov25px122": {
+     "ap": {
+      "missing-tactile-warning": 0.9619762676384256,
+      "narrow": 0.2855628135375191,
+      "not-enough-landing-space": 0.16322892450158083,
+      "not-level-with-street": 0.11350350031138491,
+      "points-into-traffic": 0.33466233716372973,
+      "pooled-water": 0.26241722641429616,
+      "steep": 0.05906900569739677,
+      "surface-problem": 0.5475248874612236
+     },
+     "bce": {
+      "interval": [
+       0.4430139747435153,
+       0.5125234034208098
+      ],
+      "point": 0.47652103107505955,
+      "undefined_replicates": 0
+     },
+     "mAP": {
+      "interval": [
+       0.3219487690028828,
+       0.37656306716044097
+      ],
+      "point": 0.3409931203406946,
+      "undefined_replicates": 0
+     }
+    },
+    "fov25px57": {
+     "ap": {
+      "missing-tactile-warning": 0.9392562799139822,
+      "narrow": 0.24487998364250896,
+      "not-enough-landing-space": 0.15597244644670683,
+      "not-level-with-street": 0.13188444757045406,
+      "points-into-traffic": 0.3112502838010991,
+      "pooled-water": 0.25815525167153613,
+      "steep": 0.03913867827555961,
+      "surface-problem": 0.49816045848954904
+     },
+     "bce": {
+      "interval": [
+       0.4661749510718717,
+       0.5332464756972469
+      ],
+      "point": 0.4998674144266224,
+      "undefined_replicates": 0
+     },
+     "mAP": {
+      "interval": [
+       0.3026518141278515,
+       0.3528611618522078
+      ],
+      "point": 0.32233722872642445,
+      "undefined_replicates": 0
+     }
+    },
+    "fov50": {
+     "ap": {
+      "missing-tactile-warning": 0.9567501479424423,
+      "narrow": 0.23561956969975956,
+      "not-enough-landing-space": 0.19490672837733997,
+      "not-level-with-street": 0.10968604974370426,
+      "points-into-traffic": 0.3331806494609594,
+      "pooled-water": 0.19825204176302832,
+      "steep": 0.032498405196153345,
+      "surface-problem": 0.4943272678329016
+     },
+     "bce": {
+      "interval": [
+       0.3917463943056914,
+       0.4492572199450973
+      ],
+      "point": 0.4204882502470348,
+      "undefined_replicates": 0
+     },
+     "mAP": {
+      "interval": [
+       0.30110053908514417,
+       0.35010487229824033
+      ],
+      "point": 0.3194026075020361,
+      "undefined_replicates": 0
+     }
+    },
+    "fov90": {
+     "ap": {
+      "missing-tactile-warning": 0.9285283380063087,
+      "narrow": 0.1771990376981215,
+      "not-enough-landing-space": 0.15260983015715432,
+      "not-level-with-street": 0.09934580097444608,
+      "points-into-traffic": 0.2961708668702305,
+      "pooled-water": 0.11501518435965268,
+      "steep": 0.048129640149004685,
+      "surface-problem": 0.42581521294110647
+     },
+     "bce": {
+      "interval": [
+       0.5327823086931832,
+       0.6127394889173173
+      ],
+      "point": 0.5728633773702971,
+      "undefined_replicates": 0
+     },
+     "mAP": {
+      "interval": [
+       0.2659639842454267,
+       0.3088954016796983
+      ],
+      "point": 0.2803517388945031,
+      "undefined_replicates": 0
+     }
+    },
+    "fov90_s87": {
+     "ap": {
+      "missing-tactile-warning": 0.9244042988183431,
+      "narrow": 0.17374253975600518,
+      "not-enough-landing-space": 0.10626501681214291,
+      "not-level-with-street": 0.09834011128322223,
+      "points-into-traffic": 0.29955781735165726,
+      "pooled-water": 0.12912633639862972,
+      "steep": 0.04449882703988019,
+      "surface-problem": 0.416560641303106
+     },
+     "bce": {
+      "interval": [
+       0.45409687756286754,
+       0.5188811194551135
+      ],
+      "point": 0.4865950361469161,
+      "undefined_replicates": 0
+     },
+     "mAP": {
+      "interval": [
+       0.25956628498239037,
+       0.30301305113764687
+      ],
+      "point": 0.2740619485953733,
+      "undefined_replicates": 0
+     }
+    }
+   },
+   "contrasts": {
+    "fov25px122_minus_fov50": {
+     "bce": {
+      "interval": [
+       0.0350877680053473,
+       0.07762684864403824
+      ],
+      "point": 0.056032780828024764,
+      "reading": "above 0",
+      "undefined_replicates": 0
+     },
+     "first": "fov25px122",
+     "mAP": {
+      "interval": [
+       0.00022168172123049334,
+       0.04630252384012462
+      ],
+      "point": 0.021590512838658538,
+      "reading": "above 0",
+      "undefined_replicates": 0
+     },
+     "second": "fov50"
+    },
+    "fov25px57_minus_fov90": {
+     "bce": {
+      "interval": [
+       -0.09809576637064499,
+       -0.046105200206302266
+      ],
+      "point": -0.07299596294367472,
+      "reading": "below 0",
+      "undefined_replicates": 0
+     },
+     "first": "fov25px57",
+     "mAP": {
+      "interval": [
+       0.018878045759182338,
+       0.06418949940432478
+      ],
+      "point": 0.04198548983192135,
+      "reading": "above 0",
+      "undefined_replicates": 0
+     },
+     "second": "fov90"
+    },
+    "fov50_minus_fov25": {
+     "bce": {
+      "interval": [
+       -0.052247881126999796,
+       -0.015899684889980004
+      ],
+      "point": -0.03416307911279659,
+      "reading": "below 0",
+      "undefined_replicates": 0
+     },
+     "first": "fov50",
+     "mAP": {
+      "interval": [
+       -0.05272501575487454,
+       -0.007479354219099621
+      ],
+      "point": -0.030018439256624452,
+      "reading": "below 0",
+      "undefined_replicates": 0
+     },
+     "second": "fov25"
+    },
+    "fov90_minus_fov25": {
+     "bce": {
+      "interval": [
+       0.0923739171876033,
+       0.1434402446905576
+      ],
+      "point": 0.11821204801046575,
+      "reading": "above 0",
+      "undefined_replicates": 0
+     },
+     "first": "fov90",
+     "mAP": {
+      "interval": [
+       -0.09141518298631146,
+       -0.046073626282189306
+      ],
+      "point": -0.06906930786415744,
+      "reading": "below 0",
+      "undefined_replicates": 0
+     },
+     "second": "fov25"
+    },
+    "fov90_s87_minus_fov25_s87": {
+     "bce": {
+      "interval": [
+       -0.013716068471020304,
+       0.0313022590144883
+      ],
+      "point": 0.008825674751279766,
+      "reading": "includes 0",
+      "undefined_replicates": 0
+     },
+     "first": "fov90_s87",
+     "mAP": {
+      "interval": [
+       -0.0744626358141044,
+       -0.027317012230512527
+      ],
+      "point": -0.05030408263857861,
+      "reading": "below 0",
+      "undefined_replicates": 0
+     },
+     "second": "fov25_s87"
+    }
+   },
+   "excluded": {},
+   "included": [
+    "missing-tactile-warning",
+    "narrow",
+    "not-enough-landing-space",
+    "not-level-with-street",
+    "points-into-traffic",
+    "pooled-water",
+    "steep",
+    "surface-problem"
+   ],
+   "leak_free": {
+    "arms": {
+     "control": {
+      "ap": {
+       "missing-tactile-warning": 0.9784207906714613,
+       "narrow": 0.23557390095754083,
+       "not-enough-landing-space": 0.16792670020853787,
+       "not-level-with-street": 0.13892175445300325,
+       "points-into-traffic": 0.31206372619792305,
+       "pooled-water": 0.39805763773756575,
+       "steep": 0.08557978076512616,
+       "surface-problem": 0.6448077510395761
+      },
+      "bce": {
+       "interval": [
+        0.4521469650732193,
+        0.5537265363498604
+       ],
+       "point": 0.503090289378689,
+       "undefined_replicates": 0
+      },
+      "mAP": {
+       "interval": [
+        0.34133611441304756,
+        0.4161657156162332
+       ],
+       "point": 0.3701690052538418,
+       "undefined_replicates": 0
+      }
+     },
+     "fov25": {
+      "ap": {
+       "missing-tactile-warning": 0.9841680787915756,
+       "narrow": 0.21686453195204083,
+       "not-enough-landing-space": 0.13329908099459503,
+       "not-level-with-street": 0.15403516855302846,
+       "points-into-traffic": 0.35802407211303416,
+       "pooled-water": 0.37068855647166926,
+       "steep": 0.06473598651245696,
+       "surface-problem": 0.6053037164014226
+      },
+      "bce": {
+       "interval": [
+        0.43641380168663896,
+        0.5350339852600143
+       ],
+       "point": 0.48469165724823504,
+       "undefined_replicates": 0
+      },
+      "mAP": {
+       "interval": [
+        0.3320622546563066,
+        0.40476237449222674
+       ],
+       "point": 0.3608898989737278,
+       "undefined_replicates": 0
+      }
+     },
+     "fov25_s87": {
+      "ap": {
+       "missing-tactile-warning": 0.9809681459926171,
+       "narrow": 0.19083133627961016,
+       "not-enough-landing-space": 0.14206292410727633,
+       "not-level-with-street": 0.11740515284873117,
+       "points-into-traffic": 0.33051940547545433,
+       "pooled-water": 0.20794586389432088,
+       "steep": 0.11337743259528713,
+       "surface-problem": 0.46525959356869273
+      },
+      "bce": {
+       "interval": [
+        0.4714167436241311,
+        0.5733882911329263
+       ],
+       "point": 0.5216042548078519,
+       "undefined_replicates": 0
+      },
+      "mAP": {
+       "interval": [
+        0.2954248825344257,
+        0.37170399047528674
+       ],
+       "point": 0.3185462318452488,
+       "undefined_replicates": 0
+      }
+     },
+     "fov25px122": {
+      "ap": {
+       "missing-tactile-warning": 0.9721161435115837,
+       "narrow": 0.3078501912274508,
+       "not-enough-landing-space": 0.12574769349948525,
+       "not-level-with-street": 0.16091610650026167,
+       "points-into-traffic": 0.3443354561566513,
+       "pooled-water": 0.33795749102768663,
+       "steep": 0.09499284685009025,
+       "surface-problem": 0.5491919829976882
+      },
+      "bce": {
+       "interval": [
+        0.45228115262702584,
+        0.5584894780495382
+       ],
+       "point": 0.5039743977118186,
+       "undefined_replicates": 0
+      },
+      "mAP": {
+       "interval": [
+        0.3301795157425745,
+        0.4137961002537424
+       ],
+       "point": 0.36163848897136225,
+       "undefined_replicates": 0
+      }
+     },
+     "fov25px57": {
+      "ap": {
+       "missing-tactile-warning": 0.9502192498392478,
+       "narrow": 0.29072900051815775,
+       "not-enough-landing-space": 0.1292909919073584,
+       "not-level-with-street": 0.1729044492764176,
+       "points-into-traffic": 0.32495021602328,
+       "pooled-water": 0.25168017019310435,
+       "steep": 0.047064094285073146,
+       "surface-problem": 0.4876322412280671
+      },
+      "bce": {
+       "interval": [
+        0.4805776817565256,
+        0.5807156282332687
+       ],
+       "point": 0.5312216024301043,
+       "undefined_replicates": 0
+      },
+      "mAP": {
+       "interval": [
+        0.30480854965182624,
+        0.37317993034993335
+       ],
+       "point": 0.33180880165883825,
+       "undefined_replicates": 0
+      }
+     },
+     "fov50": {
+      "ap": {
+       "missing-tactile-warning": 0.9636377691163321,
+       "narrow": 0.2644158800597285,
+       "not-enough-landing-space": 0.194583034317607,
+       "not-level-with-street": 0.10733117502859042,
+       "points-into-traffic": 0.3132205577987859,
+       "pooled-water": 0.2093059892482547,
+       "steep": 0.03751899287411532,
+       "surface-problem": 0.5555512047872848
+      },
+      "bce": {
+       "interval": [
+        0.4088996220250918,
+        0.4976479767318451
+       ],
+       "point": 0.4528039423410922,
+       "undefined_replicates": 0
+      },
+      "mAP": {
+       "interval": [
+        0.3044811758986492,
+        0.37072951569830215
+       ],
+       "point": 0.3306955754038373,
+       "undefined_replicates": 0
+      }
+     },
+     "fov90": {
+      "ap": {
+       "missing-tactile-warning": 0.9419577579985664,
+       "narrow": 0.15629208752656734,
+       "not-enough-landing-space": 0.13581518055288977,
+       "not-level-with-street": 0.0997066703341728,
+       "points-into-traffic": 0.28907803355357975,
+       "pooled-water": 0.08275738313629419,
+       "steep": 0.053862265589015475,
+       "surface-problem": 0.46938426535193656
+      },
+      "bce": {
+       "interval": [
+        0.5611070132048146,
+        0.6828757932772666
+       ],
+       "point": 0.621703570903577,
+       "undefined_replicates": 0
+      },
+      "mAP": {
+       "interval": [
+        0.2607952233208354,
+        0.3170691284171728
+       ],
+       "point": 0.2786067055053778,
+       "undefined_replicates": 0
+      }
+     },
+     "fov90_s87": {
+      "ap": {
+       "missing-tactile-warning": 0.9347176770288781,
+       "narrow": 0.17453119806086362,
+       "not-enough-landing-space": 0.08913062649218802,
+       "not-level-with-street": 0.14046999318410314,
+       "points-into-traffic": 0.29244316034744827,
+       "pooled-water": 0.13507934085149323,
+       "steep": 0.05059945093266349,
+       "surface-problem": 0.39665907314972826
+      },
+      "bce": {
+       "interval": [
+        0.4851489101803134,
+        0.5827624125277405
+       ],
+       "point": 0.5326470382148534,
+       "undefined_replicates": 0
+      },
+      "mAP": {
+       "interval": [
+        0.2559065431349821,
+        0.32140447922229093
+       ],
+       "point": 0.2767038150059208,
+       "undefined_replicates": 0
+      }
+     }
+    },
+    "contrasts": {
+     "fov25px122_minus_fov50": {
+      "bce": {
+       "interval": [
+        0.020458060565845426,
+        0.08081451007621859
+       ],
+       "point": 0.0511704553707264,
+       "reading": "above 0",
+       "undefined_replicates": 0
+      },
+      "first": "fov25px122",
+      "mAP": {
+       "interval": [
+        0.0027297066910321743,
+        0.06631757927204485
+       ],
+       "point": 0.030942913567524932,
+       "reading": "above 0",
+       "undefined_replicates": 0
+      },
+      "second": "fov50"
+     },
+     "fov25px57_minus_fov90": {
+      "bce": {
+       "interval": [
+        -0.12869743958124424,
+        -0.05002160187749094
+       ],
+       "point": -0.09048196847347267,
+       "reading": "below 0",
+       "undefined_replicates": 0
+      },
+      "first": "fov25px57",
+      "mAP": {
+       "interval": [
+        0.01897557225428237,
+        0.08556348035304662
+       ],
+       "point": 0.05320209615346044,
+       "reading": "above 0",
+       "undefined_replicates": 0
+      },
+      "second": "fov90"
+     },
+     "fov50_minus_fov25": {
+      "bce": {
+       "interval": [
+        -0.06044746713007065,
+        -0.00340822875281932
+       ],
+       "point": -0.03188771490714282,
+       "reading": "below 0",
+       "undefined_replicates": 0
+      },
+      "first": "fov50",
+      "mAP": {
+       "interval": [
+        -0.06494147143930118,
+        0.0017027114213698513
+       ],
+       "point": -0.03019432356989049,
+       "reading": "includes 0",
+       "undefined_replicates": 0
+      },
+      "second": "fov25"
+     },
+     "fov90_minus_fov25": {
+      "bce": {
+       "interval": [
+        0.09943064126611523,
+        0.17770038572747837
+       ],
+       "point": 0.13701191365534193,
+       "reading": "above 0",
+       "undefined_replicates": 0
+      },
+      "first": "fov90",
+      "mAP": {
+       "interval": [
+        -0.11735321728946385,
+        -0.04727551308064376
+       ],
+       "point": -0.08228319346835,
+       "reading": "below 0",
+       "undefined_replicates": 0
+      },
+      "second": "fov25"
+     },
+     "fov90_s87_minus_fov25_s87": {
+      "bce": {
+       "interval": [
+        -0.025109151847538147,
+        0.04517833697867829
+       ],
+       "point": 0.011042783407001489,
+       "reading": "includes 0",
+       "undefined_replicates": 0
+      },
+      "first": "fov90_s87",
+      "mAP": {
+       "interval": [
+        -0.08264712229181709,
+        -0.005593280503148779
+       ],
+       "point": -0.04184241683932799,
+       "reading": "below 0",
+       "undefined_replicates": 0
+      },
+      "second": "fov25_s87"
+     }
+    },
+    "n": 957,
+    "n_panos": 889,
+    "positives": {
+     "missing-tactile-warning": 453,
+     "narrow": 74,
+     "not-enough-landing-space": 44,
+     "not-level-with-street": 32,
+     "points-into-traffic": 145,
+     "pooled-water": 22,
+     "steep": 15,
+     "surface-problem": 104
+    },
+    "scored": true,
+    "short_tags": {}
+   },
+   "n": 2182,
+   "n_panos": 1868,
+   "positives": {
+    "missing-tactile-warning": 871,
+    "narrow": 152,
+    "not-enough-landing-space": 84,
+    "not-level-with-street": 65,
+    "points-into-traffic": 297,
+    "pooled-water": 42,
+    "steep": 29,
+    "surface-problem": 267
+   }
+  },
+  "arms": {
+   "control": "control",
+   "fov25": "train_fov25_final",
+   "fov25_s87": "train_fov25_s87_final",
+   "fov25px122": "train_fov25px122_final",
+   "fov25px57": "train_fov25px57_final",
+   "fov50": "train_fov50_final",
+   "fov90": "train_fov90_final",
+   "fov90_s87": "train_fov90_s87_final"
+  },
+  "boot_seed": 1865,
+  "cities": {
+   "amsterdam": 35,
+   "cdmx": 104,
+   "chicago-il": 457,
+   "columbus-oh": 316,
+   "newberg-or": 243,
+   "oradell-nj": 230,
+   "pittsburgh-pa": 151,
+   "seattle-wa": 524,
+   "spgg": 94,
+   "walla-walla": 28
+  },
+  "contrasts": {
+   "fov25px122_minus_fov50": [
+    "fov25px122",
+    "fov50"
+   ],
+   "fov25px57_minus_fov90": [
+    "fov25px57",
+    "fov90"
+   ],
+   "fov50_minus_fov25": [
+    "fov50",
+    "fov25"
+   ],
+   "fov90_minus_fov25": [
+    "fov90",
+    "fov25"
+   ],
+   "fov90_s87_minus_fov25_s87": [
+    "fov90_s87",
+    "fov25_s87"
+   ]
+  },
+  "criteria_commit": "578b27e13f580e27cc54eed3227cdd6eb1caae81",
+  "criteria_file": "reports/plans/2026-12-08-issue-186-tagger-reanalysis-plan.md",
+  "gate": {
+   "control": {
+    "full": {
+     "committed": 0.354457,
+     "matches": true,
+     "mine": 0.35445669874133934
+    },
+    "leak_free": {
+     "committed": 0.370169,
+     "matches": true,
+     "mine": 0.37016900525384183
+    }
+   },
+   "fov25": {
+    "full": {
+     "committed": 0.349421,
+     "matches": true,
+     "mine": 0.34942104675866054
+    },
+    "leak_free": {
+     "committed": 0.36089,
+     "matches": true,
+     "mine": 0.3608898989737278
+    }
+   },
+   "fov25_s87": {
+    "full": {
+     "committed": 0.324366,
+     "matches": true,
+     "mine": 0.3243660312339519
+    },
+    "leak_free": {
+     "committed": 0.318546,
+     "matches": true,
+     "mine": 0.3185462318452487
+    }
+   },
+   "fov25px122": {
+    "full": {
+     "committed": 0.340993,
+     "matches": true,
+     "mine": 0.3409931203406946
+    },
+    "leak_free": {
+     "committed": 0.361638,
+     "matches": true,
+     "mine": 0.3616384889713622
+    }
+   },
+   "fov25px57": {
+    "full": {
+     "committed": 0.322337,
+     "matches": true,
+     "mine": 0.32233722872642445
+    },
+    "leak_free": {
+     "committed": 0.331809,
+     "matches": true,
+     "mine": 0.33180880165883825
+    }
+   },
+   "fov50": {
+    "full": {
+     "committed": 0.319403,
+     "matches": true,
+     "mine": 0.3194026075020361
+    },
+    "leak_free": {
+     "committed": 0.330696,
+     "matches": true,
+     "mine": 0.3306955754038373
+    }
+   },
+   "fov90": {
+    "full": {
+     "committed": 0.280352,
+     "matches": true,
+     "mine": 0.2803517388945031
+    },
+    "leak_free": {
+     "committed": 0.278607,
+     "matches": true,
+     "mine": 0.2786067055053778
+    }
+   },
+   "fov90_s87": {
+    "full": {
+     "committed": 0.274062,
+     "matches": true,
+     "mine": 0.2740619485953733
+    },
+    "leak_free": {
+     "committed": 0.276704,
+     "matches": true,
+     "mine": 0.27670381500592073
+    }
+   }
+  },
+  "min_positives": 10,
+  "n_boot": 2000,
+  "n_leak_free": 957,
+  "n_panos": 1868,
+  "n_test": 2182,
+  "not_done": "pooling predictions from different arms into one ranking to emulate a rule",
+  "rampnet_commit": "637cf0014d26e5f490f1e562c459de5e94c1405f",
+  "reading": {
+   "cell": "v2, window 70 deg and wider, fov90 - fov25 mAP",
+   "result": "consistent with the data",
+   "seed86": "below 0",
+   "seed87": "includes 0",
+   "seed87_agrees": false,
+   "sentence": "models trained at a fixed 90\u00b0 score below fixed-25\u00b0 models on the labels where v2 cuts 70\u00b0 or wider"
+  },
+  "rules": {
+   "v2": {
+    "strata": {
+     "37.5_to_70": {
+      "arms": {
+       "control": {
+        "ap": {
+         "missing-tactile-warning": 0.9894139269574834,
+         "narrow": 0.29641347949138425,
+         "not-enough-landing-space": 0.21823915956929324,
+         "not-level-with-street": 0.18920854276364074,
+         "points-into-traffic": 0.377274598658565,
+         "steep": 0.09396174026372148,
+         "surface-problem": 0.6254919536400341
+        },
+        "bce": {
+         "interval": [
+          0.5149970101948967,
+          0.6871224994333273
+         ],
+         "point": 0.5974422907822914,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3709835051073102,
+          0.4500640016852504
+         ],
+         "point": 0.3985719144777317,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25": {
+        "ap": {
+         "missing-tactile-warning": 0.9932260412783548,
+         "narrow": 0.36306776777222244,
+         "not-enough-landing-space": 0.22944429231691568,
+         "not-level-with-street": 0.19335778935832665,
+         "points-into-traffic": 0.34804478316230664,
+         "steep": 0.08231011837230162,
+         "surface-problem": 0.6645306585077886
+        },
+        "bce": {
+         "interval": [
+          0.4850357608789057,
+          0.6423157374402062
+         ],
+         "point": 0.5616177060754017,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3830144453414264,
+          0.4607168045008119
+         ],
+         "point": 0.41056877868117386,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9886244099992769,
+         "narrow": 0.2747293757272695,
+         "not-enough-landing-space": 0.20228492639810314,
+         "not-level-with-street": 0.1394972985492156,
+         "points-into-traffic": 0.33760519692009316,
+         "steep": 0.10179496967385668,
+         "surface-problem": 0.6145220955592356
+        },
+        "bce": {
+         "interval": [
+          0.5092426157558905,
+          0.6731931406123659
+         ],
+         "point": 0.5864306933230158,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.35573891227188936,
+          0.43205472829844
+         ],
+         "point": 0.3798654675467215,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px122": {
+        "ap": {
+         "missing-tactile-warning": 0.9692081279821756,
+         "narrow": 0.38072307523955523,
+         "not-enough-landing-space": 0.17776901880987933,
+         "not-level-with-street": 0.2203358800314987,
+         "points-into-traffic": 0.3289293660125972,
+         "steep": 0.11229341355307407,
+         "surface-problem": 0.6653171053758816
+        },
+        "bce": {
+         "interval": [
+          0.5277680442076937,
+          0.6941011784423119
+         ],
+         "point": 0.607849899064855,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3784517138702753,
+          0.4691838985330998
+         ],
+         "point": 0.4077965695720946,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px57": {
+        "ap": {
+         "missing-tactile-warning": 0.9587706300402553,
+         "narrow": 0.3715550032655312,
+         "not-enough-landing-space": 0.17815877547570685,
+         "not-level-with-street": 0.25025911686532304,
+         "points-into-traffic": 0.34681640002856645,
+         "steep": 0.06406082019016704,
+         "surface-problem": 0.6203712936744006
+        },
+        "bce": {
+         "interval": [
+          0.5265303475551623,
+          0.690901553159389
+         ],
+         "point": 0.6020003258024083,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3689309403950613,
+          0.455144491043198
+         ],
+         "point": 0.39857029136285,
+         "undefined_replicates": 0
+        }
+       },
+       "fov50": {
+        "ap": {
+         "missing-tactile-warning": 0.9778902689213647,
+         "narrow": 0.37627248477014874,
+         "not-enough-landing-space": 0.27606163506345865,
+         "not-level-with-street": 0.18816978820013458,
+         "points-into-traffic": 0.3460115222531569,
+         "steep": 0.04877305803806695,
+         "surface-problem": 0.5833000715410972
+        },
+        "bce": {
+         "interval": [
+          0.4455992178805038,
+          0.583191537908942
+         ],
+         "point": 0.5114202923262708,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3685419079283094,
+          0.44927921529413933
+         ],
+         "point": 0.39949697554106106,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90": {
+        "ap": {
+         "missing-tactile-warning": 0.9760338373157955,
+         "narrow": 0.24560751851657656,
+         "not-enough-landing-space": 0.23513275273127776,
+         "not-level-with-street": 0.17423357375633078,
+         "points-into-traffic": 0.30608258839158353,
+         "steep": 0.05297350843435495,
+         "surface-problem": 0.5485645126153348
+        },
+        "bce": {
+         "interval": [
+          0.5886704044451846,
+          0.7661557748378981
+         ],
+         "point": 0.672529841195919,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.33777549628752535,
+          0.41262062048357695
+         ],
+         "point": 0.362661184537322,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.962546713016798,
+         "narrow": 0.33961472843213314,
+         "not-enough-landing-space": 0.12977934195347426,
+         "not-level-with-street": 0.12424060420720201,
+         "points-into-traffic": 0.28647488464528315,
+         "steep": 0.0553478074796209,
+         "surface-problem": 0.48247239758274585
+        },
+        "bce": {
+         "interval": [
+          0.5211349113041186,
+          0.6739099770823931
+         ],
+         "point": 0.5957589796251883,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3155020278653323,
+          0.3857853521233848
+         ],
+         "point": 0.34006806818817964,
+         "undefined_replicates": 0
+        }
+       }
+      },
+      "contrasts": {
+       "fov25px122_minus_fov50": {
+        "bce": {
+         "interval": [
+          0.05028432410428929,
+          0.1439597094189713
+         ],
+         "point": 0.09642960673858414,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px122",
+        "mAP": {
+         "interval": [
+          -0.023653075332883022,
+          0.05052604480965056
+         ],
+         "point": 0.00829959403103353,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov50"
+       },
+       "fov25px57_minus_fov90": {
+        "bce": {
+         "interval": [
+          -0.12990629487190952,
+          -0.011088514428401974
+         ],
+         "point": -0.07052951539351071,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px57",
+        "mAP": {
+         "interval": [
+          -0.0016032520113619664,
+          0.0722991102904757
+         ],
+         "point": 0.035909106825528,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov90"
+       },
+       "fov50_minus_fov25": {
+        "bce": {
+         "interval": [
+          -0.09501931964446436,
+          -0.006409391479604176
+         ],
+         "point": -0.05019741374913089,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov50",
+        "mAP": {
+         "interval": [
+          -0.04746432536162315,
+          0.02564768110735155
+         ],
+         "point": -0.011071803140112801,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_minus_fov25": {
+        "bce": {
+         "interval": [
+          0.059317511035896664,
+          0.16878754728073886
+         ],
+         "point": 0.11091213512051723,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90",
+        "mAP": {
+         "interval": [
+          -0.08282806721942965,
+          -0.009561601255727636
+         ],
+         "point": -0.04790759414385187,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_s87_minus_fov25_s87": {
+        "bce": {
+         "interval": [
+          -0.04717188199766231,
+          0.06388506053453225
+         ],
+         "point": 0.009328286302172528,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90_s87",
+        "mAP": {
+         "interval": [
+          -0.08217662518009622,
+          -0.0034322188314869773
+         ],
+         "point": -0.039797399358541874,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25_s87"
+       }
+      },
+      "excluded": {
+       "pooled-water": 7
+      },
+      "included": [
+       "missing-tactile-warning",
+       "narrow",
+       "not-enough-landing-space",
+       "not-level-with-street",
+       "points-into-traffic",
+       "steep",
+       "surface-problem"
+      ],
+      "leak_free": {
+       "arms": {
+        "control": {
+         "ap": {
+          "missing-tactile-warning": 0.9890676403285195,
+          "narrow": 0.31717413316921483,
+          "not-enough-landing-space": 0.2246496178175063,
+          "not-level-with-street": 0.18918052497806084,
+          "points-into-traffic": 0.32761767261371977,
+          "steep": 0.1806297605521397,
+          "surface-problem": 0.6302503118095131
+         },
+         "bce": {
+          "interval": [
+           0.5750682607384295,
+           0.8309607485662001
+          ],
+          "point": 0.7004606738574702,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.36926989164961316,
+           0.4848826504460914
+          ],
+          "point": 0.40836709446695346,
+          "undefined_replicates": 0
+         }
+        },
+        "fov25": {
+         "ap": {
+          "missing-tactile-warning": 0.997734416172843,
+          "narrow": 0.34862775110702526,
+          "not-enough-landing-space": 0.1379384927730457,
+          "not-level-with-street": 0.1608837135056379,
+          "points-into-traffic": 0.46227849030556245,
+          "steep": 0.13497073469953685,
+          "surface-problem": 0.6574313249371342
+         },
+         "bce": {
+          "interval": [
+           0.5271544985230423,
+           0.7704363273553178
+          ],
+          "point": 0.6410463848795594,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3810900175060287,
+           0.47634050878997464
+          ],
+          "point": 0.4142664176429693,
+          "undefined_replicates": 0
+         }
+        },
+        "fov25_s87": {
+         "ap": {
+          "missing-tactile-warning": 0.9921002512555178,
+          "narrow": 0.26707814320829165,
+          "not-enough-landing-space": 0.1502864611176476,
+          "not-level-with-street": 0.12031840494465805,
+          "points-into-traffic": 0.37299541238477707,
+          "steep": 0.14717222015320627,
+          "surface-problem": 0.5986958968884696
+         },
+         "bce": {
+          "interval": [
+           0.5500302341713545,
+           0.811788683623598
+          ],
+          "point": 0.675179290776639,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3514084313221403,
+           0.4470865859672942
+          ],
+          "point": 0.3783781128503668,
+          "undefined_replicates": 0
+         }
+        },
+        "fov25px122": {
+         "ap": {
+          "missing-tactile-warning": 0.9900214319918634,
+          "narrow": 0.48640890020365823,
+          "not-enough-landing-space": 0.11758591738845535,
+          "not-level-with-street": 0.1806210108989341,
+          "points-into-traffic": 0.378955425602847,
+          "steep": 0.1771248159875122,
+          "surface-problem": 0.669731716652443
+         },
+         "bce": {
+          "interval": [
+           0.534931500475259,
+           0.7897370424332212
+          ],
+          "point": 0.6587068516014061,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3945835534782615,
+           0.5059034567792945
+          ],
+          "point": 0.428635602675102,
+          "undefined_replicates": 0
+         }
+        },
+        "fov25px57": {
+         "ap": {
+          "missing-tactile-warning": 0.9746701986125527,
+          "narrow": 0.4819725797948732,
+          "not-enough-landing-space": 0.10831894045328076,
+          "not-level-with-street": 0.17874213079006088,
+          "points-into-traffic": 0.4033275296054777,
+          "steep": 0.08058170728191368,
+          "surface-problem": 0.6020092967711608
+         },
+         "bce": {
+          "interval": [
+           0.5395843983518743,
+           0.7753695306535962
+          ],
+          "point": 0.6522235141231426,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3724443373376912,
+           0.4652630051544597
+          ],
+          "point": 0.4042317690441885,
+          "undefined_replicates": 0
+         }
+        },
+        "fov50": {
+         "ap": {
+          "missing-tactile-warning": 0.985519372684976,
+          "narrow": 0.40501547234960317,
+          "not-enough-landing-space": 0.20021747447495442,
+          "not-level-with-street": 0.1641599882798354,
+          "points-into-traffic": 0.34941756496231197,
+          "steep": 0.0650296729598529,
+          "surface-problem": 0.6021319603323398
+         },
+         "bce": {
+          "interval": [
+           0.4761526046529591,
+           0.6982415683250001
+          ],
+          "point": 0.5818010670222848,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.36126955011070505,
+           0.4604549520844604
+          ],
+          "point": 0.39592735800626766,
+          "undefined_replicates": 0
+         }
+        },
+        "fov90": {
+         "ap": {
+          "missing-tactile-warning": 0.983633169887048,
+          "narrow": 0.24071256678568598,
+          "not-enough-landing-space": 0.24032753490265646,
+          "not-level-with-street": 0.24660348980052252,
+          "points-into-traffic": 0.3288965937331106,
+          "steep": 0.0887899186077049,
+          "surface-problem": 0.5496949601486557
+         },
+         "bce": {
+          "interval": [
+           0.6243003036851952,
+           0.891662306281509
+          ],
+          "point": 0.7535918233802458,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3450822531829421,
+           0.45298255954926053
+          ],
+          "point": 0.3826654619807692,
+          "undefined_replicates": 0
+         }
+        },
+        "fov90_s87": {
+         "ap": {
+          "missing-tactile-warning": 0.9727011484503973,
+          "narrow": 0.31533336488328617,
+          "not-enough-landing-space": 0.13549055557619968,
+          "not-level-with-street": 0.1644726370497956,
+          "points-into-traffic": 0.2985642523682619,
+          "steep": 0.08550459705045196,
+          "surface-problem": 0.4929107143499493
+         },
+         "bce": {
+          "interval": [
+           0.558027390643945,
+           0.7861180905021338
+          ],
+          "point": 0.6673674583344161,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.32305231883738117,
+           0.42050246404150243
+          ],
+          "point": 0.35213960996119165,
+          "undefined_replicates": 0
+         }
+        }
+       },
+       "contrasts": {
+        "fov25px122_minus_fov50": {
+         "bce": {
+          "interval": [
+           0.016205236376549137,
+           0.13482860827640808
+          ],
+          "point": 0.07690578457912123,
+          "reading": "above 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov25px122",
+         "mAP": {
+          "interval": [
+           -0.013148311785492417,
+           0.09016803527365896
+          ],
+          "point": 0.03270824466883432,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov50"
+        },
+        "fov25px57_minus_fov90": {
+         "bce": {
+          "interval": [
+           -0.18496776585633135,
+           -0.02074018293542257
+          ],
+          "point": -0.10136830925710316,
+          "reading": "below 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov25px57",
+         "mAP": {
+          "interval": [
+           -0.03031978273192726,
+           0.07175668386304979
+          ],
+          "point": 0.021566307063419332,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov90"
+        },
+        "fov50_minus_fov25": {
+         "bce": {
+          "interval": [
+           -0.12184099048502228,
+           0.0041469136330990475
+          ],
+          "point": -0.059245317857274604,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov50",
+         "mAP": {
+          "interval": [
+           -0.06682801703448682,
+           0.0320347388596533
+          ],
+          "point": -0.018339059636701627,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov25"
+        },
+        "fov90_minus_fov25": {
+         "bce": {
+          "interval": [
+           0.03204161352885837,
+           0.19477102063447915
+          ],
+          "point": 0.11254543850068632,
+          "reading": "above 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov90",
+         "mAP": {
+          "interval": [
+           -0.0901242049246313,
+           0.027829735518541454
+          ],
+          "point": -0.031600955662200114,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov25"
+        },
+        "fov90_s87_minus_fov25_s87": {
+         "bce": {
+          "interval": [
+           -0.09466269732828447,
+           0.07787754238170308
+          ],
+          "point": -0.0078118324422228325,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov90_s87",
+         "mAP": {
+          "interval": [
+           -0.08246074783957158,
+           0.029599755116537674
+          ],
+          "point": -0.026238502889175175,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov25_s87"
+        }
+       },
+       "n": 263,
+       "n_panos": 256,
+       "positives": {
+        "missing-tactile-warning": 150,
+        "narrow": 25,
+        "not-enough-landing-space": 17,
+        "not-level-with-street": 15,
+        "points-into-traffic": 45,
+        "steep": 10,
+        "surface-problem": 38
+       },
+       "scored": true,
+       "short_tags": {}
+      },
+      "n": 554,
+      "n_panos": 520,
+      "positives": {
+       "missing-tactile-warning": 258,
+       "narrow": 46,
+       "not-enough-landing-space": 30,
+       "not-level-with-street": 32,
+       "points-into-traffic": 79,
+       "pooled-water": 7,
+       "steep": 16,
+       "surface-problem": 80
+      },
+      "window_deg": [
+       37.5,
+       70.0
+      ]
+     },
+     "70_and_wider": {
+      "arms": {
+       "control": {
+        "ap": {
+         "missing-tactile-warning": 0.989993927305967,
+         "narrow": 0.40257004183968415,
+         "not-enough-landing-space": 0.3220309941725986,
+         "points-into-traffic": 0.31068615177203673,
+         "pooled-water": 0.4440006121824304,
+         "surface-problem": 0.7112136399556577
+        },
+        "bce": {
+         "interval": [
+          0.48020133769507445,
+          0.7011476656897133
+         ],
+         "point": 0.5890191126643206,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.46783801638729283,
+          0.6266011105472479
+         ],
+         "point": 0.5300825612047292,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25": {
+        "ap": {
+         "missing-tactile-warning": 0.9817125067033305,
+         "narrow": 0.4741217954427411,
+         "not-enough-landing-space": 0.12018304823353429,
+         "points-into-traffic": 0.3806879722127592,
+         "pooled-water": 0.5992459499449305,
+         "surface-problem": 0.6468208187005333
+        },
+        "bce": {
+         "interval": [
+          0.4811796425534608,
+          0.7102071104180497
+         ],
+         "point": 0.5937253918203439,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.47571365088890033,
+          0.6047193425701639
+         ],
+         "point": 0.5337953485396381,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9821396012770458,
+         "narrow": 0.35497594782409675,
+         "not-enough-landing-space": 0.15002106663520068,
+         "points-into-traffic": 0.2685262586523257,
+         "pooled-water": 0.2828776958421906,
+         "surface-problem": 0.4509977156828339
+        },
+        "bce": {
+         "interval": [
+          0.5803452748970649,
+          0.8334107616684157
+         ],
+         "point": 0.7058774085432913,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3714167023230879,
+          0.4967297817454033
+         ],
+         "point": 0.4149230476522823,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px122": {
+        "ap": {
+         "missing-tactile-warning": 0.9780123939041289,
+         "narrow": 0.4717350608958134,
+         "not-enough-landing-space": 0.23261102403776437,
+         "points-into-traffic": 0.34433504561479666,
+         "pooled-water": 0.4082924975109878,
+         "surface-problem": 0.5384799937958885
+        },
+        "bce": {
+         "interval": [
+          0.5206747000211229,
+          0.7645350855284649
+         ],
+         "point": 0.638965814746134,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.43168777364412075,
+          0.589754043689923
+         ],
+         "point": 0.49557766929322994,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px57": {
+        "ap": {
+         "missing-tactile-warning": 0.966705765589126,
+         "narrow": 0.3351577871184252,
+         "not-enough-landing-space": 0.16697001248107127,
+         "points-into-traffic": 0.2507888724587323,
+         "pooled-water": 0.25039635583517517,
+         "surface-problem": 0.5228054365851279
+        },
+        "bce": {
+         "interval": [
+          0.5857102676049069,
+          0.8488306729236107
+         ],
+         "point": 0.7209004485975243,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.36377168419278183,
+          0.498537073383817
+         ],
+         "point": 0.4154707050112763,
+         "undefined_replicates": 0
+        }
+       },
+       "fov50": {
+        "ap": {
+         "missing-tactile-warning": 0.9722746961299963,
+         "narrow": 0.3336688402191484,
+         "not-enough-landing-space": 0.21755628427244217,
+         "points-into-traffic": 0.320086577016788,
+         "pooled-water": 0.45963457094847443,
+         "surface-problem": 0.5628278064965108
+        },
+        "bce": {
+         "interval": [
+          0.4786614324300905,
+          0.6785207324637007
+         ],
+         "point": 0.5791628381620775,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.41517568769446456,
+          0.5635845707159756
+         ],
+         "point": 0.4776747958472267,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90": {
+        "ap": {
+         "missing-tactile-warning": 0.9573138053430807,
+         "narrow": 0.39104206658794577,
+         "not-enough-landing-space": 0.13078133528684174,
+         "points-into-traffic": 0.25816222105209874,
+         "pooled-water": 0.3079637603556564,
+         "surface-problem": 0.4800422551078466
+        },
+        "bce": {
+         "interval": [
+          0.6254444610560793,
+          0.9110145324310669
+         ],
+         "point": 0.7713380413510555,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3717392567755482,
+          0.49324105213052083
+         ],
+         "point": 0.4208842406222449,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9402584082223067,
+         "narrow": 0.2675127090849178,
+         "not-enough-landing-space": 0.07858552750804561,
+         "points-into-traffic": 0.2348143872631342,
+         "pooled-water": 0.1517300106009537,
+         "surface-problem": 0.5345936049695603
+        },
+        "bce": {
+         "interval": [
+          0.5613086782760576,
+          0.8048943430903133
+         ],
+         "point": 0.682887994142137,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3330322230391106,
+          0.4403553856927853
+         ],
+         "point": 0.367915774608153,
+         "undefined_replicates": 0
+        }
+       }
+      },
+      "contrasts": {
+       "fov25px122_minus_fov50": {
+        "bce": {
+         "interval": [
+          -0.007291071800484938,
+          0.12955805332324277
+         ],
+         "point": 0.05980297658405653,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px122",
+        "mAP": {
+         "interval": [
+          -0.036596500620683425,
+          0.07696720095611886
+         ],
+         "point": 0.01790287344600322,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov50"
+       },
+       "fov25px57_minus_fov90": {
+        "bce": {
+         "interval": [
+          -0.13465869394678343,
+          0.03923575989303141
+         ],
+         "point": -0.05043759275353121,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px57",
+        "mAP": {
+         "interval": [
+          -0.06467024916280345,
+          0.05997624601263424
+         ],
+         "point": -0.005413535610968578,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov90"
+       },
+       "fov50_minus_fov25": {
+        "bce": {
+         "interval": [
+          -0.07940498875520519,
+          0.04915236934431322
+         ],
+         "point": -0.01456255365826642,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov50",
+        "mAP": {
+         "interval": [
+          -0.10804221840991035,
+          0.00804872494108444
+         ],
+         "point": -0.05612055269241134,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_minus_fov25": {
+        "bce": {
+         "interval": [
+          0.0943753121409594,
+          0.26298313875582097
+         ],
+         "point": 0.17761264953071165,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90",
+        "mAP": {
+         "interval": [
+          -0.16756060709112236,
+          -0.05440206994590452
+         ],
+         "point": -0.11291110791739317,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_s87_minus_fov25_s87": {
+        "bce": {
+         "interval": [
+          -0.10129890018127419,
+          0.052047676578904634
+         ],
+         "point": -0.022989414401154318,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90_s87",
+        "mAP": {
+         "interval": [
+          -0.11508495541523805,
+          0.01662619402601373
+         ],
+         "point": -0.04700727304412927,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25_s87"
+       }
+      },
+      "excluded": {
+       "not-level-with-street": 8,
+       "steep": 4
+      },
+      "included": [
+       "missing-tactile-warning",
+       "narrow",
+       "not-enough-landing-space",
+       "points-into-traffic",
+       "pooled-water",
+       "surface-problem"
+      ],
+      "leak_free": {
+       "n": 152,
+       "n_panos": 148,
+       "positives": {
+        "missing-tactile-warning": 77,
+        "narrow": 13,
+        "not-enough-landing-space": 9,
+        "points-into-traffic": 23,
+        "pooled-water": 7,
+        "surface-problem": 20
+       },
+       "scored": false,
+       "short_tags": {
+        "not-enough-landing-space": 9,
+        "pooled-water": 7
+       }
+      },
+      "n": 304,
+      "n_panos": 293,
+      "positives": {
+       "missing-tactile-warning": 143,
+       "narrow": 29,
+       "not-enough-landing-space": 11,
+       "not-level-with-street": 8,
+       "points-into-traffic": 48,
+       "pooled-water": 11,
+       "steep": 4,
+       "surface-problem": 47
+      },
+      "window_deg": [
+       70.0,
+       null
+      ]
+     },
+     "below_37.5": {
+      "arms": {
+       "control": {
+        "ap": {
+         "missing-tactile-warning": 0.953678892717093,
+         "narrow": 0.15222367970214828,
+         "not-enough-landing-space": 0.1532680105140997,
+         "not-level-with-street": 0.1610741367380819,
+         "points-into-traffic": 0.3122067005730311,
+         "pooled-water": 0.37099616164648563,
+         "surface-problem": 0.5523639081863844
+        },
+        "bce": {
+         "interval": [
+          0.42640655790082516,
+          0.5185178701797127
+         ],
+         "point": 0.47349617396661947,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3454471185912188,
+          0.4309048646704499
+         ],
+         "point": 0.3794016414396178,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25": {
+        "ap": {
+         "missing-tactile-warning": 0.9612057847943564,
+         "narrow": 0.16107505734531927,
+         "not-enough-landing-space": 0.1283839847011418,
+         "not-level-with-street": 0.11031354678049887,
+         "points-into-traffic": 0.3332304870691499,
+         "pooled-water": 0.2267816919016774,
+         "surface-problem": 0.49293573054480355
+        },
+        "bce": {
+         "interval": [
+          0.4308055392669887,
+          0.519389818425882
+         ],
+         "point": 0.4746170026787039,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3171162026888585,
+          0.3945313224425577
+         ],
+         "point": 0.34484661187670673,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9585066114234008,
+         "narrow": 0.16841448379105997,
+         "not-enough-landing-space": 0.1363037805746125,
+         "not-level-with-street": 0.10549538684179016,
+         "points-into-traffic": 0.36081174733818866,
+         "pooled-water": 0.23139502264505743,
+         "surface-problem": 0.4937510432726107
+        },
+        "bce": {
+         "interval": [
+          0.4412814693505656,
+          0.5287138427040834
+         ],
+         "point": 0.4854084439847217,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.31977817398569613,
+          0.3968752593788856
+         ],
+         "point": 0.3506682965552458,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px122": {
+        "ap": {
+         "missing-tactile-warning": 0.9513108458313447,
+         "narrow": 0.17124688787437728,
+         "not-enough-landing-space": 0.15705450633694928,
+         "not-level-with-street": 0.12404600405452158,
+         "points-into-traffic": 0.34480385238307076,
+         "pooled-water": 0.26353093851859316,
+         "surface-problem": 0.48171836550724323
+        },
+        "bce": {
+         "interval": [
+          0.4340356029699323,
+          0.5264509041907993
+         ],
+         "point": 0.47945448179132627,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3293512413266379,
+          0.408906003710724
+         ],
+         "point": 0.3562444857865857,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px57": {
+        "ap": {
+         "missing-tactile-warning": 0.9145923727510034,
+         "narrow": 0.14309268196213062,
+         "not-enough-landing-space": 0.16681802036654117,
+         "not-level-with-street": 0.11964646422007688,
+         "points-into-traffic": 0.3221697879107362,
+         "pooled-water": 0.31468418236283885,
+         "surface-problem": 0.41869503928388485
+        },
+        "bce": {
+         "interval": [
+          0.46830175615277925,
+          0.5571423508738375
+         ],
+         "point": 0.5137519333353384,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.31158139689692577,
+          0.3903937069185219
+         ],
+         "point": 0.34281407840817313,
+         "undefined_replicates": 0
+        }
+       },
+       "fov50": {
+        "ap": {
+         "missing-tactile-warning": 0.9359484201444023,
+         "narrow": 0.1390268087855504,
+         "not-enough-landing-space": 0.15383785106405962,
+         "not-level-with-street": 0.09201471422908364,
+         "points-into-traffic": 0.3384789574783451,
+         "pooled-water": 0.17688556010504258,
+         "surface-problem": 0.4390810030583574
+        },
+        "bce": {
+         "interval": [
+          0.39619913685106406,
+          0.473784259535092
+         ],
+         "point": 0.43448877900730953,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.30133360820083993,
+          0.3745918267476272
+         ],
+         "point": 0.3250390449806916,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90": {
+        "ap": {
+         "missing-tactile-warning": 0.8799946227440115,
+         "narrow": 0.1129176187531387,
+         "not-enough-landing-space": 0.13742780367433707,
+         "not-level-with-street": 0.07299148658188227,
+         "points-into-traffic": 0.3095791197597036,
+         "pooled-water": 0.11161907679142713,
+         "surface-problem": 0.34874473178281135
+        },
+        "bce": {
+         "interval": [
+          0.5554139442782985,
+          0.6662083264304071
+         ],
+         "point": 0.610393238077767,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.26090231645417766,
+          0.32569633802343956
+         ],
+         "point": 0.2818963514410445,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.8898307535924344,
+         "narrow": 0.09524266231681218,
+         "not-enough-landing-space": 0.12714053424783076,
+         "not-level-with-street": 0.13652798331515195,
+         "points-into-traffic": 0.3296694146495854,
+         "pooled-water": 0.09857168510117956,
+         "surface-problem": 0.3562578436536167
+        },
+        "bce": {
+         "interval": [
+          0.46228644106671585,
+          0.5524585351034136
+         ],
+         "point": 0.5072931079564678,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.26718651859778736,
+          0.33616054672268353
+         ],
+         "point": 0.2904629824109444,
+         "undefined_replicates": 0
+        }
+       }
+      },
+      "contrasts": {
+       "fov25px122_minus_fov50": {
+        "bce": {
+         "interval": [
+          0.016029050251481936,
+          0.07474788573635716
+         ],
+         "point": 0.04496570278401674,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px122",
+        "mAP": {
+         "interval": [
+          -0.004795496540280997,
+          0.06650858078142069
+         ],
+         "point": 0.031205440805894102,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov50"
+       },
+       "fov25px57_minus_fov90": {
+        "bce": {
+         "interval": [
+          -0.13432719210031596,
+          -0.06105384144258652
+         ],
+         "point": -0.0966413047424286,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px57",
+        "mAP": {
+         "interval": [
+          0.02689756454785941,
+          0.0972751688369492
+         ],
+         "point": 0.060917726967128605,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov90"
+       },
+       "fov50_minus_fov25": {
+        "bce": {
+         "interval": [
+          -0.06782285392803561,
+          -0.011190323836729577
+         ],
+         "point": -0.04012822367139435,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov50",
+        "mAP": {
+         "interval": [
+          -0.05451273883585872,
+          0.014215121062259528
+         ],
+         "point": -0.01980756689601515,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_minus_fov25": {
+        "bce": {
+         "interval": [
+          0.09962312944959795,
+          0.1719040708147314
+         ],
+         "point": 0.13577623539906314,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90",
+        "mAP": {
+         "interval": [
+          -0.09954928073251146,
+          -0.032403767909801984
+         ],
+         "point": -0.06295026043566221,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_s87_minus_fov25_s87": {
+        "bce": {
+         "interval": [
+          -0.009747933774381656,
+          0.05403961531750573
+         ],
+         "point": 0.021884663971746043,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90_s87",
+        "mAP": {
+         "interval": [
+          -0.09358203765407186,
+          -0.024187236801851475
+         ],
+         "point": -0.06020531414430136,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25_s87"
+       }
+      },
+      "excluded": {
+       "steep": 9
+      },
+      "included": [
+       "missing-tactile-warning",
+       "narrow",
+       "not-enough-landing-space",
+       "not-level-with-street",
+       "points-into-traffic",
+       "pooled-water",
+       "surface-problem"
+      ],
+      "leak_free": {
+       "arms": {
+        "control": {
+         "ap": {
+          "missing-tactile-warning": 0.9595206627288713,
+          "narrow": 0.1606784556184184,
+          "not-enough-landing-space": 0.1283443942191093,
+          "not-level-with-street": 0.12963759252364704,
+          "points-into-traffic": 0.2866679853892683,
+          "pooled-water": 0.3484764608266848,
+          "surface-problem": 0.5893611016357502
+         },
+         "bce": {
+          "interval": [
+           0.4381090775589938,
+           0.5863008350745763
+          ],
+          "point": 0.5112100141929425,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3302524635305025,
+           0.4428534803029439
+          ],
+          "point": 0.37181237899167846,
+          "undefined_replicates": 1
+         }
+        },
+        "fov25": {
+         "ap": {
+          "missing-tactile-warning": 0.9670107054868307,
+          "narrow": 0.15422030656213032,
+          "not-enough-landing-space": 0.1467810493970315,
+          "not-level-with-street": 0.21128773990440192,
+          "points-into-traffic": 0.2805208484399675,
+          "pooled-water": 0.2513950509120335,
+          "surface-problem": 0.5435515297753964
+         },
+         "bce": {
+          "interval": [
+           0.434810929030298,
+           0.5726961279829409
+          ],
+          "point": 0.501761624965955,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3210561870843152,
+           0.45030294995329256
+          ],
+          "point": 0.36496674721111316,
+          "undefined_replicates": 1
+         }
+        },
+        "fov25_s87": {
+         "ap": {
+          "missing-tactile-warning": 0.9686620357401018,
+          "narrow": 0.14019749104588392,
+          "not-enough-landing-space": 0.17195998772123244,
+          "not-level-with-street": 0.22015690416668288,
+          "points-into-traffic": 0.30036514880685006,
+          "pooled-water": 0.22384059633352843,
+          "surface-problem": 0.3950083612874626
+         },
+         "bce": {
+          "interval": [
+           0.470969091114092,
+           0.6113560092453078
+          ],
+          "point": 0.5420732164735846,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.29450481752669905,
+           0.4199325297549711
+          ],
+          "point": 0.3457415035859631,
+          "undefined_replicates": 1
+         }
+        },
+        "fov25px122": {
+         "ap": {
+          "missing-tactile-warning": 0.9501926347928296,
+          "narrow": 0.16213194842499026,
+          "not-enough-landing-space": 0.13853234589806127,
+          "not-level-with-street": 0.26366195801053577,
+          "points-into-traffic": 0.3135789564580298,
+          "pooled-water": 0.24440816781871427,
+          "surface-problem": 0.4812596511778725
+         },
+         "bce": {
+          "interval": [
+           0.4403106271510089,
+           0.5800610257306819
+          ],
+          "point": 0.5097210389738759,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3192772763279995,
+           0.44808744257791483
+          ],
+          "point": 0.36482366608300476,
+          "undefined_replicates": 1
+         }
+        },
+        "fov25px57": {
+         "ap": {
+          "missing-tactile-warning": 0.9197248309479245,
+          "narrow": 0.16556636108582157,
+          "not-enough-landing-space": 0.12775749579524656,
+          "not-level-with-street": 0.2699282687625214,
+          "points-into-traffic": 0.30933018594370093,
+          "pooled-water": 0.21023136410388102,
+          "surface-problem": 0.37296712565928114
+         },
+         "bce": {
+          "interval": [
+           0.49270074466061614,
+           0.6409557065564135
+          ],
+          "point": 0.5665946247101672,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3021485741573769,
+           0.4157767267747122
+          ],
+          "point": 0.33935794747119674,
+          "undefined_replicates": 1
+         }
+        },
+        "fov50": {
+         "ap": {
+          "missing-tactile-warning": 0.9400226779302412,
+          "narrow": 0.16479782462080722,
+          "not-enough-landing-space": 0.13278114202205474,
+          "not-level-with-street": 0.11291644421061989,
+          "points-into-traffic": 0.30233202554288024,
+          "pooled-water": 0.20268684052332941,
+          "surface-problem": 0.5067196692077095
+         },
+         "bce": {
+          "interval": [
+           0.4010157279486151,
+           0.5246952851981976
+          ],
+          "point": 0.4613361364260806,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.2980336215340332,
+           0.40911459273462775
+          ],
+          "point": 0.33746523200823464,
+          "undefined_replicates": 1
+         }
+        },
+        "fov90": {
+         "ap": {
+          "missing-tactile-warning": 0.8924126539706536,
+          "narrow": 0.11275904470515877,
+          "not-enough-landing-space": 0.08169584241521566,
+          "not-level-with-street": 0.05678712888231498,
+          "points-into-traffic": 0.29661603830861344,
+          "pooled-water": 0.0395230533681092,
+          "surface-problem": 0.4203514419476386
+         },
+         "bce": {
+          "interval": [
+           0.5656475330403383,
+           0.738865057605459
+          ],
+          "point": 0.6508308632637292,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.24803544075735323,
+           0.31546969194841107
+          ],
+          "point": 0.27144931479967205,
+          "undefined_replicates": 1
+         }
+        },
+        "fov90_s87": {
+         "ap": {
+          "missing-tactile-warning": 0.8934624662871693,
+          "narrow": 0.11779317129558452,
+          "not-enough-landing-space": 0.07957875650528791,
+          "not-level-with-street": 0.2672124234255617,
+          "points-into-traffic": 0.33268893812487027,
+          "pooled-water": 0.0607133626557944,
+          "surface-problem": 0.3144072442002832
+         },
+         "bce": {
+          "interval": [
+           0.47955404342865243,
+           0.6203263059735635
+          ],
+          "point": 0.5475351500385737,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.256551684587147,
+           0.35830747958029063
+          ],
+          "point": 0.29512233749922157,
+          "undefined_replicates": 1
+         }
+        }
+       },
+       "contrasts": {
+        "fov25px122_minus_fov50": {
+         "bce": {
+          "interval": [
+           0.004903364127934073,
+           0.09099870640063795
+          ],
+          "point": 0.04838490254779526,
+          "reading": "above 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov25px122",
+         "mAP": {
+          "interval": [
+           -0.02136824946902699,
+           0.08287665509294878
+          ],
+          "point": 0.02735843407477012,
+          "reading": "includes 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov50"
+        },
+        "fov25px57_minus_fov90": {
+         "bce": {
+          "interval": [
+           -0.14860456116982235,
+           -0.023778216678351893
+          ],
+          "point": -0.08423623855356199,
+          "reading": "below 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov25px57",
+         "mAP": {
+          "interval": [
+           0.02325793691838257,
+           0.13395314945097403
+          ],
+          "point": 0.0679086326715247,
+          "reading": "above 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov90"
+        },
+        "fov50_minus_fov25": {
+         "bce": {
+          "interval": [
+           -0.08375728760400908,
+           0.0023383967480420376
+          ],
+          "point": -0.04042548853987438,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov50",
+         "mAP": {
+          "interval": [
+           -0.09434737179056557,
+           0.025884519402801343
+          ],
+          "point": -0.027501515202878524,
+          "reading": "includes 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov25"
+        },
+        "fov90_minus_fov25": {
+         "bce": {
+          "interval": [
+           0.08947684878073026,
+           0.21046464095572281
+          ],
+          "point": 0.1490692382977742,
+          "reading": "above 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov90",
+         "mAP": {
+          "interval": [
+           -0.16338264055176793,
+           -0.047433524657737536
+          ],
+          "point": -0.09351743241144111,
+          "reading": "below 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov25"
+        },
+        "fov90_s87_minus_fov25_s87": {
+         "bce": {
+          "interval": [
+           -0.04700647911161637,
+           0.057461159802875805
+          ],
+          "point": 0.00546193356498903,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov90_s87",
+         "mAP": {
+          "interval": [
+           -0.11814609279861538,
+           0.01293646885140759
+          ],
+          "point": -0.05061916608674155,
+          "reading": "includes 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov25_s87"
+        }
+       },
+       "n": 542,
+       "n_panos": 510,
+       "positives": {
+        "missing-tactile-warning": 226,
+        "narrow": 36,
+        "not-enough-landing-space": 18,
+        "not-level-with-street": 13,
+        "points-into-traffic": 77,
+        "pooled-water": 10,
+        "surface-problem": 46
+       },
+       "scored": true,
+       "short_tags": {}
+      },
+      "n": 1324,
+      "n_panos": 1166,
+      "positives": {
+       "missing-tactile-warning": 470,
+       "narrow": 77,
+       "not-enough-landing-space": 43,
+       "not-level-with-street": 25,
+       "points-into-traffic": 170,
+       "pooled-water": 24,
+       "steep": 9,
+       "surface-problem": 140
+      },
+      "window_deg": [
+       0.0,
+       37.5
+      ]
+     }
+    }
+   },
+   "v3": {
+    "strata": {
+     "37.5_to_70": {
+      "arms": {
+       "control": {
+        "ap": {
+         "missing-tactile-warning": 0.9843484910644299,
+         "narrow": 0.30378961184542785,
+         "not-enough-landing-space": 0.28980239577349287,
+         "not-level-with-street": 0.1816968654058803,
+         "points-into-traffic": 0.3463329491844158,
+         "pooled-water": 0.3110398805801297,
+         "steep": 0.07780105491353605,
+         "surface-problem": 0.6507768601555699
+        },
+        "bce": {
+         "interval": [
+          0.4715776899599039,
+          0.5855862430456544
+         ],
+         "point": 0.5269156334860442,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3604765315611058,
+          0.44041082238552487
+         ],
+         "point": 0.3931985136153603,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25": {
+        "ap": {
+         "missing-tactile-warning": 0.9917027518764019,
+         "narrow": 0.35045921054677104,
+         "not-enough-landing-space": 0.23955257251168785,
+         "not-level-with-street": 0.1420446473243925,
+         "points-into-traffic": 0.40282503369247546,
+         "pooled-water": 0.3365798022147905,
+         "steep": 0.07004008890648941,
+         "surface-problem": 0.6820443871248778
+        },
+        "bce": {
+         "interval": [
+          0.43151445290336177,
+          0.540823697491813
+         ],
+         "point": 0.48507941054722686,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.37145771545087847,
+          0.4507469653000018
+         ],
+         "point": 0.4019060617747358,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9879592673277687,
+         "narrow": 0.29044414235498733,
+         "not-enough-landing-space": 0.2237896134871799,
+         "not-level-with-street": 0.10222142451526511,
+         "points-into-traffic": 0.3675811371424356,
+         "pooled-water": 0.17105312735057276,
+         "steep": 0.0837502797405694,
+         "surface-problem": 0.5950541816433603
+        },
+        "bce": {
+         "interval": [
+          0.46263183300063776,
+          0.5767989503912453
+         ],
+         "point": 0.5183771610661279,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3264034022846448,
+          0.3997623756855426
+         ],
+         "point": 0.3527316466952674,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px122": {
+        "ap": {
+         "missing-tactile-warning": 0.9717995189134612,
+         "narrow": 0.3777623971473679,
+         "not-enough-landing-space": 0.22367538320324604,
+         "not-level-with-street": 0.13634632391549836,
+         "points-into-traffic": 0.36759709094143556,
+         "pooled-water": 0.2612320052010192,
+         "steep": 0.08662245436140113,
+         "surface-problem": 0.6339029965118502
+        },
+        "bce": {
+         "interval": [
+          0.4753966546111621,
+          0.5912493864540682
+         ],
+         "point": 0.532689461835575,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.35292136568517846,
+          0.43296363859867204
+         ],
+         "point": 0.38236727127440995,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px57": {
+        "ap": {
+         "missing-tactile-warning": 0.9597795897241901,
+         "narrow": 0.3292477880065821,
+         "not-enough-landing-space": 0.19656211378240054,
+         "not-level-with-street": 0.1736944567882512,
+         "points-into-traffic": 0.3403603939096087,
+         "pooled-water": 0.23096938133164094,
+         "steep": 0.05472324224461248,
+         "surface-problem": 0.6059129543406855
+        },
+        "bce": {
+         "interval": [
+          0.49240880309004054,
+          0.6037040567292644
+         ],
+         "point": 0.5470208751073263,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.33159344356836246,
+          0.41134309543886605
+         ],
+         "point": 0.3614062400159964,
+         "undefined_replicates": 0
+        }
+       },
+       "fov50": {
+        "ap": {
+         "missing-tactile-warning": 0.9749391163026495,
+         "narrow": 0.37834863257608264,
+         "not-enough-landing-space": 0.2909521055974128,
+         "not-level-with-street": 0.14604761411832512,
+         "points-into-traffic": 0.3678655767390137,
+         "pooled-water": 0.17453349640947152,
+         "steep": 0.04306146753994744,
+         "surface-problem": 0.5691850265358671
+        },
+        "bce": {
+         "interval": [
+          0.41148842849487266,
+          0.5085173325697783
+         ],
+         "point": 0.45782220428787873,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3407715806749574,
+          0.41170647333192967
+         ],
+         "point": 0.36811662947734625,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90": {
+        "ap": {
+         "missing-tactile-warning": 0.9646355733012392,
+         "narrow": 0.2569925407248971,
+         "not-enough-landing-space": 0.21077328984001126,
+         "not-level-with-street": 0.12978943979806246,
+         "points-into-traffic": 0.3106602508977231,
+         "pooled-water": 0.07764963375272813,
+         "steep": 0.05144825160536397,
+         "surface-problem": 0.5232185723555081
+        },
+        "bce": {
+         "interval": [
+          0.5621233877435132,
+          0.689911163527356
+         ],
+         "point": 0.6263412852168618,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.29642405855622705,
+          0.35757414891593164
+         ],
+         "point": 0.3156459440344417,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9549198639333162,
+         "narrow": 0.30077578262495724,
+         "not-enough-landing-space": 0.14070615433263756,
+         "not-level-with-street": 0.09577412708440006,
+         "points-into-traffic": 0.31490439318633795,
+         "pooled-water": 0.21423710235035603,
+         "steep": 0.04758298480082385,
+         "surface-problem": 0.4743996372772
+        },
+        "bce": {
+         "interval": [
+          0.4726590394942413,
+          0.5786628382795521
+         ],
+         "point": 0.5248128990561819,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.29295325732575084,
+          0.36255482126240485
+         ],
+         "point": 0.3179125056987536,
+         "undefined_replicates": 0
+        }
+       }
+      },
+      "contrasts": {
+       "fov25px122_minus_fov50": {
+        "bce": {
+         "interval": [
+          0.04278341370425087,
+          0.10632097736138574
+         ],
+         "point": 0.07486725754769624,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px122",
+        "mAP": {
+         "interval": [
+          -0.012424714006310289,
+          0.04648975981112169
+         ],
+         "point": 0.014250641797063701,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov50"
+       },
+       "fov25px57_minus_fov90": {
+        "bce": {
+         "interval": [
+          -0.12100412937565741,
+          -0.038433164795335095
+         ],
+         "point": -0.0793204101095355,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px57",
+        "mAP": {
+         "interval": [
+          0.010005966126254207,
+          0.07994424903001646
+         ],
+         "point": 0.04576029598155473,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov90"
+       },
+       "fov50_minus_fov25": {
+        "bce": {
+         "interval": [
+          -0.05520129723411116,
+          0.0026929320619967223
+         ],
+         "point": -0.027257206259348132,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov50",
+        "mAP": {
+         "interval": [
+          -0.07023452546593195,
+          -0.0017397220634061683
+         ],
+         "point": -0.033789432297389566,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_minus_fov25": {
+        "bce": {
+         "interval": [
+          0.10106549019829614,
+          0.18101642049086653
+         ],
+         "point": 0.14126187466963497,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90",
+        "mAP": {
+         "interval": [
+          -0.12443508350650634,
+          -0.04479841726257178
+         ],
+         "point": -0.08626011774029413,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_s87_minus_fov25_s87": {
+        "bce": {
+         "interval": [
+          -0.029456780057394494,
+          0.0409852855424333
+         ],
+         "point": 0.006435737990054036,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90_s87",
+        "mAP": {
+         "interval": [
+          -0.06901482355861133,
+          -0.002901789658173559
+         ],
+         "point": -0.03481914099651379,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25_s87"
+       }
+      },
+      "excluded": {},
+      "included": [
+       "missing-tactile-warning",
+       "narrow",
+       "not-enough-landing-space",
+       "not-level-with-street",
+       "points-into-traffic",
+       "pooled-water",
+       "steep",
+       "surface-problem"
+      ],
+      "leak_free": {
+       "arms": {
+        "control": {
+         "ap": {
+          "missing-tactile-warning": 0.9911263049273227,
+          "narrow": 0.28999313209994193,
+          "not-enough-landing-space": 0.2739731142907809,
+          "not-level-with-street": 0.16693924368339536,
+          "points-into-traffic": 0.28711005980033244,
+          "pooled-water": 0.4669422556048209,
+          "steep": 0.12475239966526683,
+          "surface-problem": 0.6997724670507409
+         },
+         "bce": {
+          "interval": [
+           0.5057151014295912,
+           0.6708493634675412
+          ],
+          "point": 0.5855669397401295,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3691908672681386,
+           0.47666539660204665
+          ],
+          "point": 0.41257612214032524,
+          "undefined_replicates": 0
+         }
+        },
+        "fov25": {
+         "ap": {
+          "missing-tactile-warning": 0.9954367853346544,
+          "narrow": 0.2855709660731765,
+          "not-enough-landing-space": 0.1535767489845196,
+          "not-level-with-street": 0.12757014484873083,
+          "points-into-traffic": 0.46321668221453316,
+          "pooled-water": 0.3856828435722621,
+          "steep": 0.09181984238524586,
+          "surface-problem": 0.6830199157455203
+         },
+         "bce": {
+          "interval": [
+           0.4642742098477973,
+           0.6285579026246976
+          ],
+          "point": 0.540216001365491,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.36337871174574904,
+           0.45927090241937163
+          ],
+          "point": 0.3982367411448303,
+          "undefined_replicates": 0
+         }
+        },
+        "fov25_s87": {
+         "ap": {
+          "missing-tactile-warning": 0.9910058669476347,
+          "narrow": 0.28632514484092775,
+          "not-enough-landing-space": 0.18933535397115742,
+          "not-level-with-street": 0.0900633202496662,
+          "points-into-traffic": 0.3997361206744502,
+          "pooled-water": 0.25686213127896373,
+          "steep": 0.13926273301865766,
+          "surface-problem": 0.56976086620733
+         },
+         "bce": {
+          "interval": [
+           0.4851391264799397,
+           0.6521638868732202
+          ],
+          "point": 0.5645906532604923,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.33091708522602525,
+           0.4340023811267771
+          ],
+          "point": 0.36529394214859845,
+          "undefined_replicates": 0
+         }
+        },
+        "fov25px122": {
+         "ap": {
+          "missing-tactile-warning": 0.9861009650534246,
+          "narrow": 0.41806765335128737,
+          "not-enough-landing-space": 0.17107771243467057,
+          "not-level-with-street": 0.10563095980443815,
+          "points-into-traffic": 0.39520049092746845,
+          "pooled-water": 0.3319192631268103,
+          "steep": 0.13751899214348554,
+          "surface-problem": 0.6216897131907724
+         },
+         "bce": {
+          "interval": [
+           0.48744130024925864,
+           0.6594399828263078
+          ],
+          "point": 0.5684297521992119,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.35773180163900914,
+           0.4642620128466673
+          ],
+          "point": 0.39590071875404464,
+          "undefined_replicates": 0
+         }
+        },
+        "fov25px57": {
+         "ap": {
+          "missing-tactile-warning": 0.9703880630892959,
+          "narrow": 0.38511571243358383,
+          "not-enough-landing-space": 0.16202132887431522,
+          "not-level-with-street": 0.12022374294411851,
+          "points-into-traffic": 0.37287294595853376,
+          "pooled-water": 0.34481392062529104,
+          "steep": 0.06610117360467438,
+          "surface-problem": 0.6135903324410693
+         },
+         "bce": {
+          "interval": [
+           0.48868210638769466,
+           0.6490815169172497
+          ],
+          "point": 0.5644767335068406,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.342137241952655,
+           0.4411955005726615
+          ],
+          "point": 0.3793909024963602,
+          "undefined_replicates": 0
+         }
+        },
+        "fov50": {
+         "ap": {
+          "missing-tactile-warning": 0.9842060119257884,
+          "narrow": 0.3953530093685582,
+          "not-enough-landing-space": 0.2405321649746391,
+          "not-level-with-street": 0.1302735628217746,
+          "points-into-traffic": 0.3509888767885521,
+          "pooled-water": 0.2327203993320629,
+          "steep": 0.04674312042791676,
+          "surface-problem": 0.6142178281257141
+         },
+         "bce": {
+          "interval": [
+           0.4335364547898901,
+           0.5746519070124684
+          ],
+          "point": 0.49927894942448736,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3371031131681041,
+           0.4314542808200541
+          ],
+          "point": 0.3743793717206258,
+          "undefined_replicates": 0
+         }
+        },
+        "fov90": {
+         "ap": {
+          "missing-tactile-warning": 0.9786945926497689,
+          "narrow": 0.2184118102542208,
+          "not-enough-landing-space": 0.1859544860471935,
+          "not-level-with-street": 0.20418384948598148,
+          "points-into-traffic": 0.29122183596759554,
+          "pooled-water": 0.0956814813740059,
+          "steep": 0.07030660756253536,
+          "surface-problem": 0.5293821334697735
+         },
+         "bce": {
+          "interval": [
+           0.5842129858428612,
+           0.7781595547293125
+          ],
+          "point": 0.6779187676741236,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.2945830580694935,
+           0.37766917904025793
+          ],
+          "point": 0.32172959960138436,
+          "undefined_replicates": 0
+         }
+        },
+        "fov90_s87": {
+         "ap": {
+          "missing-tactile-warning": 0.9719278448849806,
+          "narrow": 0.25384748000897706,
+          "not-enough-landing-space": 0.12550597356780357,
+          "not-level-with-street": 0.13605518756004054,
+          "points-into-traffic": 0.2960331493263652,
+          "pooled-water": 0.3561758133072729,
+          "steep": 0.061732690004132465,
+          "surface-problem": 0.48369380801978423
+         },
+         "bce": {
+          "interval": [
+           0.4947332371046208,
+           0.6460082828870736
+          ],
+          "point": 0.5670772072616419,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.2984434264471568,
+           0.4017945555298797
+          ],
+          "point": 0.33562149333491953,
+          "undefined_replicates": 0
+         }
+        }
+       },
+       "contrasts": {
+        "fov25px122_minus_fov50": {
+         "bce": {
+          "interval": [
+           0.026627202791608295,
+           0.11219979384511125
+          ],
+          "point": 0.06915080277472452,
+          "reading": "above 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov25px122",
+         "mAP": {
+          "interval": [
+           -0.013490769681049286,
+           0.06775963184416095
+          ],
+          "point": 0.021521347033418847,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov50"
+        },
+        "fov25px57_minus_fov90": {
+         "bce": {
+          "interval": [
+           -0.1714215362604924,
+           -0.054790838835449884
+          ],
+          "point": -0.11344203416728305,
+          "reading": "below 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov25px57",
+         "mAP": {
+          "interval": [
+           0.0122463418781667,
+           0.10000587125437432
+          ],
+          "point": 0.05766130289497584,
+          "reading": "above 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov90"
+        },
+        "fov50_minus_fov25": {
+         "bce": {
+          "interval": [
+           -0.0854820311519156,
+           0.005903067389011252
+          ],
+          "point": -0.04093705194100361,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov50",
+         "mAP": {
+          "interval": [
+           -0.0739619403062548,
+           0.016972833110297625
+          ],
+          "point": -0.023857369424204522,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov25"
+        },
+        "fov90_minus_fov25": {
+         "bce": {
+          "interval": [
+           0.07854249322155138,
+           0.19963052673267206
+          ],
+          "point": 0.13770276630863265,
+          "reading": "above 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov90",
+         "mAP": {
+          "interval": [
+           -0.13087812656619052,
+           -0.02412786230427466
+          ],
+          "point": -0.07650714154344596,
+          "reading": "below 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov25"
+        },
+        "fov90_s87_minus_fov25_s87": {
+         "bce": {
+          "interval": [
+           -0.05339233560460055,
+           0.05670494893990197
+          ],
+          "point": 0.00248655400114961,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov90_s87",
+         "mAP": {
+          "interval": [
+           -0.08530326050964698,
+           0.018726678658843365
+          ],
+          "point": -0.02967244881367892,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "second": "fov25_s87"
+        }
+       },
+       "n": 425,
+       "n_panos": 411,
+       "positives": {
+        "missing-tactile-warning": 234,
+        "narrow": 39,
+        "not-enough-landing-space": 27,
+        "not-level-with-street": 18,
+        "points-into-traffic": 70,
+        "pooled-water": 10,
+        "steep": 12,
+        "surface-problem": 61
+       },
+       "scored": true,
+       "short_tags": {}
+      },
+      "n": 909,
+      "n_panos": 841,
+      "positives": {
+       "missing-tactile-warning": 412,
+       "narrow": 73,
+       "not-enough-landing-space": 48,
+       "not-level-with-street": 39,
+       "points-into-traffic": 137,
+       "pooled-water": 15,
+       "steep": 22,
+       "surface-problem": 137
+      },
+      "window_deg": [
+       37.5,
+       70.0
+      ]
+     },
+     "70_and_wider": {
+      "arms": {
+       "control": {
+        "ap": {
+         "missing-tactile-warning": 0.9958766673157886,
+         "narrow": 0.35114437088401534,
+         "points-into-traffic": 0.3529309160190624,
+         "surface-problem": 0.6695085828732843
+        },
+        "bce": {
+         "interval": [
+          0.5511450521433482,
+          0.9592015062231112
+         ],
+         "point": 0.7484006606851772,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.5204801773299357,
+          0.6847754145247776
+         ],
+         "point": 0.5923651342730376,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25": {
+        "ap": {
+         "missing-tactile-warning": 0.9587088017965524,
+         "narrow": 0.44336241127080067,
+         "points-into-traffic": 0.33897393591802594,
+         "surface-problem": 0.5448860376712995
+        },
+        "bce": {
+         "interval": [
+          0.5972170512839755,
+          1.027858565465317
+         ],
+         "point": 0.8025318572418204,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.48965972671072383,
+          0.6734010010467477
+         ],
+         "point": 0.5714827966641696,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9666754216698814,
+         "narrow": 0.29469155970781624,
+         "points-into-traffic": 0.1880419867204807,
+         "surface-problem": 0.3727837630848716
+        },
+        "bce": {
+         "interval": [
+          0.7602411556222815,
+          1.261256999771494
+         ],
+         "point": 1.010228242665843,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.402633034692064,
+          0.5564736304636932
+         ],
+         "point": 0.4555481827957625,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px122": {
+        "ap": {
+         "missing-tactile-warning": 0.9561764206006986,
+         "narrow": 0.41614636522323745,
+         "points-into-traffic": 0.2793793244196653,
+         "surface-problem": 0.5504116657134176
+        },
+        "bce": {
+         "interval": [
+          0.6209553351170235,
+          1.081002006287594
+         ],
+         "point": 0.8438017974774297,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.4699371475366342,
+          0.6513060969211442
+         ],
+         "point": 0.5505284439892548,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px57": {
+        "ap": {
+         "missing-tactile-warning": 0.9352642656193693,
+         "narrow": 0.317860919506798,
+         "points-into-traffic": 0.24458729303476573,
+         "surface-problem": 0.4226228533045723
+        },
+        "bce": {
+         "interval": [
+          0.706049165101423,
+          1.2358759202746323
+         ],
+         "point": 0.9617783380321615,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.4118999717393319,
+          0.5924787729825318
+         ],
+         "point": 0.48008383286637635,
+         "undefined_replicates": 0
+        }
+       },
+       "fov50": {
+        "ap": {
+         "missing-tactile-warning": 0.976403312326086,
+         "narrow": 0.32217163056876436,
+         "points-into-traffic": 0.29702388017895986,
+         "surface-problem": 0.5834340437668798
+        },
+        "bce": {
+         "interval": [
+          0.5360656805792595,
+          0.9001024939466986
+         ],
+         "point": 0.7124099975354924,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.4770497551306498,
+          0.6408430415468613
+         ],
+         "point": 0.5447582167101725,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90": {
+        "ap": {
+         "missing-tactile-warning": 0.9515783040092498,
+         "narrow": 0.38280004820228675,
+         "points-into-traffic": 0.2934321050585476,
+         "surface-problem": 0.47981680739307664
+        },
+        "bce": {
+         "interval": [
+          0.6555394807024503,
+          1.1452557534696894
+         ],
+         "point": 0.887494111691239,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.450273040109783,
+          0.6303665181108867
+         ],
+         "point": 0.5269068161657902,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9340755067574196,
+         "narrow": 0.23885343844755863,
+         "points-into-traffic": 0.22484250903714403,
+         "surface-problem": 0.5154470586746128
+        },
+        "bce": {
+         "interval": [
+          0.6475606965897636,
+          1.071510967282571
+         ],
+         "point": 0.8474322363575422,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.4185273779622573,
+          0.5851007580303889
+         ],
+         "point": 0.47830462822918374,
+         "undefined_replicates": 0
+        }
+       }
+      },
+      "contrasts": {
+       "fov25px122_minus_fov50": {
+        "bce": {
+         "interval": [
+          -0.004157892479542902,
+          0.2660397162371597
+         ],
+         "point": 0.13139179994193728,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px122",
+        "mAP": {
+         "interval": [
+          -0.0618011430322829,
+          0.0738789878768813
+         ],
+         "point": 0.005770227279082274,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov50"
+       },
+       "fov25px57_minus_fov90": {
+        "bce": {
+         "interval": [
+          -0.08495885187600083,
+          0.24918336782717632
+         ],
+         "point": 0.07428422634092247,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px57",
+        "mAP": {
+         "interval": [
+          -0.12105565939425456,
+          0.04281979213279974
+         ],
+         "point": -0.04682298329941381,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov90"
+       },
+       "fov50_minus_fov25": {
+        "bce": {
+         "interval": [
+          -0.21368005507196075,
+          0.02734953065637602
+         ],
+         "point": -0.09012185970632802,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov50",
+        "mAP": {
+         "interval": [
+          -0.09394165370788599,
+          0.05112516940209666
+         ],
+         "point": -0.02672457995399702,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_minus_fov25": {
+        "bce": {
+         "interval": [
+          -0.07812680845795672,
+          0.26260725938062623
+         ],
+         "point": 0.08496225444941863,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90",
+        "mAP": {
+         "interval": [
+          -0.1189522090323405,
+          0.03782701190985149
+         ],
+         "point": -0.04457598049837941,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_s87_minus_fov25_s87": {
+        "bce": {
+         "interval": [
+          -0.326799903312154,
+          0.0033846166576678716
+         ],
+         "point": -0.16279600630830093,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90_s87",
+        "mAP": {
+         "interval": [
+          -0.059596754813842745,
+          0.10392344115336472
+         ],
+         "point": 0.022756445433421257,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25_s87"
+       }
+      },
+      "excluded": {
+       "not-enough-landing-space": 6,
+       "not-level-with-street": 3,
+       "pooled-water": 4,
+       "steep": 1
+      },
+      "included": [
+       "missing-tactile-warning",
+       "narrow",
+       "points-into-traffic",
+       "surface-problem"
+      ],
+      "leak_free": {
+       "n": 82,
+       "n_panos": 81,
+       "positives": {
+        "missing-tactile-warning": 36,
+        "narrow": 7,
+        "points-into-traffic": 13,
+        "surface-problem": 6
+       },
+       "scored": false,
+       "short_tags": {
+        "narrow": 7,
+        "surface-problem": 6
+       }
+      },
+      "n": 161,
+      "n_panos": 159,
+      "positives": {
+       "missing-tactile-warning": 71,
+       "narrow": 16,
+       "not-enough-landing-space": 6,
+       "not-level-with-street": 3,
+       "points-into-traffic": 26,
+       "pooled-water": 4,
+       "steep": 1,
+       "surface-problem": 19
+      },
+      "window_deg": [
+       70.0,
+       null
+      ]
+     },
+     "below_37.5": {
+      "arms": {
+       "control": {
+        "ap": {
+         "missing-tactile-warning": 0.9514759152555328,
+         "narrow": 0.14306698955816272,
+         "not-enough-landing-space": 0.09876160701677847,
+         "not-level-with-street": 0.14500915445226398,
+         "points-into-traffic": 0.3054302176462097,
+         "pooled-water": 0.4033712256769212,
+         "surface-problem": 0.5424848045004886
+        },
+        "bce": {
+         "interval": [
+          0.4085807453144962,
+          0.5020175275958076
+         ],
+         "point": 0.4564772432603977,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3367113605198519,
+          0.4246136664024492
+         ],
+         "point": 0.3699428448723368,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25": {
+        "ap": {
+         "missing-tactile-warning": 0.9566698161663937,
+         "narrow": 0.15113348203856514,
+         "not-enough-landing-space": 0.09012016164736429,
+         "not-level-with-street": 0.12881819142893935,
+         "points-into-traffic": 0.29297339802468597,
+         "pooled-water": 0.26771666936820904,
+         "surface-problem": 0.4423872962577776
+        },
+        "bce": {
+         "interval": [
+          0.42607106842926395,
+          0.5199813822024039
+         ],
+         "point": 0.47330887198762783,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3038608905359887,
+          0.3853331290794469
+         ],
+         "point": 0.3328312878474193,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.9533249666646235,
+         "narrow": 0.15205503898212605,
+         "not-enough-landing-space": 0.09983074678222442,
+         "not-level-with-street": 0.10425163910511788,
+         "points-into-traffic": 0.3431003075390077,
+         "pooled-water": 0.24688381242301646,
+         "surface-problem": 0.4665677632371092
+        },
+        "bce": {
+         "interval": [
+          0.43271446789974355,
+          0.5284777324312715
+         ],
+         "point": 0.48029368899224584,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.30740925991456985,
+          0.38608615019511144
+         ],
+         "point": 0.3380020392476036,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px122": {
+        "ap": {
+         "missing-tactile-warning": 0.9492837806116877,
+         "narrow": 0.15693554160862833,
+         "not-enough-landing-space": 0.11654207336159236,
+         "not-level-with-street": 0.1326615206697268,
+         "points-into-traffic": 0.32754461732864093,
+         "pooled-water": 0.2904359563762875,
+         "surface-problem": 0.44835117466131624
+        },
+        "bce": {
+         "interval": [
+          0.4212298077463544,
+          0.5216965262535472
+         ],
+         "point": 0.4702865176151651,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3187031004094118,
+          0.4007305243381265
+         ],
+         "point": 0.34596495208826855,
+         "undefined_replicates": 0
+        }
+       },
+       "fov25px57": {
+        "ap": {
+         "missing-tactile-warning": 0.9110939641335367,
+         "narrow": 0.1406370119881527,
+         "not-enough-landing-space": 0.16129500604640953,
+         "not-level-with-street": 0.12342122995619513,
+         "points-into-traffic": 0.3042458023672454,
+         "pooled-water": 0.3312438975934111,
+         "surface-problem": 0.3904801605498382
+        },
+        "bce": {
+         "interval": [
+          0.45095542319418364,
+          0.545956503619484
+         ],
+         "point": 0.4999025973166571,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.3059627186482186,
+          0.3901513135648281
+         ],
+         "point": 0.33748815323354125,
+         "undefined_replicates": 0
+        }
+       },
+       "fov50": {
+        "ap": {
+         "missing-tactile-warning": 0.9271250322260198,
+         "narrow": 0.10576230136978522,
+         "not-enough-landing-space": 0.12457832810028145,
+         "not-level-with-street": 0.097972554604209,
+         "points-into-traffic": 0.3182465002818011,
+         "pooled-water": 0.1915779665022799,
+         "surface-problem": 0.4149403249922623
+        },
+        "bce": {
+         "interval": [
+          0.3923728637581274,
+          0.4754934260658073
+         ],
+         "point": 0.4344024972687312,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.28561057568489606,
+          0.3657849700381891
+         ],
+         "point": 0.31145757258237694,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90": {
+        "ap": {
+         "missing-tactile-warning": 0.8691498757410854,
+         "narrow": 0.09924782813031599,
+         "not-enough-landing-space": 0.11341293077381248,
+         "not-level-with-street": 0.07984073869346192,
+         "points-into-traffic": 0.29598916275475673,
+         "pooled-water": 0.10544413565255405,
+         "surface-problem": 0.3259010531889171
+        },
+        "bce": {
+         "interval": [
+          0.5428754137095775,
+          0.6580178103634025
+         ],
+         "point": 0.6004454645332193,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.24795031922622335,
+          0.3129225458396384
+         ],
+         "point": 0.26985510356212905,
+         "undefined_replicates": 0
+        }
+       },
+       "fov90_s87": {
+        "ap": {
+         "missing-tactile-warning": 0.8791413710428188,
+         "narrow": 0.07950127591345595,
+         "not-enough-landing-space": 0.10024819662204322,
+         "not-level-with-street": 0.15694579334429926,
+         "points-into-traffic": 0.3016609897900434,
+         "pooled-water": 0.11387224597312726,
+         "surface-problem": 0.34728620116369735
+        },
+        "bce": {
+         "interval": [
+          0.45960416586467373,
+          0.5533873997575111
+         ],
+         "point": 0.5065982127471962,
+         "undefined_replicates": 0
+        },
+        "mAP": {
+         "interval": [
+          0.25793735940092277,
+          0.33408640122967065
+         ],
+         "point": 0.2826651534070693,
+         "undefined_replicates": 0
+        }
+       }
+      },
+      "contrasts": {
+       "fov25px122_minus_fov50": {
+        "bce": {
+         "interval": [
+          0.005190021617285379,
+          0.06830835814086567
+         ],
+         "point": 0.0358840203464339,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px122",
+        "mAP": {
+         "interval": [
+          -0.003782793242922855,
+          0.07130686910228973
+         ],
+         "point": 0.03450737950589161,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov50"
+       },
+       "fov25px57_minus_fov90": {
+        "bce": {
+         "interval": [
+          -0.1432585078902267,
+          -0.06261749352548085
+         ],
+         "point": -0.10054286721656225,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov25px57",
+        "mAP": {
+         "interval": [
+          0.03221935932729175,
+          0.10691024744480349
+         ],
+         "point": 0.0676330496714122,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov90"
+       },
+       "fov50_minus_fov25": {
+        "bce": {
+         "interval": [
+          -0.06998774381171446,
+          -0.006806822353632613
+         ],
+         "point": -0.03890637471889663,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov50",
+        "mAP": {
+         "interval": [
+          -0.05992660671204003,
+          0.015845041117448222
+         ],
+         "point": -0.021373715265042337,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_minus_fov25": {
+        "bce": {
+         "interval": [
+          0.08824116345307914,
+          0.16756880127411722
+         ],
+         "point": 0.1271365925455915,
+         "reading": "above 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90",
+        "mAP": {
+         "interval": [
+          -0.10309099429249124,
+          -0.02950133193110155
+         ],
+         "point": -0.06297618428529023,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25"
+       },
+       "fov90_s87_minus_fov25_s87": {
+        "bce": {
+         "interval": [
+          -0.009797551771836,
+          0.06130914787560371
+         ],
+         "point": 0.02630452375495035,
+         "reading": "includes 0",
+         "undefined_replicates": 0
+        },
+        "first": "fov90_s87",
+        "mAP": {
+         "interval": [
+          -0.09118616559058657,
+          -0.0151899732755027
+         ],
+         "point": -0.055336885840534256,
+         "reading": "below 0",
+         "undefined_replicates": 0
+        },
+        "second": "fov25_s87"
+       }
+      },
+      "excluded": {
+       "steep": 6
+      },
+      "included": [
+       "missing-tactile-warning",
+       "narrow",
+       "not-enough-landing-space",
+       "not-level-with-street",
+       "points-into-traffic",
+       "pooled-water",
+       "surface-problem"
+      ],
+      "leak_free": {
+       "arms": {
+        "control": {
+         "ap": {
+          "missing-tactile-warning": 0.9510645308691816,
+          "narrow": 0.15211060922186026,
+          "not-enough-landing-space": 0.08357685003344836,
+          "not-level-with-street": 0.14907090358311434,
+          "points-into-traffic": 0.31571995505428335,
+          "pooled-water": 0.35628421428421425,
+          "surface-problem": 0.5877411365868032
+         },
+         "bce": {
+          "interval": [
+           0.41623458471245467,
+           0.5778419593902762
+          ],
+          "point": 0.49542294464869496,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.3283586708270228,
+           0.4460343153007465
+          ],
+          "point": 0.37079545709041506,
+          "undefined_replicates": 1
+         }
+        },
+        "fov25": {
+         "ap": {
+          "missing-tactile-warning": 0.9630246402260038,
+          "narrow": 0.14699308871648098,
+          "not-enough-landing-space": 0.1360338025174759,
+          "not-level-with-street": 0.2238962659570012,
+          "points-into-traffic": 0.26938913691657707,
+          "pooled-water": 0.27461323539921584,
+          "surface-problem": 0.5233034980485735
+         },
+         "bce": {
+          "interval": [
+           0.426715259261573,
+           0.5770059328699678
+          ],
+          "point": 0.4996310020218753,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.31460621047350734,
+           0.4526259470337064
+          ],
+          "point": 0.36246480968304684,
+          "undefined_replicates": 1
+         }
+        },
+        "fov25_s87": {
+         "ap": {
+          "missing-tactile-warning": 0.9643453514555798,
+          "narrow": 0.1049950661150369,
+          "not-enough-landing-space": 0.12219573611892673,
+          "not-level-with-street": 0.23021093568062004,
+          "points-into-traffic": 0.27217698020407427,
+          "pooled-water": 0.2346776290190601,
+          "surface-problem": 0.3810414866408558
+         },
+         "bce": {
+          "interval": [
+           0.4656939136231532,
+           0.6246806568757423
+          ],
+          "point": 0.5463695586213533,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.28119179191826993,
+           0.4091813181161692
+          ],
+          "point": 0.32994902646202195,
+          "undefined_replicates": 1
+         }
+        },
+        "fov25px122": {
+         "ap": {
+          "missing-tactile-warning": 0.9445871064992195,
+          "narrow": 0.15213074574899219,
+          "not-enough-landing-space": 0.07881972988237114,
+          "not-level-with-street": 0.30421706302457074,
+          "points-into-traffic": 0.3010480475214881,
+          "pooled-water": 0.2658290766138159,
+          "surface-problem": 0.4517592018067266
+         },
+         "bce": {
+          "interval": [
+           0.4322117165821625,
+           0.5917005017638559
+          ],
+          "point": 0.510879845817289,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.31164673233823387,
+           0.4480329347561424
+          ],
+          "point": 0.3569129958710263,
+          "undefined_replicates": 1
+         }
+        },
+        "fov25px57": {
+         "ap": {
+          "missing-tactile-warning": 0.9141010591593975,
+          "narrow": 0.1466936194899091,
+          "not-enough-landing-space": 0.10219850205241561,
+          "not-level-with-street": 0.2856121132659343,
+          "points-into-traffic": 0.2895773555926069,
+          "pooled-water": 0.22518099510639492,
+          "surface-problem": 0.3528071385632125
+         },
+         "bce": {
+          "interval": [
+           0.4924856272373382,
+           0.6549016592174537
+          ],
+          "point": 0.5721739580091518,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.29210749980007844,
+           0.41407195389933504
+          ],
+          "point": 0.3308815404614101,
+          "undefined_replicates": 1
+         }
+        },
+        "fov50": {
+         "ap": {
+          "missing-tactile-warning": 0.9293763721935846,
+          "narrow": 0.10347009172372687,
+          "not-enough-landing-space": 0.10059112496429172,
+          "not-level-with-street": 0.12498675029843777,
+          "points-into-traffic": 0.28937167259471636,
+          "pooled-water": 0.217955970961995,
+          "surface-problem": 0.45924671516977805
+         },
+         "bce": {
+          "interval": [
+           0.41018459926058587,
+           0.5467928068949991
+          ],
+          "point": 0.4775849889793592,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.2782392910996792,
+           0.39471316231194953
+          ],
+          "point": 0.31785695684379,
+          "undefined_replicates": 1
+         }
+        },
+        "fov90": {
+         "ap": {
+          "missing-tactile-warning": 0.8733298299255354,
+          "narrow": 0.09696579363176772,
+          "not-enough-landing-space": 0.06296733330571964,
+          "not-level-with-street": 0.06662241922068542,
+          "points-into-traffic": 0.2932404719456358,
+          "pooled-water": 0.04676924921273973,
+          "surface-problem": 0.430277021717854
+         },
+         "bce": {
+          "interval": [
+           0.5673882936232556,
+           0.7529520997827825
+          ],
+          "point": 0.6575648388359602,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.24053497034225796,
+           0.318252105890066
+          ],
+          "point": 0.2671674455657054,
+          "undefined_replicates": 1
+         }
+        },
+        "fov90_s87": {
+         "ap": {
+          "missing-tactile-warning": 0.8722097422197437,
+          "narrow": 0.09265992509214568,
+          "not-enough-landing-space": 0.0619037627107165,
+          "not-level-with-street": 0.27621009628771814,
+          "points-into-traffic": 0.32502342829612185,
+          "pooled-water": 0.07893877454676325,
+          "surface-problem": 0.3289380897654148
+         },
+         "bce": {
+          "interval": [
+           0.4895554173664944,
+           0.6442037643964453
+          ],
+          "point": 0.5655663219717014,
+          "undefined_replicates": 0
+         },
+         "mAP": {
+          "interval": [
+           0.25013471667866194,
+           0.35644525430726504
+          ],
+          "point": 0.29084054555980343,
+          "undefined_replicates": 1
+         }
+        }
+       },
+       "contrasts": {
+        "fov25px122_minus_fov50": {
+         "bce": {
+          "interval": [
+           -0.01746303407774341,
+           0.08158003046485901
+          ],
+          "point": 0.033294856837929765,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov25px122",
+         "mAP": {
+          "interval": [
+           -0.009901727719699438,
+           0.10350583343555592
+          ],
+          "point": 0.03905603902723631,
+          "reading": "includes 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov50"
+        },
+        "fov25px57_minus_fov90": {
+         "bce": {
+          "interval": [
+           -0.1525309943208143,
+           -0.020022602472902884
+          ],
+          "point": -0.08539088082680835,
+          "reading": "below 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov25px57",
+         "mAP": {
+          "interval": [
+           0.015659425208803812,
+           0.1321260763307413
+          ],
+          "point": 0.06371409489570473,
+          "reading": "above 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov90"
+        },
+        "fov50_minus_fov25": {
+         "bce": {
+          "interval": [
+           -0.07009475315466274,
+           0.026235441472618692
+          ],
+          "point": -0.022046013042516133,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov50",
+         "mAP": {
+          "interval": [
+           -0.11100315178703446,
+           0.013105727888056584
+          ],
+          "point": -0.044607852839256834,
+          "reading": "includes 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov25"
+        },
+        "fov90_minus_fov25": {
+         "bce": {
+          "interval": [
+           0.09886218204980479,
+           0.22119254439180075
+          ],
+          "point": 0.15793383681408485,
+          "reading": "above 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov90",
+         "mAP": {
+          "interval": [
+           -0.16682454377536016,
+           -0.04415134966461781
+          ],
+          "point": -0.09529736411734147,
+          "reading": "below 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov25"
+        },
+        "fov90_s87_minus_fov25_s87": {
+         "bce": {
+          "interval": [
+           -0.03767986611619345,
+           0.07740308411602037
+          ],
+          "point": 0.019196763350348145,
+          "reading": "includes 0",
+          "undefined_replicates": 0
+         },
+         "first": "fov90_s87",
+         "mAP": {
+          "interval": [
+           -0.10421403405310664,
+           0.022938570688052662
+          ],
+          "point": -0.03910848090221852,
+          "reading": "includes 0",
+          "undefined_replicates": 1
+         },
+         "second": "fov25_s87"
+        }
+       },
+       "n": 450,
+       "n_panos": 424,
+       "positives": {
+        "missing-tactile-warning": 183,
+        "narrow": 28,
+        "not-enough-landing-space": 12,
+        "not-level-with-street": 13,
+        "points-into-traffic": 62,
+        "pooled-water": 10,
+        "surface-problem": 37
+       },
+       "scored": true,
+       "short_tags": {}
+      },
+      "n": 1112,
+      "n_panos": 980,
+      "positives": {
+       "missing-tactile-warning": 388,
+       "narrow": 63,
+       "not-enough-landing-space": 30,
+       "not-level-with-street": 23,
+       "points-into-traffic": 134,
+       "pooled-water": 23,
+       "steep": 6,
+       "surface-problem": 111
+      },
+      "window_deg": [
+       0.0,
+       37.5
+      ]
+     }
+    }
+   }
+  },
+  "tags": [
+   "missing-tactile-warning",
+   "narrow",
+   "not-enough-landing-space",
+   "not-level-with-street",
+   "points-into-traffic",
+   "pooled-water",
+   "steep",
+   "surface-problem"
+  ]
+ },
+ "tagger_census_all": {
+  "n": 10848,
+  "v2": {
+   "strata": {
+    "37.5_to_70": {
+     "n": 2481,
+     "share": 0.22870575221238937
+    },
+    "70_and_wider": {
+     "n": 1433,
+     "share": 0.13209808259587022
+    },
+    "below_37.5": {
+     "n": 6934,
+     "share": 0.6391961651917404
+    }
+   },
+   "window_deg_p10": 23.380410232622207,
+   "window_deg_p50": 32.43801255317948,
+   "window_deg_p90": 89.87051158457412
+  },
+  "v3": {
+   "strata": {
+    "37.5_to_70": {
+     "n": 4354,
+     "share": 0.4013643067846608
+    },
+    "70_and_wider": {
+     "n": 761,
+     "share": 0.07015117994100295
+    },
+    "below_37.5": {
+     "n": 5733,
+     "share": 0.5284845132743363
+    }
+   },
+   "window_deg_p10": 22.326870260755378,
+   "window_deg_p50": 36.52936397797208,
+   "window_deg_p90": 63.4933623014611
+  }
+ },
+ "tagger_census_test": {
+  "n": 2182,
+  "v2": {
+   "strata": {
+    "37.5_to_70": {
+     "n": 554,
+     "share": 0.2538955087076077
+    },
+    "70_and_wider": {
+     "n": 304,
+     "share": 0.13932172318973418
+    },
+    "below_37.5": {
+     "n": 1324,
+     "share": 0.6067827681026581
+    }
+   },
+   "window_deg_p10": 23.542461839335473,
+   "window_deg_p50": 32.86311744575316,
+   "window_deg_p90": 90.0
+  },
+  "v3": {
+   "strata": {
+    "37.5_to_70": {
+     "n": 909,
+     "share": 0.4165902841429881
+    },
+    "70_and_wider": {
+     "n": 161,
+     "share": 0.07378551787351054
+    },
+    "below_37.5": {
+     "n": 1112,
+     "share": 0.5096241979835013
+    }
+   },
+   "window_deg_p10": 22.57412997215484,
+   "window_deg_p50": 37.05482252923274,
+   "window_deg_p90": 64.96565152814901
+  }
  },
  "tilt": {
   "beta": 0.95,

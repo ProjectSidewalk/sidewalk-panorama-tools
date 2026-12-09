@@ -1339,24 +1339,40 @@ def tie_grouped_ap(y, s, W=None):
     at each distinct threshold, summed as recall step times precision. With W (replicates x rows of
     non-negative integer weights) it is each replicate's AP on its expanded list, since a row's copies tie with
     each other. Undefined (nan) when there is no positive; a float without W, an array of len(W) with it."""
-    y = np.asarray(y, dtype=float)
+    y = np.asarray(y)
+    Wt = np.ones((len(y), 1), dtype=np.int64) if W is None else np.ascontiguousarray(np.asarray(W).T)
+    out = _ap_columns(y, s, Wt)
+    return float(out[0]) if W is None else out
+
+
+def _ap_columns(y, s, Wt):
+    """`tie_grouped_ap` on weights laid out rows x replicates (`Wt`), the layout in which a row gather and a
+    cumulative sum down the rows are contiguous. Only thresholds whose group holds a positive row are visited:
+    the others add no recall in any replicate, so they add nothing to the sum."""
+    y = np.asarray(y)
     s = np.asarray(s, dtype=float)
-    w = np.ones((1, len(y))) if W is None else np.asarray(W, dtype=float)
-    if len(y) == 0:
-        out = np.full(len(w), np.nan)
-        return float(out[0]) if W is None else out
+    if not np.isin(y, (0, 1)).all():
+        raise ValueError('tie_grouped_ap needs 0/1 truth')
+    n, n_rep = Wt.shape
     order = np.argsort(-s, kind='stable')
-    ends = np.r_[np.flatnonzero(np.diff(s[order]) != 0), len(y) - 1]
-    ws = w[:, order]
-    tp = np.cumsum(ws * y[order], axis=1)[:, ends]
-    seen = np.cumsum(ws, axis=1)[:, ends]
-    pos = tp[:, -1]
+    positives = np.flatnonzero(y[order])
+    if len(positives) == 0:
+        return np.full(n_rep, np.nan)
+    ordered = s[order]
+    new_group = np.r_[False, ordered[1:] != ordered[:-1]]
+    group = np.cumsum(new_group)
+    group_end = np.r_[np.flatnonzero(new_group) - 1, n - 1]
+    Wo = Wt[order]
+    pos_group = group[positives]
+    last = np.r_[pos_group[1:] != pos_group[:-1], True]
+    tp = np.cumsum(Wo[positives], axis=0)[last].astype(float)
+    seen = np.cumsum(Wo, axis=0)[group_end[pos_group[last]]].astype(float)
+    total = tp[-1]
     with np.errstate(invalid='ignore', divide='ignore'):
         precision = np.where(seen > 0, tp / np.where(seen > 0, seen, 1.0), 0.0)
-        recall = tp / pos[:, None]
-        step = np.diff(np.concatenate([np.zeros((len(w), 1)), recall], axis=1), axis=1)
-        ap = np.where(pos > 0, (step * precision).sum(axis=1), np.nan)
-    return float(ap[0]) if W is None else ap
+        recall = tp / total[None, :]
+        step = np.diff(np.vstack([np.zeros((1, n_rep)), recall]), axis=0)
+        return np.where(total > 0, (step * precision).sum(axis=0), np.nan)
 
 
 def stable_bce(z, y):
@@ -1447,22 +1463,23 @@ def _stat(point, reps, reading=False):
 
 def tagger_cell(data, mask, W, tags, contrasts=TAGGER_CONTRASTS, arms=None):
     """Each arm's mAP and cross-entropy on the masked rows over `tags`, and each contrast (first minus second),
-    point and interval, every arm on the same replicates W."""
-    mask = np.asarray(mask, dtype=bool)
+    point and interval, every arm on the same replicates W (replicates x rows)."""
+    rows = np.flatnonzero(np.asarray(mask, dtype=bool))
     arms = list(arms or data['arms'])
     cols = _tag_columns(data, tags)
-    Wm = np.asarray(W, dtype=float) * mask[None, :]
-    total = Wm.sum(axis=1)
-    Y = data['Y']
+    Wt = np.ascontiguousarray(np.asarray(W).T[rows]).astype(np.int32)
+    unit = np.ones((len(rows), 1), dtype=np.int32)
+    total = Wt.sum(axis=0).astype(float)
+    Y = data['Y'][rows]
     values, out = {}, {'arms': {}, 'contrasts': {}}
     for arm in arms:
-        probs = _tagger_probs(data, arm)
-        point_aps = [tie_grouped_ap(Y[:, c], probs[:, c], mask[None, :].astype(float))[0] for c in cols]
-        rep_aps = np.array([tie_grouped_ap(Y[:, c], probs[:, c], Wm) for c in cols])
-        row_bce = stable_bce(data['arms'][arm]['logits'][:, cols], Y[:, cols]).mean(axis=1)
+        probs = _tagger_probs(data, arm)[rows]
+        point_aps = [float(_ap_columns(Y[:, c], probs[:, c], unit)[0]) for c in cols]
+        rep_aps = np.array([_ap_columns(Y[:, c], probs[:, c], Wt) for c in cols])
+        row_bce = stable_bce(data['arms'][arm]['logits'][rows][:, cols], Y[:, cols]).mean(axis=1)
         with np.errstate(invalid='ignore', divide='ignore'):
-            bce_reps = np.where(total > 0, (Wm @ row_bce) / np.where(total > 0, total, 1.0), np.nan)
-        values[arm] = (float(np.mean(point_aps)), rep_aps.mean(axis=0), float(row_bce[mask].mean()), bce_reps)
+            bce_reps = np.where(total > 0, (row_bce @ Wt) / np.where(total > 0, total, 1.0), np.nan)
+        values[arm] = (float(np.mean(point_aps)), rep_aps.mean(axis=0), float(row_bce.mean()), bce_reps)
         out['arms'][arm] = {'mAP': _stat(values[arm][0], values[arm][1]),
                             'bce': _stat(values[arm][2], values[arm][3]),
                             'ap': {t: num(a) for t, a in zip(tags, point_aps)}}
@@ -2112,8 +2129,99 @@ def camera_table(summary):
     return lines
 
 
+TAGGER_STRATUM_NAMES = {'below_37.5': 'window < 37.5°', '37.5_to_70': 'window 37.5° to 70°',
+                        '70_and_wider': 'window ≥ 70°'}
+TAGGER_CONTRAST_NAMES = {'fov50_minus_fov25': 'fov50 − fov25', 'fov90_minus_fov25': 'fov90 − fov25',
+                         'fov90_s87_minus_fov25_s87': 'fov90 − fov25, seed 87', 'fov25px57_minus_fov90': 'fov25px57 − fov90',
+                         'fov25px122_minus_fov50': 'fov25px122 − fov50'}
+
+
+def _tagger_cells(summary):
+    """(rule label, stratum label, cell) for the whole test set, then each rule's strata."""
+    t = summary['tagger']
+    out = [('both', 'all test rows', t['all'])]
+    for rule in TAGGER_RULES:
+        for name, _, _ in TAGGER_STRATA:
+            out.append((rule, TAGGER_STRATUM_NAMES[name], t['rules'][rule]['strata'][name]))
+    return out
+
+
+def _left_out(tags):
+    return ', '.join('%s (%d)' % (t, n) for t, n in tags.items()) or 'none'
+
+
+def _delta(e):
+    return '%s %s' % (_signed(e['point'], '+.4f'), _iv(e['interval'], '+.4f').replace('-', '−'))
+
+
+def tagger_gate_table(summary):
+    lines = ['| arm | RampNet run | full test: this script | committed | leak-free: this script | committed |',
+             '|---|---|---:|---:|---:|---:|']
+    t = summary['tagger']
+    for arm in TAGGER_ARMS:
+        g = t['gate'][arm]
+        lines.append('| %s | `%s` | %.6f | %s | %.6f | %s |' % (
+            arm, t['arms'][arm], g['full']['mine'], g['full']['committed'], g['leak_free']['mine'],
+            g['leak_free']['committed']))
+    return lines
+
+
+def tagger_census_table(summary):
+    lines = ['| rule | labels | n | window p10 / p50 / p90 | < 37.5° | 37.5° to 70° | ≥ 70° |',
+             '|---|---|---:|---:|---:|---:|---:|']
+    for rule in TAGGER_RULES:
+        for key, label in (('tagger_census_all', 'all, every split'), ('tagger_census_test', 'test')):
+            c = summary[key]
+            s = c[rule]['strata']
+            lines.append('| %s | %s | {:,} | %s° / %s° / %s° | %s | %s | %s |'.format(c['n']) % (
+                rule, label, _f(c[rule]['window_deg_p10'], '.1f'), _f(c[rule]['window_deg_p50'], '.1f'),
+                _f(c[rule]['window_deg_p90'], '.1f'),
+                *('{:,} ({})'.format(s[name]['n'], _p(s[name]['share'])) for name, _, _ in TAGGER_STRATA)))
+    return lines
+
+
+def tagger_map_table(summary):
+    """Each arm's mAP point in every cell, over that cell's included tags."""
+    lines = ['| rule | stratum | n | tags left out (positives) | %s |' % ' | '.join(TAGGER_ARMS),
+             '|---|---|---:|---|%s' % ('---:|' * len(TAGGER_ARMS))]
+    for rule, stratum, cell in _tagger_cells(summary):
+        lines.append('| %s | %s | {:,} | %s | %s |'.format(cell['n']) % (
+            rule, stratum, _left_out(cell['excluded']),
+            ' | '.join(_f(cell['arms'][arm]['mAP']['point'], '.4f') for arm in TAGGER_ARMS)))
+    return lines
+
+
+def tagger_contrast_table(summary):
+    lines = ['| rule | stratum | contrast | Δ mAP [95%] | reading | Δ cross-entropy [95%] (lower is better) | reading |',
+             '|---|---|---|---:|---|---:|---|']
+    for rule, stratum, cell in _tagger_cells(summary):
+        for name, _, _ in TAGGER_CONTRASTS:
+            c = cell['contrasts'][name]
+            lines.append('| %s | %s | %s | %s | %s | %s | %s |' % (
+                rule, stratum, TAGGER_CONTRAST_NAMES[name], _delta(c['mAP']), c['mAP']['reading'], _delta(c['bce']),
+                c['bce']['reading']))
+    return lines
+
+
+def tagger_leak_free_table(summary):
+    lines = ['| rule | stratum | leak-free n | scored | %s |' % ' | '.join(
+        'Δ mAP %s' % TAGGER_CONTRAST_NAMES[name] for name, _, _ in TAGGER_CONTRASTS),
+        '|---|---|---:|---|%s' % ('---:|' * len(TAGGER_CONTRASTS))]
+    for rule, stratum, cell in _tagger_cells(summary):
+        lf = cell['leak_free']
+        if lf['scored']:
+            values = [_delta(lf['contrasts'][name]['mAP']) for name, _, _ in TAGGER_CONTRASTS]
+            scored = 'yes'
+        else:
+            values = ['—'] * len(TAGGER_CONTRASTS)
+            scored = 'no: under %d positives, %s' % (TAGGER_MIN_POSITIVES, _left_out(lf['short_tags']))
+        lines.append('| %s | %s | %d | %s | %s |' % (rule, stratum, lf['n'], scored, ' | '.join(values)))
+    return lines
+
+
 REPORT_TABLES = (rules_table, strata_table, paired_table, loco_table, selection_table, d6_table, power_table,
-                 tilt_config_table, tilt_diff_table, label_type_table, camera_table)
+                 tilt_config_table, tilt_diff_table, label_type_table, camera_table, tagger_gate_table,
+                 tagger_census_table, tagger_map_table, tagger_contrast_table, tagger_leak_free_table)
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -2146,13 +2254,11 @@ def print_power(power):
             block['mde_multiplier']))
 
 
-def tagger_meta(tagger_dir, n_boot, command):
-    out = {'tagger_criteria_file': TAGGER_CRITERIA_FILE, 'tagger_criteria_commit': TAGGER_CRITERIA_COMMIT,
-           'tagger_inputs_sha256': tagger_input_hashes(tagger_dir)}
-    if command:
-        out['tagger_generated_by'] = 'python reports/scripts/crop_sizing_consolidation.py %s%s' % (
-            command, ' --boot %d' % n_boot if n_boot != N_BOOT else '')
-    return out
+def tagger_meta(tagger_dir):
+    """The tagger blocks' own meta. `study` computes them too, with the same function and seed, so its
+    `generated_by` covers them; `tagger --write` is the shortcut that recomputes only these blocks."""
+    return {'tagger_criteria_file': TAGGER_CRITERIA_FILE, 'tagger_criteria_commit': TAGGER_CRITERIA_COMMIT,
+            'tagger_inputs_sha256': tagger_input_hashes(tagger_dir)}
 
 
 def print_tagger(blocks):
@@ -2234,7 +2340,7 @@ def main(argv=None):
                 summary = json.load(f)
             summary.update(blocks)
             summary['populations'] = populations(summary)
-            summary['meta'].update(tagger_meta(args.data, args.boot, 'tagger --write %s' % _canonical(args.write)))
+            summary['meta'].update(tagger_meta(args.data))
             _write_json(args.write, summary)
             print('wrote %s' % _canonical(args.write))
         return 0
@@ -2259,7 +2365,7 @@ def main(argv=None):
                            ' --write %s' % _canonical(args.write) if args.write else '',
                            ' --per-ramp %s' % _canonical(args.per_ramp) if args.per_ramp else '',
                            ' --boot %d' % args.boot if args.boot != N_BOOT else '')}
-    summary['meta'].update(tagger_meta(TAGGER_DIR, args.boot, None))
+    summary['meta'].update(tagger_meta(TAGGER_DIR))
     print_summary(summary)
     if args.per_ramp:
         raw, n = per_ramp_rows(ramps, boxes_by_rule, gsv_ramps, tilt_boxes_for_rows(gsv_ramps))
