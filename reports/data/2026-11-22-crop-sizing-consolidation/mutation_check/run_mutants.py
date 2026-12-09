@@ -5,9 +5,12 @@ it instead of the real one; the checkout is never edited. A mutant is killed whe
     python reports/data/2026-11-22-crop-sizing-consolidation/mutation_check/run_mutants.py .
     python reports/data/2026-11-22-crop-sizing-consolidation/mutation_check/run_mutants.py . tagger
 
-The second form runs only the T mutants, PR-B's tagger re-analysis (2026-12-08; output: mutants_tagger.out.txt).
-The first runs the PR-A set, whose 2026-11-22 output is mutants.out.txt. Every T mutant is run against the
-synthetic tagger tests only (TestTaggerLogic), never the committed extract or the regeneration test.
+The second form runs only the tagger mutants, PR-B's re-analysis (2026-12-08; output: mutants_tagger.out.txt):
+T (written with the code), R (review 1), and N, S, L, G8a and V1 (review 2). The first runs the PR-A set, whose
+2026-11-22 output is mutants.out.txt. Every tagger mutant is run against the synthetic tagger tests only (the
+classes and function named in SYNTHETIC: the TestTaggerLogic logic tests and the fake-RampNet tests), never the
+committed extract or the regeneration test, so a kill is a synthetic test's. Before any mutant, every selector must
+collect a test and the unmutated copy must pass them all; an ERROR is never a kill.
 
 Output of the 2026-11-22 run: mutants.out.txt beside this file. M13 was first written as `max(..., key=-abs(...))`,
 which returns the FIRST of tied items just as `min` does, so it was an equivalent mutant and survived; it is now
@@ -199,7 +202,7 @@ TAGGER_MUTANTS = [
      "    if any(t['pano_id'] != c['pano_id'] or t['city'] != c['city'] for t, c in cut_pairs):\n        raise",
      "    if False:\n        raise", 'another_pano_in_cut_input'),
     ('R13 an undefined interval reads below 0',
-     "    if lo is None or hi is None:\n        return 'undefined'", "    if lo is None or hi is None:\n        return 'below 0'",
+     "math.isfinite(hi)):\n        return 'undefined'", "math.isfinite(hi)):\n        return 'below 0'",
      'interval_reading or plan_sentence'),
     ('R14 extract skips the labels-file hash match (any labels file)',
      "labels_path = next((p for p in TAGGER_LABEL_FILES if _sha256(read(p)) == scores['labels_sha256']), None)",
@@ -228,14 +231,159 @@ TAGGER_MUTANTS = [
     ('R21 builder accepts a per-label row for another label',
      "            if lab['label_uid'] != uid or (flag['city'], flag['label_id']) != (lab['city'], lab['label_id']):",
      "            if lab['label_uid'] != uid:", 'per_label_row_for_another'),
+    # Review 2 of PR-B (2026-12-09): the reviewer's mutants, their text verbatim from its harness. N: refusals
+    # of the builder and the loader; S: the wiring of tagger_stratum, the leak-free cell, tagger_cell and
+    # tagger_block; L: cross-city keys; G8a: the cross-entropy point (agy finding 9). V1: agy finding 1.
+    ('N1 builder: per-label file may have extra rows',
+     "'filename',\n                                     right_complete=True)",
+     "'filename')", 'not_the_predictions_rows'),
+    ('N2 loader: truth rows may be extra',
+     "'filename', right_complete=True),\n                       key=lambda p: p[1]['label_uid'])",
+     "'filename'),\n                       key=lambda p: p[1]['label_uid'])", 'truth_row_no_prediction_matches'),
+    ('N3 loader: pano_in_train not checked to be True/False',
+     "if any(t['pano_in_train'] not in ('True', 'False') for t in truth):",
+     'if False:', 'pano_in_train_that_is_not_true'),
+    ('N4 loader: the extract may hold other arms',
+     "if set(provenance['arms']) != set(TAGGER_ARMS):",
+     'if False:', 'another_arm_set'),
+    ('N5 loader: a truth row label_uid not city:label_id',
+     "if any(t['label_uid'] != label_uid(t['city'], t['label_id']) for t in truth):",
+     'if False:', 'label_uid_that_is_not_city'),
+    ('N6 loader: split sha256 not checked',
+     "        check_sha256('split_common.csv (%s)' % arm, split_raw, scores['split_csv_sha256'])\n        preds = ",
+     '        preds = ', 'split_that_does_not_hash'),
+    ('N7 loader: a blank pano_id allowed',
+     "if '' in data['pano_id']:",
+     'if False:', 'test_row_with_no_pano'),
+    ('N8 loader: arms may cover other uids',
+     'elif state[0] != first[1][0] or not np.array_equal(state[1], first[1][1]) or \\',
+     'elif not np.array_equal(state[1], first[1][1]) or \\', 'cover_other_labels'),
+    ('N9 loader: city of test row vs cut_input not compared',
+     "if any(t['pano_id'] != c['pano_id'] or t['city'] != c['city'] for t, c in cut_pairs):",
+     "if any(t['pano_id'] != c['pano_id'] for t, c in cut_pairs):", 'another_city_in_cut_input'),
+    ('N10 builder: label_uid of a labels row not checked against city:label_id',
+     "            if lab['label_uid'] != uid or (flag['city'], flag['label_id']) != (lab['city'], lab['label_id']):",
+     "            if (flag['city'], flag['label_id']) != (lab['city'], lab['label_id']):", 'uid_is_not_its_city_and_label_id'),
+    ('N11 builder: arms sharing a labels file may disagree on its rows',
+     '        if truth.setdefault(labels_path, rows) != rows:',
+     '        if False:', 'share_a_labels_file_and_disagree'),
+    ('N12 builder: labels files compared without pano_in_train',
+     "by_uid.setdefault(r['label_uid'], [r[t] for t in TAGGER_ALL_TAGS + ('pano_in_train',)]) != \\\n                    [r[t] for t in TAGGER_ALL_TAGS + ('pano_in_train',)]:",
+     "by_uid.setdefault(r['label_uid'], [r[t] for t in TAGGER_ALL_TAGS]) != \\\n                    [r[t] for t in TAGGER_ALL_TAGS]:", 'disagree_on_pano_in_train'),
+    ('N13 builder: per-label row city not compared',
+     "(flag['city'], flag['label_id']) != (lab['city'], lab['label_id'])",
+     "flag['label_id'] != lab['label_id']", 'per_label_row_for_another'),
+    ('S1 stratum n_panos over every row',
+     "out = {'n': int(mask.sum()), 'n_panos': _n_panos(data, mask),",
+     "out = {'n': int(mask.sum()), 'n_panos': _n_panos(data, np.ones(len(mask), bool)),", 'stratum_counts_its_own_rows'),
+    ('S2 stratum positives over every row',
+     "'positives': {t: int(data['Y'][mask, c].sum()) for t, c in zip(data['tags'], _tag_columns(data, data['tags']))},",
+     "'positives': {t: int(data['Y'][:, c].sum()) for t, c in zip(data['tags'], _tag_columns(data, data['tags']))},", 'stratum_counts_its_own_rows'),
+    ('S3 stratum window_deg swapped',
+     "out['window_deg'] = [window_deg[0], window_deg[1] if math.isfinite(window_deg[1]) else None]",
+     "out['window_deg'] = [window_deg[1] if math.isfinite(window_deg[1]) else None, window_deg[0]]", 'stratum_counts_its_own_rows'),
+    ('S4 leak-free short is <= the cutoff',
+     'short = {t: p for t, p in positives.items() if p < TAGGER_MIN_POSITIVES}',
+     'short = {t: p for t, p in positives.items() if p <= TAGGER_MIN_POSITIVES}', 'counts_only_the_strata_rows'),
+    ('S5 leak-free n_panos over the stratum',
+     "out = {'n': int(lf.sum()), 'n_panos': _n_panos(data, lf),",
+     "out = {'n': int(lf.sum()), 'n_panos': _n_panos(data, mask),", 'scored_leak_free_cell'),
+    ('S6 leak-free cell SCORED on the stratum rows (all, not leak-free)',
+     '        out.update(tagger_cell(data, lf, W, tags, contrasts, arms))',
+     '        out.update(tagger_cell(data, mask, W, tags, contrasts, arms))', 'scored_leak_free_cell'),
+    ('S7 leak-free cell scored on every leak-free row (stratum ignored in the scoring only)',
+     '        out.update(tagger_cell(data, lf, W, tags, contrasts, arms))',
+     "        out.update(tagger_cell(data, np.asarray(data['leak_free'], dtype=bool), W, tags, contrasts, arms))", 'scored_leak_free_cell'),
+    ('S8 stratum hands every row to the leak-free cell',
+     "        out['leak_free'] = tagger_leak_free_cell(data, mask, W, tags)",
+     "        out['leak_free'] = tagger_leak_free_cell(data, np.ones(len(mask), bool), W, tags)", 'scored_leak_free_cell'),
+    ('S9 stratum scores every tag',
+     '        out.update(tagger_cell(data, mask, W, tags))\n',
+     "        out.update(tagger_cell(data, mask, W, list(data['tags'])))\n", 'scores_only_its_included_tags'),
+    ('S10 stratum leak-free cell over every tag',
+     "        out['leak_free'] = tagger_leak_free_cell(data, mask, W, tags)",
+     "        out['leak_free'] = tagger_leak_free_cell(data, mask, W, list(data['tags']))", 'scores_only_its_included_tags'),
+    ('S11 block n_panos is n labels',
+     "'n_test': n, 'n_panos': _n_panos(data, np.ones(n, bool)),",
+     "'n_test': n, 'n_panos': n,", 'block_reports_its_own_data'),
+    ('S12 block n_leak_free counts every row',
+     "'n_leak_free': int(data['leak_free'].sum()),",
+     "'n_leak_free': n,", 'block_reports_its_own_data'),
+    ('S13 block counts cities twice',
+     'cities[c] = cities.get(c, 0) + 1',
+     'cities[c] = cities.get(c, 0) + 2', 'block_reports_its_own_data'),
+    ('S14 block seed',
+     'n_boot, TAGGER_BOOT_SEED)\n    rules = {}',
+     'n_boot, TAGGER_BOOT_SEED + 1)\n    rules = {}', 'resamples_panos_within_city'),
+    ('S15 block `all` scored on the first stratum rows',
+     "        'all': tagger_stratum(data, np.ones(n, bool), W),",
+     "        'all': tagger_stratum(data, np.arange(n) < n // 2, W),", 'block_reports_its_own_data'),
+    ('S16 block reading read on v3',
+     "        'reading': tagger_reading(rules),",
+     "        'reading': tagger_reading({'v2': rules['v3']}),", 'block_reports_its_own_data'),
+    ('S17 block census_all uses the test rows',
+     "'tagger_census_all': tagger_census(data['split_cut']),",
+     "'tagger_census_all': tagger_census(data['test_cut']),", 'block_reports_its_own_data'),
+    ('S18 block census_test uses the split',
+     "'tagger_census_test': tagger_census(data['test_cut'])}",
+     "'tagger_census_test': tagger_census(data['split_cut'])}", 'block_reports_its_own_data'),
+    ('S19 block gate not first',
+     "    data = load_tagger(tagger_dir)\n    gate = tagger_gate(data)\n    n = len(data['uids'])",
+     "    data = load_tagger(tagger_dir)\n    gate = {}\n    n = len(data['uids'])", 'gate_first'),
+    ('S20 reading cell is the first stratum',
+     "cell = rules['v2']['strata'][TAGGER_STRATA[-1][0]]['contrasts']",
+     "cell = rules['v2']['strata'][TAGGER_STRATA[0][0]]['contrasts']", 'read_on_v2s_widest'),
+    ('S21 census p90 is p75',
+     "'window_deg_p90': pct(values, 90),",
+     "'window_deg_p90': pct(values, 75),", 'nearest_rank_and_shares'),
+    ('S22 census n is rows plus one',
+     "out = {'n': len(rows)}\n    for rule in TAGGER_RULES:",
+     "out = {'n': len(rows) + 1}\n    for rule in TAGGER_RULES:", 'nearest_rank_and_shares'),
+    ('S23 cell: unit weight point uses the replicates mask (nanmean of unit reps)',
+     'point_aps = [float(_ap_columns(Y[:, c], probs[:, c], unit)[0]) for c in cols]',
+     'point_aps = [float(np.nanmean(_ap_columns(Y[:, c], probs[:, c], Wt))) for c in cols]', 'unweighted_one'),
+    ('S24 cell: bce interval from the point twice',
+     "'bce': _stat(values[arm][2], values[arm][3]),",
+     "'bce': _stat(values[arm][2], np.full(len(values[arm][3]), values[arm][2])),", 'mean_over_its_expanded_list'),
+    ('S25 cell: per-tag ap order reversed',
+     "'ap': {t: num(a) for t, a in zip(tags, point_aps)}}",
+     "'ap': {t: num(a) for t, a in zip(tags, reversed(point_aps))}}", 'each_tags_ap_is_its_own'),
+    ('S26 cell: arms default ignores `arms` argument',
+     "arms = list(arms or data['arms'])",
+     "arms = list(data['arms'])", 'keeps_only_the_arms'),
+    ('L1 builder: cross-file truth agreement keyed by label_id alone',
+     "by_uid.setdefault(r['label_uid'], [r[t] for t in TAGGER_ALL_TAGS + ('pano_in_train',)]) != \\\n                    [r[t] for t in TAGGER_ALL_TAGS + ('pano_in_train',)]:",
+     "by_uid.setdefault(r['label_id'], [r[t] for t in TAGGER_ALL_TAGS + ('pano_in_train',)]) != \\\n                    [r[t] for t in TAGGER_ALL_TAGS + ('pano_in_train',)]:", 'recur_across_cities'),
+    ('L2 loader: arms ordered by label_id',
+     "key=lambda p: p[1]['label_uid'])",
+     "key=lambda p: int(p[1]['label_id']))", 'fake_extract_builds_and_loads'),
+    ('L3 loader: test rows joined to cut_input on label_id... via uid built from id only',
+     "cut_pairs = join_one_to_one(truth, cut, 'label_uid')",
+     "cut_pairs = join_one_to_one(truth, cut, 'label_id')", 'another_pano_in_cut_input'),
+    ('G8a cell: bce point is the replicate mean',
+     'values[arm] = (float(np.mean(point_aps)), rep_aps.mean(axis=0), float(row_bce.mean()), bce_reps)',
+     'values[arm] = (float(np.mean(point_aps)), rep_aps.mean(axis=0), float(np.nanmean(bce_reps)), bce_reps)', 'unweighted_one'),
+    ('S27 included tags rule on every row',
+     'positives = np.asarray(Y)[np.asarray(mask)].sum(axis=0)',
+     'positives = np.asarray(Y).sum(axis=0)', 'scores_only_its_included_tags'),
+    ('V1 a NaN bound reads as a reading',
+     'if lo is None or hi is None or not (math.isfinite(lo) and math.isfinite(hi)):',
+     'if lo is None or hi is None:', 'interval_reading'),
 ]
-SYNTHETIC = 'TestTaggerLogic or TestTheTaggerRefusals or TestTheTaggerStudyOnSyntheticInputs'
+SYNTHETIC = ('TestTaggerLogic or TestTheTaggerRefusals or TestTheTaggerStudyOnSyntheticInputs or '
+             'TestTheTaggerRefusalsReview2 or TestTheTaggerWiringOnSyntheticInputs or '
+             'test_the_builder_keeps_labels_whose_ids_recur_across_cities')
 if len(sys.argv) > 2 and sys.argv[2] == 'tagger':
     MUTANTS = [(name, old, new, '(%s) and (%s)' % (SYNTHETIC, k)) for name, old, new, k in TAGGER_MUTANTS]
 
+# pytest's exit codes: 0 all passed, 1 some test failed, 2 interrupted, 3 internal error, 4 usage error, 5 no test
+# collected. Only 1, with failures and no errors, is a kill.
+KILLED_CODE, NO_TESTS_CODE = 1, 5
 
-def run(text, k):
-    """(return code, the summary line) of the selected tests against `text` as the study script."""
+
+def run(text, k, collect_only=False):
+    """(return code, the summary line, the last stderr line) of the selected tests against `text` as the study
+    script; with collect_only, of collecting them."""
     d = os.path.join(WORK, 'm')
     shutil.rmtree(d, ignore_errors=True)
     os.makedirs(d)
@@ -243,31 +391,49 @@ def run(text, k):
         f.write(text)
     env = dict(os.environ, PYTHONPATH=os.pathsep.join([d, os.path.join(WT, 'reports', 'scripts'), WT]),
                PYTHONDONTWRITEBYTECODE='1')
-    proc = subprocess.run([sys.executable, '-m', 'pytest', TEST, '-q', '-p', 'no:cacheprovider', '-k', k],
-                          cwd=WT, env=env, capture_output=True, text=True)
-    tail = [l for l in proc.stdout.splitlines() if 'passed' in l or 'failed' in l or 'error' in l][-1:]
-    return proc.returncode, tail[0] if tail else proc.stdout[-200:]
+    cmd = [sys.executable, '-m', 'pytest', TEST, '-q', '-p', 'no:cacheprovider', '-k', k]
+    proc = subprocess.run(cmd + (['--collect-only'] if collect_only else []), cwd=WT, env=env, capture_output=True,
+                          text=True)
+    tail = [l for l in proc.stdout.splitlines() if 'passed' in l or 'failed' in l or 'error' in l
+            or 'selected' in l or 'collected' in l][-1:]
+    err = [l for l in proc.stderr.splitlines() if l.strip()][-1:]
+    return proc.returncode, tail[0] if tail else proc.stdout[-200:], err[0] if err else ''
 
 
-# Review 1 of PR-B, nit 5: the copy lives outside the repo, so a selected test that needs the repo through the
-# script's own REPO_ROOT (the regeneration fixture) errors for every copy, mutated or not, and an error used to
-# count as a kill. So: the unmutated copy must pass every selection first, and only a failure, never an error,
-# counts as a kill.
-with open(SRC, encoding='utf-8') as f:
-    TEXT = f.read()
-code, tail = run(TEXT, ' or '.join('(%s)' % k for _, _, _, k in MUTANTS))
-print('unmutated copy, every selection: %s' % tail, flush=True)
-if code != 0:
-    sys.exit('the unmutated copy does not pass its selections; no mutant can be read')
+def main():
+    # Review 1 of PR-B, nit 5: the copy lives outside the repo, so a selected test that needs the repo through the
+    # script's own REPO_ROOT (the regeneration fixture) errors for every copy, mutated or not, and an error used to
+    # count as a kill. Review 2 (agy findings 2 and 3): a selector that matches no test used to print SURVIVED. So,
+    # before any mutant: every selector must collect at least one test, and the unmutated copy must pass them all.
+    with open(SRC, encoding='utf-8') as f:
+        text = f.read()
+    for k in sorted({k for _, _, _, k in MUTANTS}):
+        code, tail, err = run(text, k, collect_only=True)
+        if code != 0:
+            return 'selector %r collects no test (pytest exit %d: %s %s)' % (k, code, tail, err)
+    code, tail, err = run(text, ' or '.join('(%s)' % k for _, _, _, k in MUTANTS))
+    print('unmutated copy, every selection: %s' % tail, flush=True)
+    if code != 0:
+        return 'the unmutated copy does not pass its selections (pytest exit %d: %s); no mutant can be read' % (
+            code, err)
+    results = []
+    for name, old, new, k in MUTANTS:
+        if text.count(old) != 1:
+            return '%s: its text occurs %d times in the script, not once' % (name, text.count(old))
+        code, tail, err = run(text.replace(old, new), k)
+        if code == NO_TESTS_CODE:
+            return '%s: its selector collected no test' % name
+        killed = code == KILLED_CODE and 'failed' in tail and 'error' not in tail
+        verdict = 'KILLED' if killed else ('SURVIVED' if code == 0 else 'ERROR (pytest exit %d: %s)' % (code, err))
+        results.append((name, k, killed, tail))
+        print('%-48s %-36s %s  %s' % (name, k.replace('(%s) and ' % SYNTHETIC, ''), verdict, tail), flush=True)
+    print('killed %d of %d' % (sum(r[2] for r in results), len(results)))
+    return None
 
-results = []
-for name, old, new, k in MUTANTS:
-    text = TEXT
-    assert text.count(old) == 1, (name, text.count(old))
-    code, tail = run(text.replace(old, new), k)
-    killed = code != 0 and 'failed' in tail and 'error' not in tail
-    verdict = 'KILLED' if killed else ('ERROR' if 'error' in tail else 'SURVIVED')
-    results.append((name, k, killed, tail))
-    print('%-48s %-36s %s  %s' % (name, k.replace('(%s) and ' % SYNTHETIC, ''), verdict, tail), flush=True)
-shutil.rmtree(WORK, ignore_errors=True)
-print('killed %d of %d' % (sum(r[2] for r in results), len(results)))
+
+try:
+    problem = main()
+finally:
+    shutil.rmtree(WORK, ignore_errors=True)  # review 2, agy finding 4: on every exit, the early ones included
+if problem:
+    sys.exit(problem)

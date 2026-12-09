@@ -672,6 +672,22 @@ scored on the GSV gold, so that the rule is chosen once.
   reads "undefined" rather than "includes 0" (no cell in the artifact is undefined, so no reading moved), and
   the mutation harness no longer counts an errored run as a kill (an unmutated copy must pass its selections
   first).
+- **Review 2 of PR-B found that "every refusal" above was not yet true, and that the wiring above the cells
+  was still pinned only by regeneration.** Eleven refusals of the builder and the loader, among them the
+  arm-set check above and the loader's split hash, survived the reviewer's mutants: round 1 had handed a bad
+  input to only some of them. The scored leak-free cell, what a stratum counts, and what `tagger_block` reports
+  (the `all` stratum, the reading, the census over the split, the counts) died only in the regeneration test,
+  because the fake RampNet's strata are too small to score a leak-free cell. Each now has a synthetic test
+  (`TestTheTaggerRefusalsReview2`, `TestTheTaggerWiringOnSyntheticInputs`); the leak-free cell is scored on 180
+  synthetic rows whose stratum's leak-free rows differ from both the stratum and the leak-free set, and a
+  cell's cross-entropy point is checked beside its mAP point. The reviewer's 44 mutants and one more are in the
+  mutation record. The harness now refuses a selector that collects no test (one used to print SURVIVED),
+  reports an error with pytest's exit code, and removes its temporary directory on every exit. An interval
+  with a NaN bound now reads "undefined" as well; none occurs in the artifact. Two slips of this round, both
+  caught by the mutation run before it was recorded: the first synthetic data put a leak-free row on every pano,
+  so a leak-free cell's pano count could not be told from its stratum's (S5 survived; leak-free is now whole
+  panos), and a selector edit renamed one review-1 mutant's tests to a test that cannot kill it (R7 survived;
+  restored).
 
 ## 9. Open questions and deferred follow-ups
 
@@ -712,8 +728,11 @@ and every table and number above against the artifact. For PR-B: tie-grouped AP 
 and against the long way, weighted AP equal to the AP of the expanded list, the float32 sigmoid's ties,
 cross-entropy stable at ±1000, the `label_uid` assert and the 1,170-row collision count, one-to-one joins, the
 rare-tag and leak-free rules, the strata edges, the 6 dp gate refusing before any stratum, the sha256 checks,
-paired contrasts and the reading rule, on synthetic data; every refusal of the extract builder and the loader,
-each stratum cut by its own rule, the bootstrap clustered by pano within city, the leak-free cell confined to its
-stratum, the cross-entropy contrast and replicates, and the census, on a fake RampNet; then the committed tagger
-extract, its hashes, counts and gate. Their mutation record: `mutation_check/mutants_tagger.out.txt` (43 of 43
-killed, each by a synthetic test). Code change: none outside `reports/` and this report's test.
+paired contrasts and the reading rule, on synthetic data; every refusal the extract builder and the loader raise,
+each handed an input it must refuse, each stratum cut by its own rule, the bootstrap clustered by pano within city,
+the leak-free cell confined to its stratum, the cross-entropy contrast and replicates, and the census, on a fake
+RampNet; a scored leak-free cell on the stratum's leak-free rows, a stratum's counts, a cell's cross-entropy point,
+and what the tagger block reports (the `all` stratum, the reading on v2, the census over the split, the counts),
+on synthetic data and the fake RampNet; then the committed tagger extract, its hashes, counts and gate. Their mutation record:
+`mutation_check/mutants_tagger.out.txt` (88 of 88 killed, each by a synthetic test).
+Code change: none outside `reports/` and this report's test.

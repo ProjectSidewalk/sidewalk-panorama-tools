@@ -1405,7 +1405,7 @@ def interval_reading(interval):
     """'below 0', 'above 0' or 'includes 0'; 'undefined' when no replicate gave a value (review 1 of PR-B, nit 1:
     a cell that could not be computed is not one that includes 0)."""
     lo, hi = interval
-    if lo is None or hi is None:
+    if lo is None or hi is None or not (math.isfinite(lo) and math.isfinite(hi)):
         return 'undefined'
     if hi < 0:
         return 'below 0'
