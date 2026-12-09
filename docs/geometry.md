@@ -5,7 +5,9 @@ equirectangular panorama, with rig-tilt correction", installable with pip so oth
 copying it. The geometry is numpy-only and has no I/O; since 1.1.0 the package also carries
 [the pano store's layout](#the-pano-store--sidewalk_panorama_toolsstore), the one module that touches files, and
 since 1.2.0 [the GSV tile fetcher](#fetching-a-gsv-panorama--sidewalk_panorama_toolsgsv_tiles) (one call since
-1.3.0), the one that touches the network (behind the `[gsv]` extra). Two projects use the geometry:
+1.3.0), the one that touches the network (behind the `[gsv]` extra), and since 1.4.0
+[monocular depth and the depth-sized crop](#monocular-depth-and-the-crop--sidewalk_panorama_toolsmono_depth) (the model
+behind the `[depth]` extra). Two projects use the geometry:
 
 * **sidewalk-validator-ai**, the training pipeline, which cuts its training views with it.
 * **sidewalk-ai-api**, the production API, which renders the same view of a label at inference time.
@@ -24,7 +26,9 @@ Pin a tag, never a branch. The distribution installs two things: the `sidewalk_p
 stored pano; the geometry modules never import it), and it needs Python 3.9 or newer. None of the
 runners (`DownloadRunner.py`, `CropRunner.py`, ...) is installed; they still run from a checkout. The tile
 fetcher needs the `[gsv]` extra ([below](#fetching-a-gsv-panorama--sidewalk_panorama_toolsgsv_tiles)), as the GPU
-grid needs `[torch]`; every other module works on the base install.
+grid needs `[torch]` and the depth model `[depth]` plus your own OpenCV
+([below](#monocular-depth-and-the-crop--sidewalk_panorama_toolsmono_depth)); every other module works on the base
+install. Since 1.4.0 the wheel also carries upstream Depth Anything V2's model code, vendored.
 
 ## Usage
 
@@ -437,6 +441,113 @@ its `config.py` at import, whose `headers_list` the package default `DEFAULT_HEA
 two equal). Logging goes to the root logger, with the scraper's `IMAGEDOWNLOAD:` prefix. `sidewalk_panorama_tools`
 itself never imports this module, so the base install stays free of the network stack.
 
+## Monocular depth and the crop — `sidewalk_panorama_tools.mono_depth`
+
+The depth model and the crop rule that training (sidewalk-validator-ai) and serving (sidewalk-ai-api) must share,
+defined once (#222 step 3). Both consumers, and a third copy in RampNet, carry their own: a model trained on one
+crop and served another loses accuracy without an error anywhere. **This is not Google's depth map**
+([docs/depth.md](depth.md), the scraper's `.depth.npz`), and not CropRunner's `v3-depth` sizing rule
+([docs/cropper.md](cropper.md)). It is a monocular estimate, Depth Anything V2's metric model, run on the label view.
+
+**The rule.** The view is the one the consumers render: `label_view(x_norm, y_norm, fov_h_deg=90.0, size=2048)` of
+an 8192 x 4096 pano (`VIEW_FOV_DEG`, `VIEW_SIZE_PX`). The statistic is the depth at its **centre pixel**,
+`depth[h // 2, w // 2]` (`centre_depth_m`), one pixel, not a window or a median. The crop's half-width is
+`int(6100 / depth_m)` (`crop_half_px`, `CROP_DEPTH_CONSTANT = 6100`), truncated, computed in float64 even from a
+float32 depth (the reciprocal form `int((1 / d) * 6100)` and an undeclared float32 division each land one pixel
+higher on some depths; the tests carry one of each). The square is cut around the view centre and clipped to the
+frame (`crop_box`; `clipped` is True when it reached past an edge: half-width 1024 on a 2048 view is the whole view,
+1025 is clipped), then resized to a 640 px long side with `cv2.INTER_CUBIC` (`resized_dims`, `CROP_LONG_SIDE_PX`).
+sidewalk-validator-ai#21 owns the constant and the statistic: its sweep kept 6100 (2026-11-29).
+
+```python
+from sidewalk_panorama_tools.geometry import label_view, render_view
+from sidewalk_panorama_tools.mono_depth import (DepthEstimator, VIEW_FOV_DEG, VIEW_SIZE_PX, depth_sized_crop)
+
+estimator = DepthEstimator()                                   # vitb, the pinned checkpoint, cuda/mps/cpu
+view, tilt = label_view(x_norm, y_norm, fov_h_deg=VIEW_FOV_DEG, size=VIEW_SIZE_PX, camera_pitch=pitch)
+view_rgb = render_view(pano_rgb, view, tilt)                   # pano_rgb: 8192 x 4096, RGB
+depth_m = estimator.depth_at_centre(view_rgb, color_order='RGB')
+crop, crop_half, clipped = depth_sized_crop(view_rgb, depth_m) # 640 px long side, RGB stays RGB
+```
+
+The rule alone (`centre_depth_m`, `crop_half_px`, `crop_box`, `resized_dims`) is numpy only. `crop_half_px` raises
+`ValueError` for a depth that is not a finite, positive number (`bool` included) and for a quotient that overflows;
+`crop_box` refuses a half-width below 1. `centre_crop(view, crop_half)` and `depth_sized_crop(view, depth_m)` cut and
+resize; they take no channel order, because the resize works per channel and keeps whatever order the image has.
+
+**`color_order` is required.** `DepthEstimator.infer(image, color_order=...)` and `depth_at_centre` take `'RGB'` or
+`'BGR'` and have no default. An array carries no channel order; every image this package renders is RGB; upstream's
+entry point takes BGR; and the two consumers differ (the validator renders RGB, the API BGR). A missed flip moves the
+centre depth by a median 0.26 m with no error (the validator's `docs/serving-parity-2026-10.md`). With no default,
+neither consumer inherits the other's convention.
+
+**The model.** Depth Anything V2 metric, trained on Virtual KITTI to 80 m (`DATASET`, `MAX_DEPTH_M`), input size 518
+(`INPUT_SIZE`), encoder `vitb` by default (`DEFAULT_ENCODER`, the one place the default is written); `vits` and `vitl`
+stay selectable for the validator's ablations. `infer` returns an (H, W) float32 array in metres. It does not call
+upstream's `infer_image`, which sends its input to cuda, else mps, whatever device the model is on (so a caller could
+not keep it off GPU 0, and the API crashed on Apple silicon); it builds the same preprocessing from upstream's own
+transforms, sends the tensor to the model's device and nowhere else, and upsamples as upstream does. On the CPU it
+equals `infer_image` bit for bit: tested on the real architecture in CI, and on the real checkpoint over 16 label views
+([the report](../reports/2026-12-08-mono-depth-wrapper-parity.md)). `device=None` is cuda, else mps, else cpu,
+upstream's order; an explicit device is honoured. `provenance` is a dict a run record can store: the encoder, the
+checkpoint's revision and sha256, the upstream commit, the package, torch, torchvision and OpenCV versions, the device,
+and whether xformers is active.
+
+**The checkpoints are pinned, and nothing else loads.** `CHECKPOINTS` holds the three vkitti files by Hugging Face
+repo, file, revision (a commit, never a branch), sha256 and size:
+
+| Encoder | Repo (`depth-anything/...`) | Revision | sha256 | Bytes |
+|---|---|---|---|---|
+| `vits` | `Depth-Anything-V2-Metric-VKITTI-Small` | `c725b8589bdf6ab04072cab74c0467830db80d6d` | `9203e538...` | 99,221,808 |
+| `vitb` | `Depth-Anything-V2-Metric-VKITTI-Base` | `e96fd0c8cedf1825a55b9c61309f754982948df0` | `4dad67a7...` | 389,964,656 |
+| `vitl` | `Depth-Anything-V2-Metric-VKITTI-Large` | `070e97e4b80e317ec1d03c19927304f4091a180b` | `239b1054...` | 1,341,401,064 |
+
+`DepthEstimator()` with no `checkpoint` calls `fetch_checkpoint(encoder)`, which downloads the pinned file through
+`huggingface_hub.hf_hub_download` on first use, into the standard Hugging Face cache (`HF_HOME` / `HF_HUB_CACHE`, or
+`cache_dir=`), and then reads it from there; `HF_HUB_OFFLINE=1` works once it is cached, so a Docker image can call
+`fetch_checkpoint()` at build time and run offline. `DepthEstimator(checkpoint=path)` takes a pre-staged copy, on a
+cluster's storage for example, and makes no Hub call; on a shared cluster filesystem that is also the way round the Hub
+library's file locking. Either way the file's size and sha256 must equal its encoder's pin, checked before
+`torch.load(..., weights_only=True)` reads it, every time (the Hub library does not re-hash a cached file); otherwise
+`CheckpointMismatchError` (a `ValueError`). There is no argument that loads another file: the maximum depth is not
+stored in a checkpoint, so one trained to another maximum has the same shapes, loads cleanly and returns depths scaled
+by the ratio. Supporting another checkpoint is a release that pins it with its maximum depth.
+
+**What to install.** The rule needs only the base install. The pixel crop needs OpenCV, and `DepthEstimator` needs the
+`[depth]` extra (torch, torchvision, huggingface_hub) **plus** OpenCV:
+
+```bash
+pip install "sidewalk-panorama-tools[depth] @ git+https://github.com/ProjectSidewalk/sidewalk-panorama-tools@<tag>"
+pip install opencv-python          # or opencv-python-headless: either one, never both in one environment
+```
+
+OpenCV is deliberately not in the extra: both consumers already pin `opencv-python`, and an extra naming either build
+would put two in one environment. Each import is lazy, so the module imports on the base install, and a missing one
+raises an `ImportError` that says what to install. `sidewalk_panorama_tools` itself never imports this module.
+
+**xformers.** Upstream's attention layers switch to xformers whenever it is importable, and log
+`xFormers not available` to stderr when it is not. Neither consumer installs it, and the parity results above are
+without it; `provenance['xformers']` records which path ran.
+
+**Where the model code comes from.** Upstream's `metric_depth/depth_anything_v2` subtree at commit
+`a561b849ebae10a6f5ef49e26c83cbbcd36c71bf` (`UPSTREAM_COMMIT`), 12 files, is carried verbatim in
+`sidewalk_panorama_tools/_vendor/depth_anything_v2/`, with upstream's notice file beside it; the package metadata
+covers the vendored files. Nothing in it is edited or added. `tests/fixtures/mono_depth/vendor_manifest.json` pins
+every file's bytes (built from upstream by the script beside it), and the CI wheel step checks the installed copy
+against it. So `pip install` is enough: no submodule, no `sys.path` edit. Upstream is not installable with pip, and
+Hugging Face's `transformers` port preprocesses differently, so its depths would not match the ones today's training
+crops were sized with.
+
+**Known limits.**
+
+* `cv2.INTER_CUBIC` runs twice, in the model's preprocessing and in the crop, so the OpenCV version and the CPU
+  architecture both move results. It differs by one grey level on a few percent of pixels between arm64 and x86_64
+  builds (the validator's parity report). Training and serving both run x86_64 with OpenCV 4.12.0.88, which CI pins.
+* Results are bit-identical only on one device and one software stack. Across torch releases the validator measured
+  1.8 mm of centre-depth movement; the committed golden values carry a 5 mm tolerance, and the half-width is
+  asserted only on views whose depth is at least that far from a truncation boundary (the bins are d²/6100 wide:
+  1.6 cm at 10 m).
+
 ## Provenance and releases
 
 The view geometry is ported from RampNet `rampnet/crops.py` at commit
@@ -450,6 +561,17 @@ that they match), tag it, and say in the release what a consumer will see change
 
 **Releases.**
 
+* **1.4.0** (#222 step 3): adds `mono_depth`, the Depth Anything V2 metric wrapper (`DepthEstimator`,
+  `fetch_checkpoint`, the three pinned vkitti checkpoints, `vitb` by default) and the `6100 / depth` crop rule
+  (`centre_depth_m`, `crop_half_px`, `crop_box`, `resized_dims`, and with OpenCV `centre_crop` and
+  `depth_sized_crop`); a vendored subpackage, `sidewalk_panorama_tools._vendor.depth_anything_v2` (upstream's model
+  code at `a561b849ebae10a6f5ef49e26c83cbbcd36c71bf`, verbatim, with upstream's notice file; the package metadata now
+  covers it); and the `[depth]` extra (torch, torchvision, huggingface_hub; OpenCV is yours to install). The base
+  dependencies are unchanged, and nothing in `geometry`, `pose`, `torch_geometry`, `store`, `ps_math`, `labels` or
+  `gsv_tiles` changed, so a consumer re-pinning sees the same views byte for byte. Both consumers pin 1.0.0 today;
+  on the way to 1.4.0 they also cross 1.1.0, which made `pillow` a base dependency, and the additions in 1.1.0 to
+  1.3.0 above. What each consumer replaces is listed in [the report](../reports/2026-12-08-mono-depth-wrapper-parity.md);
+  the two must re-pin together.
 * **1.3.0** (2026-11-15, #236): adds `gsv_tiles.fetch_equirect`, the one-call fetch (probe, frame check, tile
   fan-out, optional `max_width`), and its awaitable form `fetch_equirect_async`; three refusals a consumer can
   catch by name (`PanoGoneError`, `ZoomDisagreementError`, `PhotosphereUnsupportedError`, each a `ValueError`);

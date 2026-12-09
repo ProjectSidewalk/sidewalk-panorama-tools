@@ -83,7 +83,7 @@ framing. See [docs/geometry.md](docs/geometry.md).
 |---|---|
 | [Downloader](docs/downloader.md) | Install, options, runtime budgets, imagery sources, `config.py`, the nightly queue, and pulling from the pano store |
 | [Cropper](docs/cropper.md) | Crop geometry, the two preflights, outcome taxonomy, and what to know before training on the crops |
-| [Geometry package](docs/geometry.md) | The pip-installable `sidewalk_panorama_tools`: a perspective view of a label with rig-tilt correction, for other projects |
+| [Geometry package](docs/geometry.md) | The pip-installable `sidewalk_panorama_tools`: a perspective view of a label with rig-tilt correction, the store layout, the GSV tile fetcher, and Depth Anything V2 metric depth with the depth-sized crop, for other projects |
 | [Depth maps](docs/depth.md) | The `.npz` artifact format, the plane fields, migration — and **what the depth product is and isn't** |
 | [Ops](docs/ops.md) | Storage layout, the resume ledgers, the 20-column `log.csv`, how a crashed run reads, and operating the production host (deploy, rollback, adding a city) |
 | [Log analyzer](docs/log-analyzer.md) | SFTP setup, the per-city health checks, and the depth backfill report |
