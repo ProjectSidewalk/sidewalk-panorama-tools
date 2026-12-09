@@ -375,6 +375,43 @@ class TestTheWorkflowsInstallStreetlevelWithoutItsDependencies:
             'the %s job never imports torch after installing it' % job
 
 
+_JOBS_WITH_MONO_DEPTH = [pytest.param(GATED_WORKFLOW, 'pytest', id='tests.yml-pytest'),
+                         pytest.param(GATED_WORKFLOW, 'package', id='tests.yml-package'),
+                         pytest.param(LATEST_WORKFLOW, 'pytest-latest', id='tests-latest.yml')]
+
+
+class TestMonoDepthsDependenciesAreImportedAfterTheyAreInstalled:
+    """tests/test_mono_depth_torch.py starts with importorskip for torch, torchvision and cv2 (#222 step 3), so a
+    broken install would skip the wrapper and crop tests behind a green check. Every job that runs it installs both
+    and then imports both in a step of its own, after the last install."""
+
+    @pytest.mark.parametrize('path, job', _JOBS_WITH_MONO_DEPTH)
+    def test_torchvision_comes_from_the_cpu_index_without_its_dependencies(self, path, job):
+        lines = [line for line in _job_lines(path, job) if re.match(r'^\s*-?\s*run:.*\bpip3? install\b', line)]
+        tv = [line for line in lines if re.search(r'\btorchvision\b', line)]
+        assert tv, 'the %s job installs no torchvision' % job
+        assert all('--no-deps' in line and 'download.pytorch.org/whl/cpu' in line for line in tv), tv
+
+    @pytest.mark.parametrize('path, job', _JOBS_WITH_MONO_DEPTH)
+    def test_cv2_and_torchvision_are_imported_after_they_are_installed(self, path, job):
+        lines = _job_lines(path, job)
+        installs = [i for i, line in enumerate(lines) if re.match(r'^\s*-?\s*run:.*\bpip3? install\b', line)
+                    and re.search(r'\b(torchvision|opencv-python-headless)\b', line)]
+        assert len(installs) >= 2, 'the %s job does not install both torchvision and OpenCV' % job
+        imports = [i for i, line in enumerate(lines)
+                   if re.match(r'^\s*-?\s*run:\s*python -c "import cv2, torchvision\b', line)]
+        assert any(i > installs[-1] for i in imports), \
+            'the %s job never imports cv2 and torchvision after installing them' % job
+
+    @pytest.mark.parametrize('path, job', _JOBS_WITH_MONO_DEPTH[:2])
+    def test_the_gated_jobs_run_both_test_files(self, path, job):
+        text = '\n'.join(_job_lines(path, job))
+        if job == 'package':
+            assert 'tests/test_mono_depth.py' in text and 'tests/test_mono_depth_torch.py' in text
+        else:
+            assert re.search(r'python -m pytest tests\s', text)
+
+
 # The documents that show an install: a block that installs requirements.txt must also install
 # requirements-nodeps.txt, the --no-deps way, or a reader following it gets a venv without streetlevel.
 DOC_FILES = sorted([os.path.join(REPO_ROOT, name) for name in ('README.md', 'CONTRIBUTING.md', 'CLAUDE.md')]
