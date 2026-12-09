@@ -435,11 +435,18 @@ class TestTheVendoredTree:
     def test_the_depth_extra_is_torch_torchvision_and_the_hub_and_not_opencv(self):
         """D6: OpenCV stays out of [depth] (both consumers pin opencv-python, so an extra naming either build would put
         two in one environment), and torchvision stays in (upstream's dpt.py imports it)."""
-        with open(os.path.join(REPO_ROOT, 'pyproject.toml'), encoding='utf-8') as f:
-            text = f.read()
-        match = re.search(r'^depth = \[(.*)\]$', text, re.M)
-        assert match, 'pyproject.toml has no [depth] extra'
-        assert sorted(re.findall(r'"([^"]+)"', match.group(1))) == ['huggingface_hub', 'torch', 'torchvision']
+        try:
+            import tomllib
+        except ImportError:                     # Python 3.10, the package job: pytest itself depends on tomli there
+            import tomli as tomllib
+        from packaging.requirements import Requirement
+        from packaging.utils import canonicalize_name
+
+        with open(os.path.join(REPO_ROOT, 'pyproject.toml'), 'rb') as f:
+            extras = tomllib.load(f)['project']['optional-dependencies']
+        assert 'depth' in extras, 'pyproject.toml has no [depth] extra'
+        names = sorted(canonicalize_name(Requirement(r).name) for r in extras['depth'])
+        assert names == ['huggingface-hub', 'torch', 'torchvision']
 
     def test_git_never_normalises_its_line_endings(self, vendor_manifest):
         rels = sorted(vendor_manifest['files']) + [vendor_manifest['notice']['vendored_as']]
@@ -465,9 +472,10 @@ def test_hf_hub_download_still_takes_the_four_arguments():
 
 
 @pytest.mark.skipif(not (os.environ.get('SIDEWALK_LIVE_DEPTH_TESTS') and os.environ.get('SIDEWALK_LIVE_TILE_TESTS')),
-                    reason='set SIDEWALK_LIVE_DEPTH_TESTS=1 and SIDEWALK_LIVE_TILE_TESTS=1 (which lifts the network '
-                           'guard) to check every pin against the Hub')
-@pytest.mark.parametrize('encoder', ['vits', 'vitb', 'vitl'])
+                    reason='set SIDEWALK_LIVE_DEPTH_TESTS=1 and SIDEWALK_LIVE_TILE_TESTS=1 to check every pin against '
+                           'the Hub; the second lifts the network guard, so in a whole-suite run it also turns on the '
+                           'live tile tests (run this file alone to avoid them)')
+@pytest.mark.parametrize('encoder', sorted(md.CHECKPOINTS))
 def test_every_pin_is_the_hubs_file(encoder):
     """Opt-in, and the only check of the vits and vitl pins: the real runs load vitb alone. A wrong pin fails closed
     (CheckpointMismatchError on the first load), so this catches a typo before a consumer does. Reads file metadata
@@ -549,39 +557,68 @@ def depths_by_name(capture):
 
 class TestOtherMachines:
     """The same 16 views on other hardware (2026-12-09; reports/2026-12-08-mono-depth-wrapper-parity.md, "On a GPU").
-    The golden file stays the CPU capture; these say how far another machine moves it."""
+    The golden file stays the CPU capture; these say how far another machine moves it. Every figure the report gives
+    for them is asserted here, from the files."""
 
-    def gap(self, golden, other):
+    FILES = ['capture-cuda-a40-torch2.13.0.json', 'capture-cuda-a40-torch2.13.0-run2.json',
+             'capture-linux-cpu-torch2.13.0.json']
+
+    def gap(self, golden, other, names=None):
+        """The largest |depth difference| in metres over ``names`` (all 16 by default), and the views whose
+        half-width the rule, recomputed from each file's own depth, gives differently."""
         mine, theirs = depths_by_name(golden), depths_by_name(other)
         assert set(mine) == set(theirs)
-        flips = [n for n in mine if theirs[n]['crop_half_px'] != mine[n]['crop_half_px']]
-        return max(abs(theirs[n]['centre_depth_m'] - mine[n]['centre_depth_m']) for n in mine), flips
+        names = list(mine) if names is None else names
+        flips = [n for n in mine
+                 if md.crop_half_px(theirs[n]['centre_depth_m']) != md.crop_half_px(mine[n]['centre_depth_m'])]
+        return max(abs(theirs[n]['centre_depth_m'] - mine[n]['centre_depth_m']) for n in names), flips
+
+    @pytest.mark.parametrize('name', FILES)
+    def test_every_stored_half_width_is_the_rule_on_its_own_depth(self, name):
+        for row in load_json(name)['views'] + load_json(name)['near_boundary']:
+            assert row['crop_half_px'] == md.crop_half_px(row['centre_depth_m']), (name, row['name'])
+
+    @pytest.mark.parametrize('name', FILES)
+    def test_each_was_the_pinned_file_and_the_golden_files_code(self, golden, name):
+        p, g = load_json(name)['provenance'], golden['provenance']
+        for key in ('encoder', 'checkpoint_revision', 'checkpoint_sha256', 'upstream_commit', 'dataset', 'max_depth_m',
+                    'input_size', 'cv2', 'numpy', 'xformers'):
+            assert p[key] == g[key], (name, key)
+        assert p['package_version'] == '1.4.0'
 
     def test_a_cuda_gpu_moves_every_depth_by_under_2_mm_and_flips_no_half_width(self, golden):
         gpu = load_json('capture-cuda-a40-torch2.13.0.json')
         p = gpu['provenance']
-        assert (p['device'], p['gpu'], p['torch'], p['cuda'], p['xformers']) == (
-            'cuda', 'NVIDIA A40', '2.13.0+cu130', '13.0', False)
-        assert (p['checkpoint_sha256'], p['cv2'], p['numpy']) == (
-            golden['provenance']['checkpoint_sha256'], golden['provenance']['cv2'], golden['provenance']['numpy'])
-        assert (p['cudnn_allow_tf32'], p['matmul_allow_tf32']) == (True, False)       # PyTorch's defaults
+        assert (p['device'], p['gpu'], p['gpu_capability'], p['torch'], p['torchvision'], p['cuda'], p['cudnn'],
+                p['driver']) == ('cuda', 'NVIDIA A40', [8, 6], '2.13.0+cu130', '0.28.0+cu130', '13.0', 92000,
+                                 '580.196.11')
+        assert (p['cudnn_allow_tf32'], p['matmul_allow_tf32'], p['cudnn_benchmark'], p['cudnn_deterministic']) == (
+            True, False, False, False)                                              # PyTorch's defaults
         worst, flips = self.gap(golden, gpu)
         assert round(worst * 1000, 2) == 1.86 and worst <= golden['tolerance_m'] and flips == []
-        moved = [n for n, r in depths_by_name(gpu).items() if r['centre_depth_m'] != depths_by_name(golden)[n][
-            'centre_depth_m']]
-        assert len(moved) == 16
+        worst_golden, _ = self.gap(golden, gpu, names=[r['name'] for r in golden['views']])
+        assert round(worst_golden * 1000, 2) == 1.74
+        mine = depths_by_name(golden)
+        assert sum(r['centre_depth_m'] != mine[n]['centre_depth_m'] for n, r in depths_by_name(gpu).items()) == 16
         for r in gpu['views'] + gpu['near_boundary']:       # on the GPU too, the wrapper is upstream bit for bit
             assert r['bitwise_equal_to_infer_image'] is True and r['rgb_equals_bgr'] is True, r['name']
 
     def test_the_gpu_gave_the_same_depths_twice(self):
-        one = depths_by_name(load_json('capture-cuda-a40-torch2.13.0.json'))
-        two = depths_by_name(load_json('capture-cuda-a40-torch2.13.0-run2.json'))
-        assert {n: r['centre_depth_m'] for n, r in one.items()} == {n: r['centre_depth_m'] for n, r in two.items()}
+        one = load_json('capture-cuda-a40-torch2.13.0.json')
+        two = load_json('capture-cuda-a40-torch2.13.0-run2.json')
+        assert one['provenance'] == two['provenance']
+        assert ({n: r['centre_depth_m'] for n, r in depths_by_name(one).items()}
+                == {n: r['centre_depth_m'] for n, r in depths_by_name(two).items()})
+        assert all(r['bitwise_equal_to_infer_image'] and r['rgb_equals_bgr'] for r in depths_by_name(two).values())
 
     def test_another_x86_64_cpu_moves_every_depth_by_under_a_tenth_of_a_mm(self, golden):
         """The GPU's node, on its CPU: Linux against the golden file's Windows, same versions but torch's CUDA build."""
         cpu = load_json('capture-linux-cpu-torch2.13.0.json')
-        assert (cpu['provenance']['device'], cpu['provenance']['system'], cpu['provenance']['machine']) == (
-            'cpu', 'Linux', 'x86_64')
+        p = cpu['provenance']
+        assert (p['device'], p['system'], p['machine'], p['torch'], p['torch_threads']) == (
+            'cpu', 'Linux', 'x86_64', '2.13.0+cu130', 4)
         worst, flips = self.gap(golden, cpu)
         assert round(worst * 1000, 3) == 0.019 and flips == []
+        mine = depths_by_name(golden)
+        assert sum(r['centre_depth_m'] == mine[n]['centre_depth_m'] for n, r in depths_by_name(cpu).items()) == 3
+        assert all(r['bitwise_equal_to_infer_image'] and r['rgb_equals_bgr'] for r in depths_by_name(cpu).values())

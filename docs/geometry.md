@@ -486,8 +486,8 @@ neither consumer inherits the other's convention.
 stay selectable for the validator's ablations. `infer` returns an (H, W) float32 array in metres. It does not call
 upstream's `infer_image`, which sends its input to cuda, else mps, whatever device the model is on (so a caller could
 not keep it off GPU 0, and the API crashed on Apple silicon); it builds the same preprocessing from upstream's own
-transforms, sends the tensor to the model's device and nowhere else, and upsamples as upstream does. On the CPU it
-equals `infer_image` bit for bit: tested on the real architecture in CI, and on the real checkpoint over 16 label views, on a CPU and on a CUDA GPU
+transforms, sends the tensor to the model's device and nowhere else, and upsamples as upstream does. It equals
+`infer_image` bit for bit: on the CPU, on the real architecture in CI; on the real checkpoint, over 16 label views on a CPU and on a CUDA GPU
 ([the report](../reports/2026-12-08-mono-depth-wrapper-parity.md)). `device=None` is cuda, else mps, else cpu,
 upstream's order; an explicit device is honoured. `provenance` is a dict a run record can store: the encoder, the
 checkpoint's revision and sha256, the upstream commit, the package, torch, torchvision and OpenCV versions, the device,
@@ -544,7 +544,7 @@ crops were sized with.
   architecture both move results. It differs by one grey level on a few percent of pixels between arm64 and x86_64
   builds (the validator's parity report). Training and serving both run x86_64 with OpenCV 4.12.0.88, which CI pins.
 * Results are bit-identical only on one device and one software stack. Across torch releases the validator measured
-  1.8 mm of centre-depth movement; an NVIDIA A40 moved the golden views by up to 1.86 mm (TF32 at PyTorch's defaults) and
+  1.8 mm of centre-depth movement; an NVIDIA A40 moved the 16 measured views by up to 1.86 mm (the 14 golden ones by 1.74 mm; TF32 at PyTorch's defaults) and
   another x86_64 CPU by up to 0.019 mm, with no half-width changed (the report's "On a GPU"). On the GPU, too, `infer`
   equals upstream's `infer_image` bit for bit, and repeats exactly. The committed golden values carry a 5 mm tolerance,
   and the half-width is asserted only on views whose depth is at least that far from a truncation boundary (the bins are

@@ -420,14 +420,14 @@ class TestMonoDepthsDependenciesAreImportedAfterTheyAreInstalled:
             assert any('tests/test_mono_depth.py' in line and 'tests/test_mono_depth_torch.py' in line
                        for line in runs), runs
         else:
-            assert any(re.search(r'python -m pytest tests\s', line) for line in runs), runs
+            assert any(re.search(r'python -m pytest tests(\s|$)', line) for line in runs), runs
 
     def test_the_weekly_job_installs_and_imports_the_hub(self):
         """Without huggingface_hub the weekly job's signature check (test 18) is importorskip-ped and the job stays
         green while checking nothing."""
         lines = _job_lines(LATEST_WORKFLOW, 'pytest-latest')
         installs = [i for i, line in enumerate(lines)
-                    if re.match(r'^\s*-?\s*run:.*\bpip3? install\b.*\bhuggingface_hub\b', line)]
+                    if re.match(r'^\s*-?\s*run:.*\bpip3? install\b.*\bhuggingface[-_]hub\b', line)]
         assert installs, 'tests-latest.yml installs no huggingface_hub'
         imports = [i for i, line in enumerate(lines)
                    if re.match(r'^\s*-?\s*run:\s*python -c "import\b.*\bhuggingface_hub\b', line)]
@@ -436,9 +436,11 @@ class TestMonoDepthsDependenciesAreImportedAfterTheyAreInstalled:
     def test_the_wheel_step_hashes_every_vendored_file(self):
         """The package job's wheel check compares each installed vendored file with the manifest's sha256, so a
         wheel that ships a changed copy fails there and not only in the source-tree tests."""
-        text = '\n'.join(_job_lines(GATED_WORKFLOW, 'package'))
-        assert 'tests/fixtures/mono_depth/vendor_manifest.json' in text
-        assert "hashlib.sha256(data).hexdigest() == want['sha256']" in text
+        lines = _job_lines(GATED_WORKFLOW, 'package')
+        assert any('tests/fixtures/mono_depth/vendor_manifest.json' in line and not line.lstrip().startswith('#')
+                   for line in lines)
+        # the statement itself, not a commented-out copy (a substring check over the job text passed either way)
+        assert any(line.strip() == "assert hashlib.sha256(data).hexdigest() == want['sha256'], rel" for line in lines)
 
 
 # The documents that show an install: a block that installs requirements.txt must also install

@@ -535,20 +535,25 @@ def test_the_real_checkpoint_reproduces_the_golden_depths():
 
 
 class Probe:
-    """An estimator on ``device`` whose upstream ``infer_image`` records which devices upstream's own rule could see."""
+    """An estimator on ``device`` whose upstream ``infer_image`` records which devices upstream's own rule could see.
+    ``upstream_shift`` and ``rgb_shift`` make upstream's answer, or the answer for RGB input, differ by that much."""
 
-    def __init__(self, device):
+    def __init__(self, device, upstream_shift=0.0, rgb_shift=0.0, upstream_raises=False):
         self.device = torch.device(device)
         self.provenance = {'input_size': md.INPUT_SIZE}
         self.seen = []
+        self.shifts = upstream_shift, rgb_shift
+        self.upstream_raises = upstream_raises
         self.model = types.SimpleNamespace(infer_image=self._infer_image)
 
     def infer(self, image, *, color_order):
-        return np.full(image.shape[:2], 10.0, np.float32)
+        return np.full(image.shape[:2], 10.0 + (self.shifts[1] if color_order == 'RGB' else 0.0), np.float32)
 
     def _infer_image(self, image, input_size):
         self.seen.append((torch.cuda.is_available(), torch.backends.mps.is_available()))
-        return np.full(image.shape[:2], 10.0, np.float32)
+        if self.upstream_raises:
+            raise RuntimeError('upstream failed')
+        return np.full(image.shape[:2], 10.0 + self.shifts[0], np.float32)
 
 
 class TestTheCaptureComparesUpstreamOnTheEstimatorsDevice:
@@ -568,3 +573,92 @@ class TestTheCaptureComparesUpstreamOnTheEstimatorsDevice:
     def test_a_device_upstreams_rule_cannot_pick_is_refused(self):
         with pytest.raises(SystemExit, match='meta'):
             load_capture_module().measure(Probe('meta'), names=['crosswalk-left'], compare_upstream=True)
+
+    @pytest.mark.parametrize('cuda', [False, True], ids=['no-cuda', 'cuda-0-current'])
+    def test_a_cuda_device_other_than_the_current_one_is_refused(self, monkeypatch, cuda):
+        """Upstream sends its input to plain 'cuda', the current device; a model on cuda:1 would get it on cuda:0.
+        On a torch without CUDA, an indexed device is refused the same way, not by an AssertionError from torch."""
+        monkeypatch.setattr(torch.cuda, 'is_available', lambda: cuda)
+        if cuda:        # without CUDA, torch's own current_device() raises AssertionError: it must not be reached
+            monkeypatch.setattr(torch.cuda, 'current_device', lambda: 0)
+        capture = load_capture_module()
+        with pytest.raises(SystemExit, match='cuda:1'):
+            capture.measure(Probe('cuda:1'), names=['crosswalk-left'], compare_upstream=True)
+        if cuda:
+            probe = Probe('cuda:0')
+            capture.measure(probe, names=['crosswalk-left'], compare_upstream=True)
+            assert probe.seen == [(True, False)]
+
+    def test_availability_is_restored_when_upstream_raises(self, monkeypatch):
+        monkeypatch.setattr(torch.cuda, 'is_available', lambda: True)
+        monkeypatch.setattr(torch.backends.mps, 'is_available', lambda: True)
+        with pytest.raises(RuntimeError, match='upstream failed'):
+            load_capture_module().measure(Probe('cpu', upstream_raises=True), names=['crosswalk-left'],
+                                          compare_upstream=True)
+        assert torch.cuda.is_available() is True and torch.backends.mps.is_available() is True
+
+    @pytest.mark.parametrize('upstream_shift, rgb_shift, want', [(1e-6, 0.0, (False, True)), (0.0, 1e-6, (True, False)),
+                                                                 (0.0, 0.0, (True, True))])
+    def test_each_parity_flag_is_false_when_its_two_answers_differ(self, upstream_shift, rgb_shift, want):
+        """Test 17 and every committed capture rest on these two flags (review 2 of PR 265: both could be hard-coded
+        true with every test green)."""
+        probe = Probe('cpu', upstream_shift=upstream_shift, rgb_shift=rgb_shift)
+        (row,) = load_capture_module().measure(probe, names=['crosswalk-left'], compare_upstream=True)
+        assert (row['bitwise_equal_to_infer_image'], row['rgb_equals_bgr']) == want
+
+
+class TestTheCaptureScript:
+    """capture.py's own code paths that only a GPU run reaches: the --device option and the GPU provenance."""
+
+    def rows(self):
+        return [{'name': 'crosswalk-left', 'x_norm': 0.06, 'y_norm': 0.62, 'centre_depth_m': 17.6532,
+                 'crop_half_px': 345, 'quotient': 6100 / 17.6532, 'bitwise_equal_to_infer_image': True,
+                 'rgb_equals_bgr': True}]
+
+    def test_the_device_option_reaches_the_estimator(self, tmp_path, monkeypatch):
+        capture = load_capture_module()
+        built = []
+
+        def estimator(checkpoint, device):
+            built.append(device)
+            probe = Probe(device)
+            probe.provenance = {'device': str(probe.device)}
+            return probe
+
+        monkeypatch.setattr(md, 'DepthEstimator', estimator)
+        monkeypatch.setattr(capture, 'measure', lambda est, compare_upstream: self.rows())
+        out = tmp_path / 'capture.json'
+        capture.main(['--checkpoint', 'unused.pth', '--tolerance', '0.005', '--device', 'mps', '--out', str(out)])
+        assert built == ['mps']
+        assert json.loads(out.read_text(encoding='utf-8'))['provenance']['device'] == 'mps'
+
+    def test_a_device_upstream_cannot_use_is_refused_before_any_checkpoint_work(self, tmp_path, monkeypatch):
+        capture = load_capture_module()
+        touched = []
+        monkeypatch.setattr(md, 'DepthEstimator', lambda **k: touched.append('load'))
+        monkeypatch.setattr(md, 'fetch_checkpoint', lambda *a, **k: touched.append('fetch'))
+        with pytest.raises(SystemExit, match='meta'):
+            capture.main(['--tolerance', '0.005', '--device', 'meta', '--out', str(tmp_path / 'x.json')])
+        assert touched == []
+
+    def test_gpu_provenance_records_the_card_and_each_switch_under_its_own_name(self, monkeypatch):
+        capture = load_capture_module()
+        fake = types.SimpleNamespace(
+            cuda=types.SimpleNamespace(get_device_name=lambda d: 'card for %s' % d,
+                                       get_device_capability=lambda d: (8, 6)),
+            version=types.SimpleNamespace(cuda='13.0'),
+            backends=types.SimpleNamespace(
+                cudnn=types.SimpleNamespace(version=lambda: 92000, allow_tf32=True, benchmark=False,
+                                            deterministic=False),
+                cuda=types.SimpleNamespace(matmul=types.SimpleNamespace(allow_tf32=False))),
+            get_float32_matmul_precision=lambda: 'highest')
+        calls = []
+        monkeypatch.setattr(capture.subprocess, 'run', lambda cmd, **k: calls.append(cmd) or types.SimpleNamespace(
+            stdout='580.196.11\n580.196.11\n'))
+        got = capture.gpu_provenance(fake, torch.device('cuda', 1))
+        assert got == {'gpu': 'card for cuda:1', 'gpu_capability': [8, 6], 'cuda': '13.0', 'cudnn': 92000,
+                       'driver': '580.196.11', 'cudnn_allow_tf32': True, 'matmul_allow_tf32': False,
+                       'float32_matmul_precision': 'highest', 'cudnn_benchmark': False, 'cudnn_deterministic': False}
+        assert not any('-i' in cmd for cmd in calls)       # one driver per host: no device index to mistranslate
+        assert capture.gpu_provenance(fake, torch.device('cpu')) == {}
+        assert capture.gpu_provenance(fake, torch.device('mps')) == {}

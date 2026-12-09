@@ -100,13 +100,15 @@ def upstream_picks(device):
     ``device`` for the length of the block, so ``infer_image`` runs where the estimator's model is.
 
     Without it the comparison is wrong on any machine with a GPU: a CPU model would be handed a cuda input. Raises
-    ``SystemExit`` for a device that rule can never pick (e.g. ``meta``, or a second cuda device).
+    ``SystemExit`` for a device that rule can never pick (e.g. ``meta``, or a cuda device other than the current one,
+    including any indexed cuda device on a torch without CUDA).
     """
     import torch
 
     device = torch.device(device)
     if device.type not in ('cpu', 'cuda', 'mps') or (
-            device.type == 'cuda' and device.index is not None and device.index != torch.cuda.current_device()):
+            device.type == 'cuda' and device.index is not None
+            and (not torch.cuda.is_available() or device.index != torch.cuda.current_device())):
         raise SystemExit('upstream infer_image cannot run on %s: it picks cuda (the current device), else mps, else '
                          'cpu' % device)
     real = torch.cuda.is_available, torch.backends.mps.is_available
@@ -147,11 +149,10 @@ def gpu_provenance(torch, device):
     """What decides a GPU result besides the code: the card, CUDA, cuDNN, the driver and the TF32 switches."""
     if device.type != 'cuda':
         return {}
-    try:
-        driver = subprocess.run(['nvidia-smi', '--query-gpu=driver_version', '--format=csv,noheader', '-i',
-                                 str(torch.cuda.current_device())], capture_output=True, text=True,
-                                check=True).stdout.strip()
-    except (OSError, subprocess.CalledProcessError):
+    try:    # one driver per host, so no device index (nvidia-smi's are physical, torch's logical)
+        driver = subprocess.run(['nvidia-smi', '--query-gpu=driver_version', '--format=csv,noheader'],
+                                capture_output=True, text=True, check=True).stdout.split()[0]
+    except (OSError, subprocess.CalledProcessError, IndexError):
         driver = None
     return {'gpu': torch.cuda.get_device_name(device), 'gpu_capability': list(torch.cuda.get_device_capability(device)),
             'cuda': torch.version.cuda, 'cudnn': torch.backends.cudnn.version(), 'driver': driver,
@@ -183,6 +184,8 @@ def main(argv=None):
 
     from sidewalk_panorama_tools.mono_depth import DepthEstimator, fetch_checkpoint
 
+    with upstream_picks(args.device):       # refuse a device upstream cannot use before fetching or loading anything
+        pass
     checkpoint = args.checkpoint or fetch_checkpoint()
     estimator = DepthEstimator(checkpoint=checkpoint, device=args.device)
     rows = measure(estimator, compare_upstream=True)
@@ -190,9 +193,10 @@ def main(argv=None):
         row['stable'] = stable(row['centre_depth_m'], args.tolerance)
     result = {
         'what': 'Centre depths of the real vitb checkpoint on label views of samples/sample_pano.jpg (#222 step 3). '
-                'Written by tests/fixtures/mono_depth/capture.py; test 17 in tests/test_mono_depth_torch.py asserts '
-                'the views under "views" (SIDEWALK_LIVE_DEPTH_TESTS=1). "near_boundary" views are measured, not '
-                'asserted: their half-width can flip within the tolerance.',
+                'Written by tests/fixtures/mono_depth/capture.py. Test 17 in tests/test_mono_depth_torch.py '
+                '(SIDEWALK_LIVE_DEPTH_TESTS=1) asserts the "views" of golden_depths.json, the CPU capture; any other '
+                'capture is a measurement against it (tests/fixtures/mono_depth/manifest.json). "near_boundary" '
+                'views are those whose half-width can flip within the tolerance.',
         'captured': datetime.date.today().isoformat(),
         'tolerance_m': args.tolerance,
         'pano': {'file': 'samples/sample_pano.jpg', 'sha256': sha256_file(PANO),

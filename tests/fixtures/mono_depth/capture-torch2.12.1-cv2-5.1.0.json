@@ -1,5 +1,5 @@
 {
- "what": "Centre depths of the real vitb checkpoint on label views of samples/sample_pano.jpg (#222 step 3). Written by tests/fixtures/mono_depth/capture.py; test 17 in tests/test_mono_depth_torch.py asserts the views under \"views\" (SIDEWALK_LIVE_DEPTH_TESTS=1). \"near_boundary\" views are measured, not asserted: their half-width can flip within the tolerance.",
+ "what": "Centre depths of the real vitb checkpoint on label views of samples/sample_pano.jpg (#222 step 3). Written by tests/fixtures/mono_depth/capture.py. Test 17 in tests/test_mono_depth_torch.py (SIDEWALK_LIVE_DEPTH_TESTS=1) asserts the \"views\" of golden_depths.json, the CPU capture; any other capture is a measurement against it (tests/fixtures/mono_depth/manifest.json). \"near_boundary\" views are those whose half-width can flip within the tolerance.",
  "captured": "2026-12-08",
  "tolerance_m": 0.005,
  "pano": {

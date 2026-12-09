@@ -85,7 +85,7 @@ capture refused to compare with upstream on any machine with a GPU; once that wa
 
 **Method.** One Slurm job on an NVIDIA A40 GPU on the lab's cluster (compute capability 8.6), from the PR head's
 `git archive` (7067ae5), with the same vitb file (sha256 re-checked on the node). Software matched the golden file's
-except where a GPU needs otherwise: torch 2.13.0+cu130 (CUDA 13.0, cuDNN 9.20, driver 580.196.11), torchvision
+except for the CUDA builds of torch and torchvision and the Python patch release (3.12.16 against 3.12.10): torch 2.13.0+cu130 (CUDA 13.0, cuDNN 9.20, driver 580.196.11), torchvision
 0.28.0+cu130, opencv-python-headless 4.12.0.88, numpy 2.2.6, Python 3.12.16, Linux x86_64. TF32 and cuDNN were left
 at PyTorch's defaults, as a consumer runs them: TF32 on for cuDNN convolutions, off for matmuls, no cuDNN benchmark or
 deterministic mode; xformers absent. The job ran the capture twice with `--device cuda`, then once on the same node's
@@ -97,8 +97,10 @@ the figures below against them.
 - **On the GPU the wrapper is still upstream's code bit for bit**: on all 16 views, `infer` equals upstream's
   `infer_image` run on the same GPU, and RGB in equals BGR in.
 - **Every depth moved, by at most 1.86 mm** (`stop-line-right`; 1.74 mm over the 14 golden views, `sidewalk-right`).
-  **No half-width of the 16 changed**, including the two near-boundary views. The 5 mm tolerance holds with 2.7 times
-  margin over all 16, so it stays.
+  **No half-width of the 16 changed.** For the two near-boundary views that is partly luck, not robustness:
+  `manhole-right` started 0.82 mm above its bin edge, moved 0.72 mm toward it and kept its half-width with 0.10 mm to
+  spare, while `stop-line-right` (0.075 mm of room) moved 1.86 mm away from its edge. The 5 mm tolerance holds with 2.7
+  times margin over all 16 (2.9 over the 14 golden views), so it stays.
 - **The GPU is deterministic run to run**: the two runs gave the same depths to the last bit.
 - **Another x86_64 CPU moves less than a GPU**: the node's CPU, on Linux, differs from the golden file's Windows
   machine by at most 0.019 mm (3 of 16 identical), with no half-width changed. That is this repo's first
@@ -124,7 +126,15 @@ the figures below against them.
 | sidewalk-far-left | 78.9840 | +0.511 | +0.000 | 77, same |
 
 **Not measured.** Whether TF32 is the source of the GPU's millimetres (a run with `torch.backends.cudnn.allow_tf32 =
-False` would say); other GPU models; Apple's mps; arm64.
+False` would say); other GPU models; Apple's mps; arm64. Also, from review 2 of the PR:
+
+- Only the centre pixel of 16 views of one panorama was compared, not whole depth maps.
+- The Linux CPU run differs from the golden one in several things at once (operating system, CPU, torch build, 4
+  threads against 8), so its 0.019 mm cannot be put on any one of them; neither machine's CPU model is recorded.
+- Repeatability is two processes in one job on one card. The second run's file is byte-identical to the first and
+  carries no time or run id, so the repository alone cannot tell a repeat from a copy (the job log can).
+- "As a consumer runs them" is a code search, not a measurement: review 2 found no TF32, cuDNN benchmark or autocast
+  switch in sidewalk-validator-ai, and in sidewalk-ai-api only inside its bundled DINOv2 training and evaluation code.
 
 ## What the consumer repos hold, against what the issue said (checked 2026-12-08)
 
