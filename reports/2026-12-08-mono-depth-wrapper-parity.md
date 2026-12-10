@@ -156,6 +156,23 @@ The inventory row in #222 was out of date:
 - sidewalk-auto-labeler and sidewalk-tagger-ai do not use Depth Anything (the auto-labeler's `depth.py` reads Google's
   depth maps), one reason the module is `mono_depth` and not `depth`.
 
+## What each consumer replaces
+
+Each consumer moves in its own PR, not this one:
+
+- **sidewalk-ai-api**: `DepthEstimator` and `depth_sized_crop` (or `centre_depth_m` + `crop_half_px` + `centre_crop`)
+  from `sidewalk_panorama_tools.mono_depth`, with `color_order='BGR'`. `sidewalk_ai_api/depthanything.py`, the crop
+  arithmetic in `main.py` and the `Depth-Anything-V2` submodule go. `download_models.sh` becomes `fetch_checkpoint()`
+  at build time (it works with the image's `HF_HUB_OFFLINE=1`). The package stays installed bare, with the API's own
+  torch, torchvision and `opencv-python`.
+- **sidewalk-validator-ai**: the same names replace `load_depth_model`, `DEPTH_MODEL_CONFIGS`, `DEPTH_DATASET`,
+  `DEPTH_MAX_M`, `CROP_DEPTH_CONSTANT`, `depth_sized_crop` and `centre_crop` in `data_generation.py` and their uses
+  elsewhere; `color_order='RGB'` replaces the inline flips; the submodule and the `sys.path` edit go;
+  `tests/test_depth_vendoring.py` goes or reads `UPSTREAM_COMMIT`; run records can store `provenance`.
+- **RampNet**: `scripts/analysis/validator_score_258.py` can take the wrapper and the rule. It reproduces serving at an
+  older API commit, float32 rule included, so whether it moves is that repo's call.
+- The two consumers pin 1.0.0 today and must re-pin together.
+
 ## Wrong turns
 
 - **Two crop-rule tests in the first draft of the plan would have passed against a wrong implementation**, found by the

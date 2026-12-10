@@ -572,7 +572,7 @@ that they match), tag it, and say in the release what a consumer will see change
   dependencies are unchanged, and nothing in `geometry`, `pose`, `torch_geometry`, `store`, `ps_math`, `labels` or
   `gsv_tiles` changed, so a consumer re-pinning sees the same views byte for byte. Both consumers pin 1.0.0 today;
   on the way to 1.4.0 they also cross 1.1.0, which made `pillow` a base dependency, and the additions in 1.1.0 to
-  1.3.0 above. What each consumer replaces is listed in [the report](../reports/2026-12-08-mono-depth-wrapper-parity.md);
+  1.3.0 above. What each consumer replaces is listed in [the report](../reports/2026-12-08-mono-depth-wrapper-parity.md#what-each-consumer-replaces);
   the two must re-pin together.
 * **1.3.0** (2026-11-15, #236): adds `gsv_tiles.fetch_equirect`, the one-call fetch (probe, frame check, tile
   fan-out, optional `max_width`), and its awaitable form `fetch_equirect_async`; three refusals a consumer can
