@@ -30,8 +30,10 @@ import sys
 import urllib.request
 
 # Tags every /v3/api/ call as ours, so the app's admin API Analytics page does not count a whole-city
-# rawLabels pull as outside use (#268).
+# rawLabels pull as outside use (#268). The User-Agent, which the app logs with each call, says which of our
+# tools made it; urllib's default (`Python-urllib/3.x`) says nothing.
 TEAM_TAG = 'utm_source=team'
+USER_AGENT = 'sidewalk-panorama-tools fetch_rawlabels (+https://github.com/ProjectSidewalk/sidewalk-panorama-tools)'
 
 # Any deployment serves the full deployment roster; Seattle is just a stable place to ask.
 CITIES_API = f'https://sidewalk-sea.cs.washington.edu/v3/api/cities?{TEAM_TAG}'
@@ -67,11 +69,17 @@ DEST_ALL = os.path.join(_CACHE, 'rawlabels-all')
 FETCH_TIMEOUT_SEC = 60
 
 
+def _open(url, timeout):
+    """GET `url` with this script's User-Agent."""
+    request = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
+    return urllib.request.urlopen(request, timeout=timeout)
+
+
 def all_cities():
     """Every deployment from the public cities API (55 at last count), keyed by its city_id —
     the same ids the study-corpus dict uses. The record bug lived in the shared client, so the
     all-cities sweep is how 'fix it everywhere' gets measured."""
-    with urllib.request.urlopen(CITIES_API, timeout=30) as r:
+    with _open(CITIES_API, timeout=30) as r:
         payload = json.load(r)
     cities = payload if isinstance(payload, list) else payload['cities']
     return {c['city_id']: c['url'] for c in cities}
@@ -89,7 +97,7 @@ def fetch(cities, dest):
         print(f'{city}: fetching {url}', flush=True)
         tmp = path + '.part'
         try:
-            with urllib.request.urlopen(url, timeout=FETCH_TIMEOUT_SEC) as r:
+            with _open(url, timeout=FETCH_TIMEOUT_SEC) as r:
                 with open(tmp, 'wb') as f:
                     shutil.copyfileobj(r, f)
             os.replace(tmp, path)
