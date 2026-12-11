@@ -29,8 +29,12 @@ import shutil
 import sys
 import urllib.request
 
+# Tags every /v3/api/ call as ours, so the app's admin API Analytics page does not count a whole-city
+# rawLabels pull as outside use (#268).
+TEAM_TAG = 'utm_source=team'
+
 # Any deployment serves the full deployment roster; Seattle is just a stable place to ask.
-CITIES_API = 'https://sidewalk-sea.cs.washington.edu/v3/api/cities'
+CITIES_API = f'https://sidewalk-sea.cs.washington.edu/v3/api/cities?{TEAM_TAG}'
 
 CITIES = {
     'seattle-wa': 'https://sidewalk-sea.cs.washington.edu',
@@ -81,7 +85,7 @@ def fetch(cities, dest):
         if os.path.exists(path):
             print(f'{city}: cached ({os.path.getsize(path):,} bytes)')
             continue
-        url = f'{base}/v3/api/rawLabels?filetype=csv'
+        url = f'{base}/v3/api/rawLabels?filetype=csv&{TEAM_TAG}'
         print(f'{city}: fetching {url}', flush=True)
         tmp = path + '.part'
         try:

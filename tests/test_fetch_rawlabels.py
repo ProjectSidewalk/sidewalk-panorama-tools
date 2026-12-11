@@ -10,6 +10,7 @@ separation, and it pulls richmond-va, a Mapillary deployment, among others.
 import io
 import os
 import sys
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -125,3 +126,27 @@ class TestTheMapillaryCorpusKeepsItsOwnDirectory:
         fr.main([])
         for city in fr.MAPILLARY_CITIES:
             assert not os.path.exists(os.path.join(dest, f'{city}.csv')), city
+
+
+class TestEveryCallIsTaggedAsTeamUse:
+    """#268: the app's admin API Analytics page counts a /v3/api/ call as ours only when its URL carries
+    utm_source=team, and an untagged whole-city rawLabels pull swamps the real outside numbers."""
+
+    def test_every_rawlabels_url_is_tagged(self, sandbox):
+        _, _, _, fetched = sandbox
+        fr.main([])
+        fr.main(['--all'])
+        assert fetched
+        for url in fetched:
+            assert parse_qs(urlsplit(url).query) == {'filetype': ['csv'], 'utm_source': ['team']}, url
+
+    def test_the_roster_url_is_tagged(self, monkeypatch):
+        seen = []
+
+        def fake_urlopen(url, timeout=None):
+            seen.append(url)
+            return io.BytesIO(b'{"cities": []}')
+
+        monkeypatch.setattr(fr.urllib.request, 'urlopen', fake_urlopen)
+        fr.all_cities()
+        assert [parse_qs(urlsplit(u).query) for u in seen] == [{'utm_source': ['team']}]

@@ -10,7 +10,7 @@
 > `gsv_data` refreshes — so expect drifted counts):
 > ```bash
 > # one CSV per city into a directory of your choosing
-> curl -o seattle-wa.csv 'https://sidewalk-sea.cs.washington.edu/v3/api/rawLabels?filetype=csv'
+> curl -o seattle-wa.csv 'https://sidewalk-sea.cs.washington.edu/v3/api/rawLabels?filetype=csv&utm_source=team'
 > python reports/scripts/crop_geometry_census.py <that-dir> \
 >     --fetched <date> --write reports/data/<date>-crop-geometry-census.json
 > ```

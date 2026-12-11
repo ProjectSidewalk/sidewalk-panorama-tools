@@ -464,7 +464,10 @@ Every deployment serves `GET /v3/api/cities`, the same list of every city from e
 the first manifest host that will answer — the ones whose city ran ok tonight first, most recent first, at
 most three — and names every city whose `city_id` has no row, **private ones included**
 ([#143](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/143); the check was public-only
-until 2026-09-19, and 20 of the 59 deployments are private). The report takes one of three shapes:
+until 2026-09-19, and 20 of the 59 deployments are private). The request carries `utm_source=team`, so the
+app's admin API Analytics page counts it as our own use
+([#268](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/268)). The report takes one of
+three shapes:
 
 ```
 [queue] cities missing from the manifest: laurens-ia (sidewalk-laurens.cs.washington.edu), bayonne-fr (sidewalk-bayonne.cs.washington.edu; the manifest calls it 'bayonne', the app reads <store-root>/bayonne-fr), zurich (private; url not published)
