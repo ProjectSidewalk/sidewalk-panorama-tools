@@ -57,7 +57,9 @@ times: `newport-ky` was scraped nightly for weeks while sitting outside the anal
 **Since [#133](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/133) the report cross-checks
 itself.** After the per-city blocks it asks a deployment for `/v3/api/cities`, falling back to the next if one
 does not answer (at most three) — every deployment serves the same roster of every city — and names, at
-CRITICAL, each city with no row here:
+CRITICAL, each city with no row here. The request carries `utm_source=team`, so the app's admin API Analytics
+page counts it as our own use
+([#268](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/268)):
 
 ```
 🔴  Roster cross-check — checked 55 rows against 39 public + 20 private cities on sidewalk-sea.cs.washington.edu

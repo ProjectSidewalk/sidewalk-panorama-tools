@@ -10,6 +10,7 @@ separation, and it pulls richmond-va, a Mapillary deployment, among others.
 import io
 import os
 import sys
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -33,8 +34,8 @@ def sandbox(tmp_path, monkeypatch):
 
     fetched = []
 
-    def fake_urlopen(url, timeout=None):
-        fetched.append(url)
+    def fake_urlopen(request, timeout=None):
+        fetched.append(request.full_url)
         return io.BytesIO(b'label_id\n1\n')
 
     monkeypatch.setattr(fr.urllib.request, 'urlopen', fake_urlopen)
@@ -95,7 +96,7 @@ class TestFetchDoesNotHangForever:
         monkeypatch.setattr(fr, 'MAPILLARY_DEST', str(tmp_path / 'm'))
         seen = {}
 
-        def fake_urlopen(url, timeout=None):
+        def fake_urlopen(request, timeout=None):
             seen['timeout'] = timeout
             return io.BytesIO(b'label_id\n1\n')
 
@@ -125,3 +126,44 @@ class TestTheMapillaryCorpusKeepsItsOwnDirectory:
         fr.main([])
         for city in fr.MAPILLARY_CITIES:
             assert not os.path.exists(os.path.join(dest, f'{city}.csv')), city
+
+
+class TestEveryCallIsTaggedAsTeamUse:
+    """#268: the app's admin API Analytics page counts a /v3/api/ call as ours only when its URL carries
+    utm_source=team, and an untagged whole-city rawLabels pull swamps the real outside numbers."""
+
+    def test_every_rawlabels_url_is_tagged(self, sandbox):
+        _, _, _, fetched = sandbox
+        fr.main([])
+        fr.main(['--all'])
+        assert fetched
+        for url in fetched:
+            assert parse_qs(urlsplit(url).query) == {'filetype': ['csv'], 'utm_source': ['team']}, url
+
+    def test_the_roster_url_is_tagged(self, monkeypatch):
+        seen = []
+
+        def fake_urlopen(request, timeout=None):
+            seen.append(request)
+            return io.BytesIO(b'{"cities": []}')
+
+        monkeypatch.setattr(fr.urllib.request, 'urlopen', fake_urlopen)
+        fr.all_cities()
+        assert [parse_qs(urlsplit(r.full_url).query) for r in seen] == [{'utm_source': ['team']}]
+        assert seen[0].get_header('User-agent') == fr.USER_AGENT
+
+    def test_every_rawlabels_call_names_this_script(self, tmp_path, monkeypatch):
+        """The app logs each call's User-Agent, which is what says which of our tools made it; urllib's
+        default `Python-urllib/3.x` could be anyone's script."""
+        monkeypatch.setattr(fr, 'DEST', str(tmp_path / 'd'))
+        monkeypatch.setattr(fr, 'MAPILLARY_DEST', str(tmp_path / 'm'))
+        agents = []
+
+        def fake_urlopen(request, timeout=None):
+            agents.append(request.get_header('User-agent'))
+            return io.BytesIO(b'label_id\n1\n')
+
+        monkeypatch.setattr(fr.urllib.request, 'urlopen', fake_urlopen)
+        fr.main([])
+        assert agents and set(agents) == {fr.USER_AGENT}
+        assert 'fetch_rawlabels' in fr.USER_AGENT

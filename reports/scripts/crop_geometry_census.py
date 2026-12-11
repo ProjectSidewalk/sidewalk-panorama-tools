@@ -27,7 +27,7 @@ deliberately does **not** drop out-of-range `pano_y` rows — those rows are the
 
 Corpus: `/v3/api/rawLabels?filetype=csv` per city, e.g.
 
-    curl -o seattle-wa.csv 'https://sidewalk-sea.cs.washington.edu/v3/api/rawLabels?filetype=csv'
+    curl -o seattle-wa.csv 'https://sidewalk-sea.cs.washington.edu/v3/api/rawLabels?filetype=csv&utm_source=team'
 
 rawLabels is a moving target (labels accrue, gsv_data refreshes), so a fresh fetch will not
 reproduce the committed summary bit-for-bit.

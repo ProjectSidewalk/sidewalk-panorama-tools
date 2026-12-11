@@ -163,7 +163,9 @@ CONDITION_LABELS = OrderedDict([
 
 # The fleet roster (#130): every deployment serves this list of every city - city_id, url, visibility - and it
 # is the same list from every host. The manifest is compared against it once a night, after the fleet has run.
-ROSTER_PATH = '/v3/api/cities'
+# utm_source=team is what makes the app's admin API Analytics page count the call as ours rather than outside
+# use (#268).
+ROSTER_PATH = '/v3/api/cities?utm_source=team'
 # Hosts to try before giving up. Bounds the check at ROSTER_MAX_HOSTS x ROSTER_TIMEOUT_SECONDS when the whole
 # network is down; the answer would be "not cross-checked" whatever the tenth host said.
 ROSTER_MAX_HOSTS = 3
