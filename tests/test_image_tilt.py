@@ -12,11 +12,13 @@ The model and the renderer together, against the study, are in the opt-in test a
 (``SIDEWALK_LIVE_TILT_TESTS=1``); the wrapper's torch side is tests/test_image_tilt_torch.py.
 """
 
+import gc
 import json
 import math
 import os
 import subprocess
 import sys
+import weakref
 
 import numpy as np
 import pytest
@@ -283,7 +285,7 @@ class TestCombineUps:
         assert np.allclose(got[0], rfu(want[0]), atol=1e-12) and got[1] == pytest.approx(want[1], rel=1e-9)
 
     def test_two_views_that_disagree_go_to_the_lower_sigma(self):
-        # J4 path only (the study always had four views): with two views their summed angles tie exactly, and the
+        # Two views only (the study always had four): with two views their summed angles tie exactly, and the
         # study's argmin picked whichever rounded lower, so rotating both inputs could change the answer (review 1 of
         # PR 271). A tie now goes to the lower sigma, then to the first view.
         rng = np.random.default_rng(271)
@@ -298,14 +300,36 @@ class TestCombineUps:
                 u, s, n = it.combine_ups([A, B], [1.0, 1.0])
                 assert n == 1 and np.allclose(u, Study.unit(A), atol=1e-12)
 
+    # Four views whose two lowest summed angles are within MEDOID_TIE_DEG of each other (found among 300,000 random
+    # sets, review 2 of PR 271, R2-2). The study takes whichever sum rounds lower; a tie rule applied here moved the
+    # answer 13.5 and 12.8 degrees. The rule is for two views only, so four views stay the study's.
+    FOUR_VIEW_NEAR_TIES = [
+        ([(2.742712668260733, 19.318244910675396), (22.874492339221323, 115.85623479022898),
+          (10.60223608911841, 108.19401866793888), (7.010773041468022, 324.07190305318676)],
+         [1.4873169593465296, 0.31969862390159015, 0.06805623802562058, 1.6815858838453115], 2),
+        ([(18.68135581033456, 319.0017578234249), (6.888673336865262, 343.88885561370955),
+          (28.462350534640066, 118.59120101453452), (29.512706072499046, 313.90533817301736)],
+         [0.6012738705564148, 0.0821475113695676, 1.0849150416429136, 0.05021119445455453], 1),
+    ]
+
+    @pytest.mark.parametrize('views, sig, kept', FOUR_VIEW_NEAR_TIES)
+    def test_a_four_view_near_tie_is_the_studys(self, views, sig, kept):
+        ups_rdf = [Study.up_from_tilt(t, d) for t, d in views]
+        U = np.array([rfu(u) for u in ups_rdf])
+        sums = sorted(float(it._angle_deg(U, u).sum()) for u in U)
+        assert sums[1] - sums[0] < it.MEDOID_TIE_DEG                   # inside the window the two-view rule uses
+        want = Study.combine_ups(ups_rdf, sig)
+        got = it.combine_ups(U, sig)
+        assert want[2] == kept and got[2] == kept
+        assert angle(got[0], rfu(want[0])) < 1e-9
+
     @pytest.mark.parametrize('seed', range(40))
     def test_equals_the_study_on_random_views(self, seed):
+        # One, three or four views; two views tie on the medoid by construction (the test above).
         rng = np.random.default_rng(seed)
-        n = int(rng.integers(1, 5))
+        n = int(rng.choice([1, 3, 4]))
         ups_rdf = [Study.up_from_tilt(rng.uniform(0, 30), rng.uniform(0, 360)) for _ in range(n)]
         sig = list(np.exp(rng.uniform(math.log(0.05), math.log(20), n)))
-        if n == 2:              # two views tie on the medoid; the port breaks the tie by sigma (the test above)
-            return
         want = Study.combine_ups(ups_rdf, sig)
         got = it.combine_ups([rfu(u) for u in ups_rdf], sig)
         assert np.allclose(got[0], rfu(want[0]), atol=1e-12)
@@ -749,6 +773,75 @@ class TestFailures:
             it.estimate_tilt(small_pano(), Scripted(errors))
         assert e.value.__cause__ is errors[0]
         assert 'RuntimeError: Expected all tensors to be on the same device' in str(e.value)
+
+    def test_a_raised_error_is_named_over_an_earlier_empty_frame(self):
+        # Review 2 of PR 271, G1: an empty first frame used to be the one named and chained, hiding the model's error
+        # in the eight frames after it.
+        nan = ([np.full(3, np.nan)] * 4, [0.01] * 4, [0.01] * 4)
+        boom = RuntimeError('CUDA out of memory')
+        with pytest.raises(it.TiltEstimationError, match='RuntimeError: CUDA out of memory') as e:
+            it.estimate_tilt(small_pano(), Scripted([nan] + [boom] * 8))
+        assert e.value.__cause__ is boom
+
+    def test_the_first_raised_error_is_kept_even_if_it_is_falsy(self):
+        # `first or e` replaced an exception whose __bool__ (or __len__) is false with a later one (review 2 nit).
+        class Falsy(RuntimeError):
+            def __bool__(self):
+                return False
+        first = Falsy('the first')
+        with pytest.raises(it.TiltEstimationError, match='Falsy: the first') as e:
+            it.estimate_tilt(small_pano(), Scripted([first] + [RuntimeError('later')] * 8))
+        assert e.value.__cause__ is first
+
+    @staticmethod
+    def leaky_calibrate(script, fail_at):
+        # A calibrate whose failing calls hold a large object (a GPU tensor, in life) as a local when they raise.
+        # The weak references say whether anything still holds it; `held` lists the calls that began while one did
+        # (recorded, not asserted: estimate_tilt would catch an assertion raised in here as a failed frame).
+        inner, refs, held = Scripted(script), [], []
+
+        class Big:
+            pass
+
+        def calibrate(views):
+            i = inner.calls
+            if i in fail_at:
+                big = Big()
+                refs.append(weakref.ref(big))
+                inner.calls += 1
+                raise RuntimeError('out of memory at call %d' % i)
+            if any(r() is not None for r in refs):
+                held.append(i)
+            return inner(views)
+        return calibrate, refs, held
+
+    def test_a_failed_calls_locals_are_freed_at_once(self):
+        # Review 2 of PR 271, G2: keeping the first error kept its traceback, which kept the failed call's frames
+        # (and their GPU tensors) alive through every later frame and past the return, until a gc pass. With the
+        # collector off, nothing may hold them once the next call starts, nor after the estimate returns.
+        calibrate, refs, held = self.leaky_calibrate([None] + [level_call(2.0)] * 8 + [level_call()], fail_at={0})
+        was = gc.isenabled()
+        gc.disable()
+        try:
+            est = it.estimate_tilt(small_pano(), calibrate)
+            assert est.failures['frame_raised'] == 1 and held == []
+            assert len(refs) == 1 and refs[0]() is None
+        finally:
+            if was:
+                gc.enable()
+
+    def test_a_chained_error_does_not_hold_the_failed_calls_locals(self):
+        calibrate, refs, held = self.leaky_calibrate([None] * 9, fail_at=set(range(9)))
+        was = gc.isenabled()
+        gc.disable()
+        try:
+            with pytest.raises(it.TiltEstimationError) as e:
+                it.estimate_tilt(small_pano(), calibrate)
+            assert isinstance(e.value.__cause__, RuntimeError)
+            assert len(refs) == 9 and all(r() is None for r in refs)
+        finally:
+            if was:
+                gc.enable()
 
     def test_wrong_shapes_in_every_frame_are_named(self):
         bad = (np.zeros((3, 3)), np.ones(4), np.ones(4))

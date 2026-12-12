@@ -291,6 +291,80 @@ class TestCheckpoint:
         assert str(bad) in str(e.value) and 'delete' in str(e.value).lower()
         assert bad.read_bytes() == b'something else entirely'           # reported, never deleted by us
 
+    def test_a_cold_download_is_hashed_once(self, tmp_path, monkeypatch, stub):
+        # Review 2 of PR 271, G4: the temporary file is verified before the rename, so hashing the renamed file again
+        # re-read 116 MB to learn nothing (TiltEstimator verifies once more on load in any case).
+        data = b'stand-in weights'
+        pin_file(tmp_path, monkeypatch, data, name='elsewhere')
+        hashed, real = [], it._sha256
+        monkeypatch.setattr(it, '_sha256', lambda p: hashed.append(p) or real(p))
+
+        def download(url, dst, *args, **kwargs):
+            with open(dst, 'wb') as f:
+                f.write(data)
+
+        monkeypatch.setattr(torch.hub, 'download_url_to_file', download)
+        cache = tmp_path / 'cache'
+        assert it.fetch_checkpoint(cache_dir=str(cache)) == str(cache / 'pinhole.tar')
+        assert len(hashed) == 1 and hashed[0] != str(cache / 'pinhole.tar')
+
+    def test_losing_the_rename_to_another_process_uses_its_file(self, tmp_path, monkeypatch, stub):
+        # Review 2 of PR 271, G3: two processes on a cold cache both download; on Windows the second rename fails
+        # (PermissionError) while the first process holds the file open. The file in place is then checked and used.
+        data = b'stand-in weights'
+        pin_file(tmp_path, monkeypatch, data, name='elsewhere')
+        cache = tmp_path / 'cache'
+
+        def download(url, dst, *args, **kwargs):
+            with open(dst, 'wb') as f:
+                f.write(data)
+
+        def replace(src, dst):
+            with open(dst, 'wb') as f:                                  # the other process got there first
+                f.write(data)
+            raise PermissionError(5, 'Access is denied', dst)
+
+        monkeypatch.setattr(torch.hub, 'download_url_to_file', download)
+        monkeypatch.setattr(os, 'replace', replace)
+        assert it.fetch_checkpoint(cache_dir=str(cache)) == str(cache / 'pinhole.tar')
+        assert sorted(os.listdir(cache)) == ['pinhole.tar']
+
+    def test_a_failed_rename_with_nothing_in_place_still_raises(self, tmp_path, monkeypatch, stub):
+        pin_file(tmp_path, monkeypatch, name='elsewhere')
+
+        def download(url, dst, *args, **kwargs):
+            with open(dst, 'wb') as f:
+                f.write(b'stand-in weights')
+
+        def replace(src, dst):
+            raise PermissionError(5, 'Access is denied', dst)
+
+        monkeypatch.setattr(torch.hub, 'download_url_to_file', download)
+        monkeypatch.setattr(os, 'replace', replace)
+        cache = tmp_path / 'cache'
+        with pytest.raises(PermissionError):
+            it.fetch_checkpoint(cache_dir=str(cache))
+        assert os.listdir(cache) == []
+
+    def test_a_lost_rename_to_a_file_that_is_not_the_pin_names_the_remedy(self, tmp_path, monkeypatch, stub):
+        pin_file(tmp_path, monkeypatch, name='elsewhere')
+
+        def download(url, dst, *args, **kwargs):
+            with open(dst, 'wb') as f:
+                f.write(b'stand-in weights')
+
+        def replace(src, dst):
+            with open(dst, 'wb') as f:
+                f.write(b'something else entirely')
+            raise PermissionError(5, 'Access is denied', dst)
+
+        monkeypatch.setattr(torch.hub, 'download_url_to_file', download)
+        monkeypatch.setattr(os, 'replace', replace)
+        cache = tmp_path / 'cache'
+        with pytest.raises(it.CheckpointMismatchError, match='Delete'):
+            it.fetch_checkpoint(cache_dir=str(cache))
+        assert sorted(os.listdir(cache)) == ['pinhole.tar']
+
     def test_a_cached_file_that_is_not_the_pin_is_refused(self, tmp_path, monkeypatch, stub):
         pin_file(tmp_path, monkeypatch, name='elsewhere')
         (tmp_path / 'cache').mkdir()
