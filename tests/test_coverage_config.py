@@ -54,6 +54,9 @@ PRODUCTION_MODULES = {
     # Monocular depth and the 6100 / depth crop rule (#222 step 3). Measured in CI: the gated job installs CPU-only
     # torch, torchvision and OpenCV for tests/test_mono_depth_torch.py. Its vendored model code is omitted.
     'sidewalk_panorama_tools/mono_depth.py',
+    # A pano's tilt from the image (#270). Measured in CI: its numpy core needs nothing more, and the gated job's
+    # CPU-only torch runs the wrapper against a stub GeoCalib (tests/test_image_tilt_torch.py).
+    'sidewalk_panorama_tools/image_tilt.py',
     # Measured in CI: the gated job installs CPU-only torch for its test (constraints-ci.txt, #237).
     'sidewalk_panorama_tools/torch_geometry.py',
     # The store completeness sweep (#239).

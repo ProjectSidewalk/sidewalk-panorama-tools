@@ -755,3 +755,198 @@ def test_there_is_no_threshold():
     # 8 versus 10 degrees waits for a larger tilted sample (the plan): no constant, no helper.
     names = [n.lower() for n in dir(it)]
     assert not [n for n in names if 'threshold' in n or n.startswith('is_tilted')]
+
+
+def test_python_3_9_grammar():
+    import ast
+    with open(it.__file__, encoding='utf-8') as f:
+        ast.parse(f.read(), feature_version=(3, 9))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# 5. Replay against the study; 10. the golden file; 6. the renderer
+# ---------------------------------------------------------------------------------------------------------------------
+
+def load_golden():
+    with open(GOLDEN, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def load_capture_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('image_tilt_capture', os.path.join(FIXTURES, 'capture.py'))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+GOLDEN_CASES = ('base', 't10-d90', 't45-d225', 't81-d-6', 't90-d0')
+
+
+def replay(calls):
+    return Scripted([(c['vec3d'], c['roll_uncertainty'], c['pitch_uncertainty']) for c in calls])
+
+
+@pytest.mark.usefixtures('no_pixels')
+class TestReplay:
+    """Test 5: GeoCalib's own outputs, recorded call by call while the study ran, replayed through the port. Everything
+    but the renderer and the model is held to the study itself."""
+
+    @pytest.mark.parametrize('name', GOLDEN_CASES)
+    def test_the_port_reproduces_the_study_from_its_own_model_calls(self, name):
+        g = load_golden()
+        s = g['cases'][name]['study']
+        fake = replay(s['calls'])
+        est = it.estimate_tilt(small_pano(), fake)
+        tol = g['replay_tolerance']
+        assert fake.calls == 10
+        assert est.search_frame == tuple(s['search_frame']) == it.CANDIDATE_FRAMES[s['frame_index']]
+        assert np.allclose(est.frame_scores, s['frame_scores'], rtol=0, atol=tol)
+        assert np.allclose(est.pass1_up_rfu, s['pass1_up_rfu'], rtol=0, atol=tol)
+        assert est.pass1_sigma_deg == pytest.approx(s['pass1_sigma_deg'], abs=tol)
+        assert est.pass1_views_used == s['pass1_views_used']
+        assert np.allclose(est.up_rfu, s['up_rfu'], rtol=0, atol=tol)
+        assert est.sigma_deg == pytest.approx(s['sigma_deg'], abs=tol)
+        assert est.views_used == s['views_used']
+
+
+class TestGoldenFile:
+    """Test 10: the golden file's provenance and internal consistency, without the checkpoint."""
+
+    def test_provenance(self):
+        p = load_golden()['provenance']
+        assert p['study_commit'] == it.STUDY_COMMIT
+        assert p['geocalib_commit'] == it.GEOCALIB_COMMIT
+        assert (p['weights_size'], p['weights_sha256']) == (it.WEIGHTS_SIZE, it.WEIGHTS_SHA256)
+        assert p['torch'] and p['captured'] and p['device'] == 'cuda' and p['gpu']
+
+    def test_the_cases(self):
+        g = load_golden()
+        assert tuple(g['cases']) == GOLDEN_CASES
+        for name, c in g['cases'].items():
+            assert np.allclose(c['nominal_up_rfu'], it.up_from_tilt(c['tilt_deg'], c['direction_deg']), atol=1e-15)
+            assert c['shape'] == [1024, 2048, 3] and c['png'] == 'equirect-%s.png' % name
+
+    @pytest.mark.parametrize('name', GOLDEN_CASES)
+    def test_each_case_is_consistent_with_its_own_calls(self, name):
+        s = load_golden()['cases'][name]['study']
+        assert len(s['calls']) == 10
+        scores = []
+        for c in s['calls'][:9]:
+            sig = [math.degrees(math.sqrt((r ** 2 + q ** 2) / 2)) for r, q in zip(c['roll_uncertainty'],
+                                                                                 c['pitch_uncertainty'])]
+            scores.append(float(np.mean([x if math.isfinite(x) else 90.0 for x in sig])))
+        assert scores == pytest.approx(s['frame_scores'], abs=1e-12)
+        assert s['frame_index'] == int(np.argmin(scores)) and s['search_frame'] == list(it.CANDIDATE_FRAMES[
+            s['frame_index']])
+        ordered = sorted(scores)
+        assert s['near_tie'] == ((ordered[1] - ordered[0]) / ordered[0] < 0.05)
+        assert np.linalg.norm(s['up_rfu']) == pytest.approx(1.0, abs=1e-12)
+        assert np.allclose(s['up_rfu'], RDF_TO_RFU @ np.asarray(s['up_study_frame']), atol=0)
+
+    @pytest.mark.parametrize('name', GOLDEN_CASES)
+    def test_the_transcription_is_the_study(self, name):
+        # The transcribed Study above, replaying the same calls in the study's own frame, lands on the real study's
+        # numbers: the transcription that tests 1, 4 and 7 compare against is faithful.
+        s = load_golden()['cases'][name]['study']
+        calls = iter(s['calls'])
+
+        def calibrate(M):
+            c = next(calls)
+            return np.array(c['vec3d']), np.array(c['roll_uncertainty']), np.array(c['pitch_uncertainty'])
+
+        r = Study.run(calibrate)
+        assert np.array_equal(r['up'], np.asarray(s['up_study_frame']))
+        assert r['frame_index'] == s['frame_index'] and r['scores'] == s['frame_scores']
+
+    def test_the_tolerance_is_twice_the_largest_spread_and_at_most_half_a_degree(self):
+        g = load_golden()
+        asserted = [n for n, c in g['cases'].items() if not c['study']['near_tie']]
+        largest = max(v['angle_deg'] for n in asserted for v in g['spreads'][n].values())
+        assert g['largest_spread_deg'] == largest and g['tolerance_deg'] == 2 * largest
+        assert g['tolerance_deg'] <= 0.5
+        for n in asserted:
+            assert set(g['spreads'][n]) == {'repeat_gpu', 'cpu_vs_gpu', 'perturbed_1_grey'}
+
+    def test_no_failure_path_fired_on_the_golden_cases(self):
+        # If one had, the port (J4) and the study would part company by design, and test 5 could not hold at 1e-9.
+        for name, c in load_golden()['cases'].items():
+            assert c['study']['failures'] == {'zero_sigma': 0, 'nonfinite_sigma': 0, 'nonfinite_up': 0}, name
+
+
+def study_view(eq, M_rdf, yaw):
+    """The study's PanoSource.view at heading ``yaw`` in frame ``M_rdf`` (transcribed; cv2.remap, bilinear)."""
+    import cv2
+    h, w = eq.shape[:2]
+    eq_pad = np.concatenate([eq, eq[:, :1]], axis=1)
+    f = (512 / 2) / math.tan(math.radians(90.0) / 2)
+    c = np.arange(512) + 0.5 - 512 / 2
+    xx, yy = np.meshgrid(c, c)
+    b = np.stack([xx, yy, np.full_like(xx, f)], axis=-1) @ (M_rdf @ Study.view_matrix(yaw)).T
+    lon = np.arctan2(b[..., 0], b[..., 2])
+    lat = np.arctan2(-b[..., 1], np.hypot(b[..., 0], b[..., 2]))
+    mx = np.mod((lon / (2 * np.pi) + 0.5) * w - 0.5, w).astype(np.float32)
+    my = np.clip((0.5 - lat / np.pi) * h - 0.5, 0, h - 1).astype(np.float32)
+    return cv2.remap(eq_pad, mx, my, cv2.INTER_LINEAR)
+
+
+@pytest.mark.parametrize('t, d', [(0, 0), (45, 90), (90, 225), (81, 354)])
+def test_the_renderer_is_the_studys_to_one_grey_level(t, d):
+    """Test 6: geometry.render_view, as render_views calls it, against the study's cv2.remap sampler on the
+    committed 2048-wide base, four frames."""
+    pytest.importorskip('cv2')
+    eq = load_capture_module().case_arrays(['base'])['base']
+    ours = it.render_views(eq, it.candidate_frame(t, d))
+    C_rdf = Study.rotation_taking(Study.LEVEL_UP, Study.up_from_tilt(t, d))
+    for k, yaw in enumerate(Study.VIEW_YAWS):
+        diff = np.abs(ours[k].astype(int) - study_view(eq, C_rdf, yaw).astype(int))
+        assert diff.max() <= 1, (t, d, yaw, int(diff.max()))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The real model against the study (opt-in)
+# ---------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.skipif(not os.environ.get('SIDEWALK_LIVE_TILT_TESTS'),
+                    reason='opt-in: SIDEWALK_LIVE_TILT_TESTS=1, with torch, GeoCalib at the pinned commit and the '
+                           'weights (SIDEWALK_TILT_CHECKPOINT, or a warm cache)')
+def test_the_real_model_reproduces_the_studys_estimates():
+    capture = load_capture_module()
+    g = load_golden()
+    checkpoint = os.environ.get('SIDEWALK_TILT_CHECKPOINT')
+    estimator = it.TiltEstimator(checkpoint=checkpoint) if checkpoint else it.TiltEstimator()
+    names = [n for n, c in g['cases'].items() if not c['study']['near_tie']]
+    arrays = capture.case_arrays(names)
+    for n in names:
+        assert capture.array_sha256(arrays[n]) == g['cases'][n]['array_sha256'], n
+    result = capture.measure_port(estimator, arrays, g['cases'])
+    for n in names:
+        assert result[n]['same_frame'], (n, result[n])
+        assert result[n]['angle_deg'] <= g['tolerance_deg'], (n, result[n]['angle_deg'], g['tolerance_deg'])
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# CI holds the tests in place
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _workflow(name):
+    with open(os.path.join(REPO_ROOT, '.github', 'workflows', name), encoding='utf-8') as f:
+        return f.read()
+
+
+def test_the_package_job_runs_both_files_at_its_python_floor():
+    runs = [line for line in _workflow('tests.yml').splitlines() if line.strip().startswith('- run: python -m pytest')]
+    assert any('tests/test_image_tilt.py' in line and 'tests/test_image_tilt_torch.py' in line for line in runs), runs
+
+
+def test_the_wheel_step_checks_the_base_install():
+    text = _workflow('tests.yml')
+    assert 'import sidewalk_panorama_tools.image_tilt as itl' in text and 'itl.TiltEstimator()' in text
+
+
+def test_the_weekly_job_requires_geocalib_at_the_pin():
+    text = _workflow('tests-latest.yml')
+    assert 'pip install --no-deps "geocalib @ git+https://github.com/cvg/GeoCalib@%s"' % it.GEOCALIB_COMMIT in text
+    assert "SIDEWALK_REQUIRE_GEOCALIB: '1'" in text
+    assert it.GEOCALIB_INSTALL == 'pip install --no-deps "geocalib @ git+https://github.com/cvg/GeoCalib@%s"' % (
+        it.GEOCALIB_COMMIT)
