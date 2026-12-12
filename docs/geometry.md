@@ -602,10 +602,12 @@ twisted 45 degrees at the 90 degree candidates, and the model sees different vie
 **When the model fails.** A view whose sigma is exactly 0 (GeoCalib returns 0 when its eigenvalue step fails; the study
 then gave that view the most weight) or not finite counts as 90 degrees; a view whose up is not finite (or zero) is left
 out of the combination, though its sigma still counts in the frame's score; a frame whose call raises, that has no
-usable view, or whose views cancel (opposite ups, no mean) is dropped. With two views left their medoid is a tie, which
-goes to the lower sigma. No surviving frame, or any failure in pass 2, raises `TiltEstimationError`, with the model's
-first error chained to it and named in the message, so a systematic fault (a tensor on the wrong device, out of memory)
-is not read as "no estimate". These are departures from the study, which had no such handling; none fired on the
+usable view, or whose views cancel (opposite ups, no mean) is dropped. With exactly two views left their medoid is
+always a tie, and the start is the one with the lower sigma; three or four views are combined exactly as the study
+did. No surviving frame, or any failure in pass 2, raises `TiltEstimationError`, with the model's first raised error
+(or, if no call raised, the first empty frame) chained to it and named in the message, so a systematic fault (a tensor
+on the wrong device, out of memory) is not read as "no estimate". The kept error's frames are cleared, so a failed
+call's tensors are freed at once, not held through the remaining frames. These are departures from the study, which had no such handling; none fired on the
 parity inputs.
 
 **Your own model.** `estimate_tilt(pano, calibrate)` is the numpy core, with the model as one function:
@@ -636,7 +638,9 @@ GeoCalib before reuses its copy. `cache_dir=` moves it. `TiltEstimator(checkpoin
 cluster compute node may have no network) and makes no network call. Either way the size and sha256 are checked before
 GeoCalib loads the file, every time, and no argument skips it; GeoCalib is never asked for its own `"pinhole"`
 download, which nothing verifies. A download is written under a temporary name beside the cache file and renamed into
-place only once it verifies, so a bad or interrupted download leaves nothing behind. A file that is not the pin raises
+place only once it verifies, so a bad or interrupted download leaves nothing behind. If two processes download at once
+and the second rename fails (Windows will not replace a file another process has open), the file already in place is
+checked and used. A file that is not the pin raises
 `CheckpointMismatchError` (a `ValueError`); a bad file already in the cache is reported with its path and the remedy
 (delete it, call again), never deleted.
 

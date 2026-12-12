@@ -133,7 +133,7 @@ GeoCalib's zero-uncertainty answer occurs on real store panoramas is for PR B's 
 the study samples the full width with `cv2.remap`, unfiltered. In the capture (one run each), both picked the level
 frame, the port 0.144 degrees from the study at native width and 0.039 degrees from the study's 2048 result; the study
 moved 0.115 degrees between its own two widths. **That 0.039 was one run of a near tie, and it does not repeat as
-tightly** (corrected after review 1). The level frame beats (45, 90) at native width by only 0.4 to 1.3%:
+tightly** (corrected after review 1). The level frame beats (45, 90) at native width by only 0.2 to 1.3%:
 
 | Port, GPU, 13312 wide | Runs | Frame chosen | Gap to second frame | To the study's 2048 result |
 |---|---|---|---|---|
@@ -201,19 +201,26 @@ decode). `manifest.json` lists every committed fixture with its size and sha256.
   `box_reduce` rounds the reduced pano to uint8 and `render_view` rounds again after sampling, so this path rounds twice
   where `render_view`'s own k > 1 path reduces in float and rounds once (a difference of at most about one grey level;
   the reduction rule and k are the package's).
-- **Two surviving views that disagree** (J4 path only, added after review 1). With two views the medoid's summed angles
-  tie exactly, and the study took whichever rounded lower, so rotating both views could change which one came back (18
-  of 2,000 pairs in review 1's check). A tie (within 1e-4 degrees) now goes to the lower sigma, then to the first view.
-  The study always had four views, where an exact tie does not arise; the replay of the golden cases is unchanged.
+- **Two surviving views that disagree** (J4 path only, provisional; added after review 1, narrowed after review 2).
+  With two views the medoid's summed angles tie exactly, and the study took whichever rounded lower, so rotating both
+  views could change which one came back (18 of 2,000 pairs in review 1's check). With exactly two views the start is
+  now the lower sigma, then the first view. The fix round first applied a 1e-4 degree tie window at any view count;
+  review 2 found four-view sets inside that window (8 of 300,000 widely spread random sets, 91 of 300,000 model-like
+  ones), two of which then came back 13.5 and 12.8 degrees from the study's answer. The rule is now for two views only,
+  so three or four views are the study's, near ties included, and both of those sets are tests. The alternative for
+  Jon is to drop a frame left with two views that disagree.
 - **Failed model calls (J4, provisional).** The study had none of this handling. A view whose sigma is exactly 0
   (GeoCalib's answer when its eigenvalue step fails, which the study then weighted highest) or not finite counts as 90
   degrees; a view whose up is not finite or zero is left out of the combination but its sigma still counts in the frame
   score; a frame whose call raises is dropped (`frame_raised`); a frame with no usable view, or whose views cancel
   (antipodal ups, no mean), is dropped (`frame_empty`). That last rule is my reading of the plan's "drops a frame",
   extended to the no-mean case; the plan did not name it. No frame left, or any failure in pass 2, raises
-  `TiltEstimationError`; since review 1 the first frame's error is chained to it and named in its message, so a
-  systematic fault (a tensor on the wrong device, out of memory, outputs of the wrong shape) is not read as "this pano
-  has no estimate". Because none of these fired on the golden cases, they cannot account for any difference
+  `TiltEstimationError`; since review 1 the first raised error (or, if no call raised, the first empty frame) is
+  chained to it and named in its message, so a systematic fault (a tensor on the wrong device, out of memory, outputs
+  of the wrong shape) is not read as "this pano has no estimate". Since review 2 the kept error's frames are cleared:
+  keeping it whole kept the failed call's locals, so a 1 GiB CUDA tensor allocated in a failing call stayed allocated
+  through the other nine calls and after the return (1, 2 and 3 GiB after three estimates in a row, review 2's script,
+  reproduced here on the GPU; 0 throughout after the fix). Because none of these fired on the golden cases, they cannot account for any difference
   measured here.
 - **One guard not carried over.** The study's `combine_ups` has a "nothing kept" fallback after the medoid test. Once
   non-finite ups are dropped, the medoid is always within its own tolerance, so that branch cannot run. The loop's own
@@ -329,6 +336,11 @@ step of the study's tensor conversion or one refusal, and nothing else in the su
   same way. The download now lands under a temporary name and is renamed into place only once it verifies. Its
   mutation pass also left seven mutants alive (one or three rejection rounds, the frame score over finite-up views only,
   a zero up kept, the batch or focal prior left on the CPU, an empty pano accepted); each now has a test that kills it.
+- **Two of the fix round's own changes needed fixing again (review 2).** The tie window reached four views (above),
+  and the error chaining kept the failed call's GPU memory alive and could name an empty frame over the model's real
+  error. A third, smaller one: the cold download was hashed twice, and on Windows a second process losing the rename
+  raised `PermissionError` (reproduced with two real processes) instead of using the file the first one put there.
+  Each now has a test that failed first.
 
 ## What changed
 
