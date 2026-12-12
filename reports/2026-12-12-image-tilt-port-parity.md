@@ -215,25 +215,25 @@ decode). `manifest.json` lists every committed fixture with its size and sha256.
 ## The mutation pass
 
 Each mutant was applied to the source, the four test files that touch it (`test_image_tilt.py`,
-`test_image_tilt_torch.py`, `test_pano_pose.py`, `test_geometry.py`; 386 tests) were run in the Windows py3.11 venv, and
-the source was restored. M1 to M18 are the plan's list; X1 to X7 were added. **No survivors.** The test named is one of
+`test_image_tilt_torch.py`, `test_pano_pose.py`, `test_geometry.py`; 393 tests) were run in the Windows py3.11 venv, and
+the source was restored. M1 to M18 are the plan's list; X1 to X7 were added. **No survivors.** The table is the run at 226bee0, the last code change; an earlier run at 17176a4 (386 tests) also had none. The test named is one of
 those that failed; the count is all of them. The opt-in live test was skipped in every run, so no mutant was killed by the
 real model.
 
 | Mutant | Change | Tests failing | One of them |
 |---|---|---|---|
-| M1 | skip the 9-frame search (level frame only) | 31 | `TestEndToEnd::test_ninety_degrees_up_vector_only` |
+| M1 | skip the 9-frame search (level frame only) | 32 | `TestEndToEnd::test_ninety_degrees_up_vector_only` |
 | M2 | pick the highest-sigma frame | 24 | `TestEndToEnd::test_pass_one_alone_is_off_where_the_residual_is_large[...]` |
 | M3 | score frames by the combined sigma, not the mean per-view sigma | 10 | `TestFrameSelection::test_the_lowest_mean_per_view_sigma_wins` |
-| M4 | tie rule < to <= | 8 | `TestFrameSelection::test_a_tie_goes_to_the_first_frame` |
+| M4 | tie rule < to <= | 9 | `TestFrameSelection::test_a_tie_goes_to_the_first_frame` |
 | M5 | drop pass 2 | 29 | `TestEndToEnd::test_pass_one_alone_is_off_where_the_residual_is_large[...]` |
 | M6 | forget C @ up | 16 | `TestEndToEnd::test_the_final_estimate[...]` |
 | M7 | build the candidate frames from the pose helpers | 7 | `TestFrames::test_every_candidate_matrix_is_the_studys_minimal_rotation` |
-| M8 | swap down / forward in the camera conversion | 28 | `TestEndToEnd::test_the_final_estimate[...]` |
+| M8 | swap down / forward in the camera conversion | 29 | `TestEndToEnd::test_the_final_estimate[...]` |
 | M9 | flip x in the camera conversion | 16 | `TestEndToEnd::test_the_final_estimate[...]` |
 | M10 | flip the roll sign in pose_from_up | 8 | `TestPoseFromUp::test_the_signs` |
 | M11 | drop the 2 degree floor | 7 | `TestCombineUps::test_disagreement_inflates_the_sigma_by_the_reduced_chi_square` |
-| M12 | 3 sigma to 2.5 | 6 | `TestCombineUps::test_antipodal_views_have_no_mean` |
+| M12 | 3 sigma to 2.5 | 7 | `TestCombineUps::test_antipodal_views_have_no_mean` |
 | M13 | chi-square degrees of freedom 2(n-1) to (n-1) | 16 | `TestCombineUps::test_disagreement_inflates_the_sigma_by_the_reduced_chi_square` |
 | M14 | plain mean instead of inverse-variance | 25 | `TestCombineUps::test_equals_the_study_on_random_views[...]` |
 | M15a | a second box_reduce | 8 | `TestEndToEnd::test_the_port_reproduces_the_study[...]` |
@@ -244,7 +244,7 @@ real model.
 | X1 | no torch version check | 4 | `TestCheckpoint::test_torch_below_2_6_is_refused[...]` |
 | X2 | a GeoCalib at another commit accepted | 1 | `TestGeoCalibCommit::test_another_commit_is_refused` |
 | X3 | gradients on during calibrate | 1 | `TestWhatTheModelSees::test_no_gradients_on_the_models_device_and_the_focal_prior` |
-| X4 | a NaN up kept | 2 | `TestFailures::test_a_nan_up_drops_that_view` |
+| X4 | a NaN up kept | 3 | `TestFailures::test_a_nan_up_drops_that_view` |
 | X5 | the pass-2 frame from the pose helpers | 5 | `TestReplay::test_the_port_reproduces_the_study_from_its_own_model_calls[...]` |
 | X6 | a raise in pass 1 ends the estimate | 4 | `TestFailures::test_a_frame_whose_call_raises_is_dropped` |
 | X7 | the focal prior from the study rounded to 250 | 1 | `TestWhatTheModelSees::test_no_gradients_on_the_models_device_and_the_focal_prior` |
