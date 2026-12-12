@@ -256,12 +256,56 @@ class TestCombineUps:
             u, s, n = it.combine_ups([up(0, 0), -up(0, 0)], [61.0, 61.0])
         assert not np.isfinite(u).all() and n == 2
 
+    # Four-view sets where the number of rejection rounds changes the kept set: the first three keep three views after
+    # one round and two after the study's two; the last keeps three after two rounds and two after a third. Found by
+    # searching 200,000 random sets (seed 5; review 1 of PR 271 measured 82 such for one round and 1 for three).
+    ROUND_CASES = [
+        ([(27.85891928733086, 221.39202956919684), (8.56067063171613, 15.76906362078371),
+          (2.3476614827519846, 355.3648373660039), (10.226295601243242, 347.65454123990804)],
+         [0.24506988478817412, 0.19276967504786308, 1.5703068209385356, 4.58728834061646], 2),
+        ([(16.047273202659042, 352.8343621715497), (12.122577980482198, 347.66188180454094),
+          (25.218489806999628, 200.7053464430011), (17.62950721323379, 8.439663759982267)],
+         [0.13502784994243439, 1.5120512779692605, 0.26567394387584625, 0.0637442143168366], 2),
+        ([(12.78281459086666, 341.6917662543975), (28.584960931964616, 218.2789953034521),
+          (15.33095064397214, 318.7305800876316), (18.24103548873674, 138.01300253713183)],
+         [1.5167171777600887, 16.90717623645162, 0.05680604838165236, 7.132391851500604], 2),
+        ([(1.7537375242899067, 77.9123803986253), (8.804642596274338, 47.26365780905538),
+          (6.984679490386235, 66.18604310033705), (8.013869310404385, 113.27523107723898)],
+         [1.3948681887724343, 4.0437448883235065, 1.46208379276742, 0.05430714272444164], 3),
+    ]
+
+    @pytest.mark.parametrize('views, sig, kept', ROUND_CASES)
+    def test_exactly_two_rejection_rounds(self, views, sig, kept):
+        ups_rdf = [Study.up_from_tilt(t, d) for t, d in views]
+        want = Study.combine_ups(ups_rdf, sig)
+        got = it.combine_ups([rfu(u) for u in ups_rdf], sig)
+        assert want[2] == got[2] == kept
+        assert np.allclose(got[0], rfu(want[0]), atol=1e-12) and got[1] == pytest.approx(want[1], rel=1e-9)
+
+    def test_two_views_that_disagree_go_to_the_lower_sigma(self):
+        # J4 path only (the study always had four views): with two views their summed angles tie exactly, and the
+        # study's argmin picked whichever rounded lower, so rotating both inputs could change the answer (review 1 of
+        # PR 271). A tie now goes to the lower sigma, then to the first view.
+        rng = np.random.default_rng(271)
+        for _ in range(500):
+            a, b = up(rng.uniform(0, 30), rng.uniform(0, 360)), up(rng.uniform(0, 30), rng.uniform(0, 360))
+            if Study.angle_deg(a, b) < 20:
+                continue
+            R = Study.rodrigues(Study.unit(rng.normal(size=3)), rng.uniform(0, math.pi))
+            for A, B in ((a, b), (R @ a, R @ b)):
+                u, s, n = it.combine_ups([A, B], [5.0, 0.5])
+                assert n == 1 and np.allclose(u, Study.unit(B), atol=1e-12)
+                u, s, n = it.combine_ups([A, B], [1.0, 1.0])
+                assert n == 1 and np.allclose(u, Study.unit(A), atol=1e-12)
+
     @pytest.mark.parametrize('seed', range(40))
     def test_equals_the_study_on_random_views(self, seed):
         rng = np.random.default_rng(seed)
         n = int(rng.integers(1, 5))
         ups_rdf = [Study.up_from_tilt(rng.uniform(0, 30), rng.uniform(0, 360)) for _ in range(n)]
         sig = list(np.exp(rng.uniform(math.log(0.05), math.log(20), n)))
+        if n == 2:              # two views tie on the medoid; the port breaks the tie by sigma (the test above)
+            return
         want = Study.combine_ups(ups_rdf, sig)
         got = it.combine_ups([rfu(u) for u in ups_rdf], sig)
         assert np.allclose(got[0], rfu(want[0]), atol=1e-12)
@@ -697,6 +741,43 @@ class TestFailures:
         assert est.frame_scores[0] is None and est.failures['frame_empty'] == 1
         assert est.failures['nonfinite_up'] == 2 and est.search_frame == it.CANDIDATE_FRAMES[1]
 
+    def test_every_frame_raising_carries_the_models_error(self):
+        # Review 1 of PR 271, S2: a systematic fault (a tensor on the wrong device, out of memory, wrong shapes) used
+        # to surface as a bare "no candidate frame" with no cause. The first frame's error is chained and named.
+        errors = [RuntimeError('Expected all tensors to be on the same device')] + [MemoryError('later')] * 8
+        with pytest.raises(it.TiltEstimationError) as e:
+            it.estimate_tilt(small_pano(), Scripted(errors))
+        assert e.value.__cause__ is errors[0]
+        assert 'RuntimeError: Expected all tensors to be on the same device' in str(e.value)
+
+    def test_wrong_shapes_in_every_frame_are_named(self):
+        bad = (np.zeros((3, 3)), np.ones(4), np.ones(4))
+        with pytest.raises(it.TiltEstimationError, match='ValueError: calibrate returned shapes') as e:
+            it.estimate_tilt(small_pano(), Scripted([bad] * 9))
+        assert isinstance(e.value.__cause__, ValueError)
+
+    def test_every_frame_empty_is_an_error_naming_why(self):
+        nan = ([np.full(3, np.nan)] * 4, [0.01] * 4, [0.01] * 4)
+        with pytest.raises(it.TiltEstimationError, match='no view of this frame has a finite up'):
+            it.estimate_tilt(small_pano(), Scripted([nan] * 9))
+
+    def test_a_dropped_views_sigma_still_counts_in_the_frame_score(self):
+        # J4: a view with no usable up is left out of the combination, but its sigma stays in the frame's score. Here
+        # frame 0's one NaN-up view reports 0.1 degrees: counted, frame 0 scores (0.1 + 3 x 3) / 4 = 2.275 and beats
+        # frame 1's 2.5; left out, it would score 3.0 and lose.
+        frames = [level_call(5.0)] * 9
+        frames[0] = call_with_sigmas([0.1, 3.0, 3.0, 3.0], ups=[np.full(3, np.nan)] + [LEVEL_CAM] * 3)
+        frames[1] = call_with_sigmas([2.5] * 4)
+        est = it.estimate_tilt(small_pano(), Scripted(frames + [level_call()]))
+        assert est.frame_scores[0] == pytest.approx(2.275, abs=1e-9)
+        assert est.search_frame == it.CANDIDATE_FRAMES[0] and est.pass1_views_used == 3
+
+    def test_a_zero_up_drops_that_view(self):
+        pass2 = ([np.zeros(3)] + [LEVEL_CAM] * 3, [0.01] * 4, [0.01] * 4)
+        est = it.estimate_tilt(small_pano(), Scripted(self.frames_then(pass2)))
+        assert est.views_used == 3 and est.failures['nonfinite_up'] == 1
+        assert np.isfinite(est.up_rfu).all()
+
     def test_every_frame_raising_is_an_error(self):
         with pytest.raises(it.TiltEstimationError, match='no candidate frame'):
             it.estimate_tilt(small_pano(), Scripted([RuntimeError('x')] * 9))
@@ -725,6 +806,11 @@ class TestFailures:
     def test_refuses_what_is_not_an_rgb_uint8_pano(self, bad):
         with pytest.raises(ValueError):
             it.estimate_tilt(bad, Scripted([]))
+
+    @pytest.mark.parametrize('shape', [(0, 0, 3), (0, 2048, 3), (1024, 0, 3)])
+    def test_refuses_an_empty_pano(self, shape):
+        with pytest.raises(ValueError, match='pano must be'):
+            it.estimate_tilt(np.zeros(shape, np.uint8), Scripted([]))
 
     @pytest.mark.parametrize('bad', [lambda v: (np.zeros((3, 3)), np.ones(4), np.ones(4)),
                                      lambda v: (np.zeros((4, 3)), np.ones(3), np.ones(4))])
@@ -960,12 +1046,26 @@ def test_the_renderer_samples_the_studys_pixels(t, d):
         assert diff.max() <= 0.501, (t, d, yaw, float(diff.max()))  # rounding, plus float noise in the map
 
 
+def cv2_remap_bounds(version):
+    """(max, mean) grey levels by which the study's cv2.remap may differ from render_view, by OpenCV major version.
+    Measured on these 16 views: OpenCV 5.1.0 (the study's and the capture's) at most 1, mean at most 2.3e-4, and
+    within 0.507 of exact sampling; OpenCV 4.12.0 (CI's pin) at most 5, mean 0.012 to 0.102, and 4.81 off exact
+    sampling, its fixed-point bilinear weights (review 1 of PR 271, S1)."""
+    return (1, 0.001) if int(version.split('.')[0]) >= 5 else (5, 0.11)
+
+
+def test_the_bounds_follow_the_opencv_version():
+    assert cv2_remap_bounds('5.1.0') == (1, 0.001) and cv2_remap_bounds('4.12.0') == (5, 0.11)
+
+
 @pytest.mark.parametrize('t, d', RENDER_FRAMES)
 def test_the_renderer_against_the_studys_cv2_remap(t, d):
-    """The study sampled with cv2.remap, whose bilinear weights are fixed point (1/32 pixel), so on sharp edges it
-    differs from exact sampling by a few grey levels: at most 5, mean at most 0.10, measured on these 16 views (the
-    report). The plan expected 1; the port's renderer is the exact one (the test above). Bounds as measured."""
+    """The study sampled with cv2.remap. Under OpenCV 5 (the study's own, and the capture's) render_view is within one
+    grey level of it, the plan's bound; OpenCV 4's remap departs from exact sampling by up to 4.8 levels on sharp
+    edges, so there the bound is the measured 5 (cv2_remap_bounds). The port's renderer is the exact one either way
+    (the test above)."""
     cv2 = pytest.importorskip('cv2')
+    most, mean = cv2_remap_bounds(cv2.__version__)
     eq = load_capture_module().case_arrays(['base'])['base']
     ours = it.render_views(eq, it.candidate_frame(t, d)).astype(int)
     C_rdf = Study.rotation_taking(Study.LEVEL_UP, Study.up_from_tilt(t, d))
@@ -974,7 +1074,8 @@ def test_the_renderer_against_the_studys_cv2_remap(t, d):
         mx, my = study_maps(eq, C_rdf, yaw)
         theirs = cv2.remap(eq_pad, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_LINEAR).astype(int)
         diff = np.abs(ours[k] - theirs)
-        assert diff.max() <= 5 and diff.mean() <= 0.11, (t, d, yaw, int(diff.max()), float(diff.mean()))
+        assert diff.max() <= most and diff.mean() <= mean, (cv2.__version__, t, d, yaw, int(diff.max()),
+                                                            float(diff.mean()))
 
 
 # ---------------------------------------------------------------------------------------------------------------------

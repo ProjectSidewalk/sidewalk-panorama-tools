@@ -8,6 +8,7 @@ study by the opt-in test in tests/test_image_tilt.py.
 """
 
 import hashlib
+import os
 import math
 import sys
 import types
@@ -98,6 +99,15 @@ class TestWhatTheModelSees:
         assert set(call['priors']) == {'focal'}
         assert torch.equal(focal, torch.full((4,), 256.0)) and focal.device == call['device']
         assert it.FOCAL_PX == pytest.approx(256.0, abs=1e-9)
+
+    def test_the_batch_and_the_focal_prior_go_to_the_models_device(self, tmp_path, monkeypatch, stub):
+        # On a CPU-only runner the default device is cpu, where a tensor left on the CPU looks right; the meta device
+        # makes a batch or a focal prior that was never moved visible (review 1 of PR 271, S5).
+        est = it.TiltEstimator(checkpoint=pin_file(tmp_path, monkeypatch), device='meta')
+        est.calibrate(views())
+        call = est.model.calls[-1]
+        assert call['device'] == torch.device('meta')
+        assert call['priors']['focal'].device == torch.device('meta')
 
     def test_the_model_is_in_eval_mode(self, estimator):
         assert not estimator.model.training
@@ -219,6 +229,67 @@ class TestCheckpoint:
         (tmp_path / 'hub' / 'geocalib' / 'pinhole.tar').write_bytes(data)
         monkeypatch.setattr(torch.hub, 'download_url_to_file', lambda *a, **k: pytest.fail('downloaded'))
         assert it.fetch_checkpoint() == str(tmp_path / 'hub' / 'geocalib' / 'pinhole.tar')
+
+    def test_the_download_lands_under_a_temporary_name_then_moves_into_place(self, tmp_path, monkeypatch, stub):
+        data = b'stand-in weights'
+        pin_file(tmp_path, monkeypatch, data, name='elsewhere')
+        seen = []
+
+        def download(url, dst, *args, **kwargs):
+            seen.append(dst)
+            with open(dst, 'wb') as f:
+                f.write(data)
+
+        monkeypatch.setattr(torch.hub, 'download_url_to_file', download)
+        cache = tmp_path / 'cache'
+        assert it.fetch_checkpoint(cache_dir=str(cache)) == str(cache / 'pinhole.tar')
+        assert len(seen) == 1 and seen[0] != str(cache / 'pinhole.tar')
+        assert os.path.dirname(seen[0]) == str(cache)                    # same directory: the move is a rename
+        assert sorted(os.listdir(cache)) == ['pinhole.tar']
+
+    def test_a_bad_download_is_not_left_in_the_cache(self, tmp_path, monkeypatch, stub):
+        # Review 1 of PR 271, S3: a download that is not the pin used to stay at the cache path (upstream's own, by
+        # default), so every later call failed the same way and upstream's unverified loader would read it.
+        pin_file(tmp_path, monkeypatch, name='elsewhere')
+        calls = []
+
+        def download(url, dst, *args, **kwargs):
+            calls.append(dst)
+            with open(dst, 'wb') as f:
+                f.write(b'<html>rate limited</html>')
+
+        monkeypatch.setattr(torch.hub, 'download_url_to_file', download)
+        cache = tmp_path / 'cache'
+        for attempt in (1, 2):
+            with pytest.raises(it.CheckpointMismatchError, match='download'):
+                it.fetch_checkpoint(cache_dir=str(cache))
+            assert os.listdir(cache) == [] and len(calls) == attempt     # nothing kept; the next call tries again
+        assert stub.built == []
+
+    def test_an_interrupted_download_leaves_nothing(self, tmp_path, monkeypatch, stub):
+        pin_file(tmp_path, monkeypatch, name='elsewhere')
+
+        def download(url, dst, *args, **kwargs):
+            with open(dst, 'wb') as f:
+                f.write(b'half a file')
+            raise OSError('connection reset')
+
+        monkeypatch.setattr(torch.hub, 'download_url_to_file', download)
+        cache = tmp_path / 'cache'
+        with pytest.raises(OSError, match='connection reset'):
+            it.fetch_checkpoint(cache_dir=str(cache))
+        assert os.listdir(cache) == []
+
+    def test_a_cached_file_that_is_not_the_pin_names_the_remedy(self, tmp_path, monkeypatch, stub):
+        pin_file(tmp_path, monkeypatch, name='elsewhere')
+        (tmp_path / 'cache').mkdir()
+        bad = tmp_path / 'cache' / 'pinhole.tar'
+        bad.write_bytes(b'something else entirely')
+        monkeypatch.setattr(torch.hub, 'download_url_to_file', lambda *a, **k: pytest.fail('downloaded'))
+        with pytest.raises(it.CheckpointMismatchError) as e:
+            it.fetch_checkpoint(cache_dir=str(tmp_path / 'cache'))
+        assert str(bad) in str(e.value) and 'delete' in str(e.value).lower()
+        assert bad.read_bytes() == b'something else entirely'           # reported, never deleted by us
 
     def test_a_cached_file_that_is_not_the_pin_is_refused(self, tmp_path, monkeypatch, stub):
         pin_file(tmp_path, monkeypatch, name='elsewhere')
