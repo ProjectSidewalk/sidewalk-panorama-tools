@@ -686,6 +686,17 @@ class TestFailures:
         assert est.frame_scores[0] is None and est.failures['frame_empty'] == 1
         assert est.search_frame == it.CANDIDATE_FRAMES[1]
 
+    def test_a_frame_whose_views_cancel_is_dropped(self):
+        # Two opposite views, both inside the medoid's tolerance (sigma 70 degrees), and two with no up: the mean of
+        # what is left is zero, so the frame has no estimate (frame_empty), and the next-best frame wins.
+        s = math.radians(70.0)
+        nan = np.full(3, np.nan)
+        frames = [level_call(5.0)] * 9
+        frames[0] = ([LEVEL_CAM, nan, -np.asarray(LEVEL_CAM, float), nan], [s] * 4, [s] * 4)
+        est = it.estimate_tilt(small_pano(), Scripted(frames + [level_call()]))
+        assert est.frame_scores[0] is None and est.failures['frame_empty'] == 1
+        assert est.failures['nonfinite_up'] == 2 and est.search_frame == it.CANDIDATE_FRAMES[1]
+
     def test_every_frame_raising_is_an_error(self):
         with pytest.raises(it.TiltEstimationError, match='no candidate frame'):
             it.estimate_tilt(small_pano(), Scripted([RuntimeError('x')] * 9))
@@ -740,6 +751,28 @@ assert not heavy, heavy
 def test_importing_the_module_loads_no_heavy_dependency():
     r = subprocess.run([sys.executable, '-c', HYGIENE_SCRIPT, REPO_ROOT], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_the_pass_two_frame_of_an_upside_down_estimate_is_a_half_turn():
+    # rotation_taking's antipodal branch: pass 1 can return straight down (the past-90 runs in the report came close),
+    # and the pass-2 frame must still be a proper rotation taking level there, as the study's is.
+    down = -it.LEVEL_UP_RFU
+    G = it.rotation_taking(it.LEVEL_UP_RFU, down)
+    assert np.allclose(G @ it.LEVEL_UP_RFU, down, atol=1e-12)
+    assert np.allclose(G @ G.T, np.eye(3), atol=1e-12) and np.linalg.det(G) == pytest.approx(1.0)
+    S = Study.rotation_taking(Study.LEVEL_UP, -Study.LEVEL_UP)
+    assert np.allclose(RDF_TO_RFU @ S @ RDF_TO_RFU.T @ it.LEVEL_UP_RFU, down, atol=1e-12)
+    for a in ([1.0, 0, 0], [0.3, 0.2, 0.9]):                  # both arms of the perpendicular choice
+        a = np.asarray(a) / np.linalg.norm(a)
+        assert np.allclose(it.rotation_taking(a, -a) @ a, -a, atol=1e-12)
+        assert np.allclose(it.rotation_taking(a, -a), Study.rotation_taking(a, -a), atol=1e-15)
+
+
+def test_without_torch_the_estimator_names_the_install(monkeypatch):
+    monkeypatch.setitem(sys.modules, 'torch', None)          # import torch raises ImportError
+    with pytest.raises(ImportError) as e:
+        it.TiltEstimator(checkpoint='unused')
+    assert '[tilt]' in str(e.value) and it.GEOCALIB_INSTALL in str(e.value) and 'opencv' in str(e.value).lower()
 
 
 def test_the_pins():
@@ -826,6 +859,15 @@ class TestGoldenFile:
         for name, c in g['cases'].items():
             assert np.allclose(c['nominal_up_rfu'], it.up_from_tilt(c['tilt_deg'], c['direction_deg']), atol=1e-15)
             assert c['shape'] == [1024, 2048, 3] and c['png'] == 'equirect-%s.png' % name
+
+    def test_the_committed_base_is_the_captured_array(self):
+        # Only the base PNG is committed (#270, fixture decision (b)); the rotations are rebuilt from it, and the opt-in
+        # test checks each rebuild against its golden sha256 (byte for byte on the capture machine under two numpy /
+        # Pillow versions; other platforms unchecked, so it is not asserted here, where trig rounding may differ).
+        capture = load_capture_module()
+        assert os.path.exists(os.path.join(FIXTURES, 'equirect-base.png'))
+        base = capture.case_arrays(['base'])['base']
+        assert capture.array_sha256(base) == load_golden()['cases']['base']['array_sha256']
 
     @pytest.mark.parametrize('name', GOLDEN_CASES)
     def test_each_case_is_consistent_with_its_own_calls(self, name):

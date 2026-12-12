@@ -18,7 +18,10 @@ The study reads each array as a ``PanoSource`` with M = I; the port reads the sa
   tolerance, twice the largest; provenance.
 * ``capture-extras.json`` (recorded, not asserted): the port against the study on every case, the native-width pano
   (13312) through both, rotations of 120, 150 and 180 degrees, and seconds per pano on GPU and CPU.
-* with --write-pngs, the five inputs as lossless PNG.
+* with --write-pngs, the base as lossless PNG (``equirect-base.png``, the one committed: it pins the JPEG decode). The
+  rotations are not written: :func:`case_arrays` rebuilds them from the base, and each case's sha256 in the golden
+  file checks the rebuild (#270: the five PNGs came to 11.8 MB; the rebuild matched byte for byte under a second numpy
+  and Pillow on the capture machine).
 
 Run from the repo root in a venv with torch, GeoCalib at the pinned commit (with kornia and OpenCV) and Pillow:
 
@@ -296,9 +299,11 @@ def write_manifest(out):
         'made_by': 'python tests/fixtures/image_tilt/capture.py --study <sidewalk-auto-labeler checkout at %s> '
                    '--out tests/fixtures/image_tilt [--write-pngs]' % STUDY_COMMIT,
         'inputs': {'samples/sample_pano.jpg': {'bytes': os.path.getsize(SAMPLE), 'sha256': it._sha256(SAMPLE)}},
-        'equirects': 'equirect-<case>.png: lossless PNG of the array the study and the port read for that case '
-                     '(golden_tilts.json, cases.<case>.array_sha256 is the sha256 of its RGB bytes). Absent ones are '
-                     'rebuilt by case_arrays(): the base from samples/sample_pano.jpg, the rotations from the base.',
+        'equirects': 'equirect-base.png: lossless PNG of the base array the study and the port read. The four '
+                     'rotations are rebuilt from it by case_arrays() (capture.rotated_equirect); golden_tilts.json, '
+                     'cases.<case>.array_sha256, is the sha256 of each case\'s RGB bytes and checks the rebuild. At '
+                     'capture the five PNGs were 2,234,154 (base), 2,107,338 (t10-d90), 2,316,487 (t45-d225), '
+                     '2,563,405 (t81-d-6) and 2,556,274 (t90-d0) bytes, 11,777,658 in all; only the base is committed.',
         'png_bytes_total': sum(f['bytes'] for f in pngs.values()),
         'files': files}
     with open(os.path.join(out, 'manifest.json'), 'w', encoding='utf-8', newline='\n') as f:
@@ -329,8 +334,7 @@ def main(argv=None):
     arrays = {name: rotated_equirect(base, t, d) for name, t, d in CASES}
     if args.write_pngs:
         from PIL import Image
-        for name, a in arrays.items():
-            Image.fromarray(a).save(os.path.join(args.out, png_name(name)), format='PNG', optimize=True)
+        Image.fromarray(arrays['base']).save(os.path.join(args.out, png_name('base')), format='PNG', optimize=True)
 
     gpu, cpu = RecordingStudy(st, 'cuda'), RecordingStudy(st, 'cpu')
     cases, spreads = {}, {}

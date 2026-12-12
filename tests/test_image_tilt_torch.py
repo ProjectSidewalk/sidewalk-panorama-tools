@@ -295,6 +295,19 @@ class TestGeoCalibCommit:
         monkeypatch.setattr(metadata, 'distribution', missing)
         assert it._geocalib_install_record() is None
 
+    @pytest.mark.parametrize('text', [None, '', 'not json {'])
+    def test_an_empty_or_unreadable_install_record_is_none(self, monkeypatch, text):
+        # None (no direct_url.json: an ordinary index install) and a file that does not parse both read as "no
+        # record", so the estimator reports the commit as unknown rather than refusing or crashing.
+        from importlib import metadata
+
+        class Dist:
+            def read_text(self, name):
+                return text
+
+        monkeypatch.setattr(metadata, 'distribution', lambda name: Dist())
+        assert it._geocalib_install_record() is None
+
     def test_the_model_record(self, estimator):
         r = estimator.model_record
         assert r['estimator_revision'] == it.ESTIMATOR_REVISION and r['study_commit'] == it.STUDY_COMMIT

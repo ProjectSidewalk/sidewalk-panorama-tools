@@ -148,6 +148,29 @@ rays and bilinear weights) where the study used `cv2.remap`, and at native width
 first. Ten GeoCalib calls are the rest. On the CPU the model dominates. These are single runs, not benchmarks; the plan's
 single-frame-first speed-up is out of scope and would be measured against this port.
 
+### Fixtures
+
+The capture wrote the five inputs as lossless PNG (Pillow, `optimize=True`):
+
+| File | Bytes |
+|---|---|
+| equirect-base.png | 2,234,154 |
+| equirect-t10-d90.png | 2,107,338 |
+| equirect-t45-d225.png | 2,316,487 |
+| equirect-t81-d-6.png | 2,563,405 |
+| equirect-t90-d0.png | 2,556,274 |
+| **all five** | **11,777,658** (11.8 MB) |
+
+**Only `equirect-base.png` is committed** (fixture decision (b), provisional; committing all five is the alternative).
+The base pins the JPEG decode, which another Pillow or libjpeg build need not reproduce. The four rotations are rebuilt
+from it by `capture.case_arrays` (`rotated_equirect`, pure numpy), and `golden_tilts.json` records the sha256 of every
+case's RGB bytes, so the opt-in test checks each rebuild before it compares estimates. On the capture machine the
+rebuild matched byte for byte under numpy 2.2.6 / Pillow 12.3.0, against the capture's numpy 2.5.4 / Pillow 13.0.0.
+Both runs were on the same Windows machine; other platforms are unchecked, so the gated suite asserts only the base's
+sha256, and a rebuild that differs elsewhere shows up as a failed sha256 in the opt-in test, not as a wrong estimate.
+Lossless WebP of the base would have been 1,703,434 bytes (measured; not used, PNG is what both readers already
+decode). `manifest.json` lists every committed fixture with its size and sha256.
+
 ## Departures from the study
 
 - **The renderer** (above): `geometry.render_view` from one `box_reduce`, not `cv2.remap` at full width. At 2048 wide
@@ -238,9 +261,8 @@ step of the study's tensor conversion or one refusal, and nothing else in the su
   a possible geometry error, and checked against an exact sample of the study's map before changing the test; the
   geometry agrees to rounding.
 - **The fixture images came to 11.8 MB**, over the 10 MB line the brief set, so they were held back pending a decision
-  (open questions below). The opt-in test was then run with no PNG present, and `case_arrays` rebuilt every input to the
-  golden sha256 under a different numpy and Pillow (above), so the rotations need not be committed at all; the base PNG
-  pins the JPEG decode, which other Pillow builds may not reproduce.
+  (below, "Fixtures"). The opt-in test was then run with no PNG present, and `case_arrays` rebuilt every input to the
+  golden sha256 under a different numpy and Pillow, which settled it: only the base is committed.
 - **Test errors of my own, fixed before the code they test was committed:** a NaN-up case expected three views kept
   but got one, because the other three views were built leaning toward each camera's own +x, which lands at four
   different world bearings that reject one another (now level); a zero-sigma case asserted a shift under 1e-6 degrees
@@ -265,7 +287,7 @@ contract test), the docs and the guidance: the commits on the PR for #270 PR A.
 
 - **J1 to J4 and J6 are provisional** (the PR body lists them): GeoCalib by `--no-deps` at a pinned commit, the weights
   from upstream's release page into its own cache, torch 2.6 or newer, the failure rules above, and the sample pano as
-  the only fixture imagery.
+  the only fixture imagery, with only its 2048-wide base committed as PNG (all five PNGs, 11.8 MB, is the alternative).
 - **J5 was not run.** The 100-card re-score needs the sheet's 2048-wide inputs and the study's per-pano estimates, and
   neither is in a repo. Until it is, parity rests on the replay test (all of the arithmetic, at 1e-9) and one GSV scene
   with four rotations (the model and renderer together).
