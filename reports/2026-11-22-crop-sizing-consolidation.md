@@ -416,8 +416,9 @@ four heights cannot be reconciled by fitting; they are four different quantities
 Criteria: [`plans/2026-12-08-issue-186-tagger-reanalysis-plan.md`](plans/2026-12-08-issue-186-tagger-reanalysis-plan.md),
 commit `578b27e`, committed before any figure by window stratum existed. They restate section 2.5 of the plan,
 which was written after the full-test mAPs and the planner's depression bands had been seen, so **the most this
-section can support is "consistent with"**, and only for one sentence fixed in advance. Every criterion is
-provisional until Jon confirms it (J3).
+section can support is "consistent with"**, and only for one sentence fixed in advance. Jon confirmed every
+criterion as written on 2026-12-12 (J3), with the copied-data layout (J1) and the four method choices; the
+criteria file keeps its pre-confirmation wording, as committed.
 
 **What was re-read.** RampNet's tagger FOV experiment (E6): eight arms trained and tested at fixed fields of view
 (the #178 control; fov25, fov50 and fov90 at seed 86; fov25 and fov90 at seed 87; fov25px57 and fov25px122,
