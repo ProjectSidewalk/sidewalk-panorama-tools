@@ -874,33 +874,62 @@ class TestGoldenFile:
             assert c['study']['failures'] == {'zero_sigma': 0, 'nonfinite_sigma': 0, 'nonfinite_up': 0}, name
 
 
-def study_view(eq, M_rdf, yaw):
-    """The study's PanoSource.view at heading ``yaw`` in frame ``M_rdf`` (transcribed; cv2.remap, bilinear)."""
-    import cv2
+def study_maps(eq, M_rdf, yaw):
+    """The study's PanoSource.view at heading ``yaw`` in frame ``M_rdf``, transcribed up to its sampler: the source
+    pixel each view pixel reads, (mx, my), float64."""
     h, w = eq.shape[:2]
-    eq_pad = np.concatenate([eq, eq[:, :1]], axis=1)
     f = (512 / 2) / math.tan(math.radians(90.0) / 2)
     c = np.arange(512) + 0.5 - 512 / 2
     xx, yy = np.meshgrid(c, c)
     b = np.stack([xx, yy, np.full_like(xx, f)], axis=-1) @ (M_rdf @ Study.view_matrix(yaw)).T
     lon = np.arctan2(b[..., 0], b[..., 2])
     lat = np.arctan2(-b[..., 1], np.hypot(b[..., 0], b[..., 2]))
-    mx = np.mod((lon / (2 * np.pi) + 0.5) * w - 0.5, w).astype(np.float32)
-    my = np.clip((0.5 - lat / np.pi) * h - 0.5, 0, h - 1).astype(np.float32)
-    return cv2.remap(eq_pad, mx, my, cv2.INTER_LINEAR)
+    mx = np.mod((lon / (2 * np.pi) + 0.5) * w - 0.5, w)
+    my = np.clip((0.5 - lat / np.pi) * h - 0.5, 0, h - 1)
+    return mx, my
 
 
-@pytest.mark.parametrize('t, d', [(0, 0), (45, 90), (90, 225), (81, 354)])
-def test_the_renderer_is_the_studys_to_one_grey_level(t, d):
-    """Test 6: geometry.render_view, as render_views calls it, against the study's cv2.remap sampler on the
-    committed 2048-wide base, four frames."""
-    pytest.importorskip('cv2')
+def exact_bilinear(eq, mx, my):
+    """Bilinear sampling in float64, with the study's one wrapped column (its eq_pad)."""
+    pad = np.concatenate([eq, eq[:, :1]], axis=1).astype(float)
+    pad = np.concatenate([pad, pad[-1:]], axis=0)       # my is clipped to h - 1, where this row has weight 0
+    x0, y0 = np.floor(mx).astype(int), np.floor(my).astype(int)
+    fx, fy = (mx - x0)[..., None], (my - y0)[..., None]
+    return (pad[y0, x0] * (1 - fx) * (1 - fy) + pad[y0, x0 + 1] * fx * (1 - fy)
+            + pad[y0 + 1, x0] * (1 - fx) * fy + pad[y0 + 1, x0 + 1] * fx * fy)
+
+
+RENDER_FRAMES = [(0, 0), (45, 90), (90, 225), (81, 354)]
+
+
+@pytest.mark.parametrize('t, d', RENDER_FRAMES)
+def test_the_renderer_samples_the_studys_pixels(t, d):
+    """Test 6: geometry.render_view, as render_views calls it, reads the same source point for every view pixel as the
+    study's sampler, on the committed 2048-wide base in four frames: it equals exact bilinear sampling of the study's
+    own map to within rounding to uint8 (measured 0.500026 at worst)."""
     eq = load_capture_module().case_arrays(['base'])['base']
-    ours = it.render_views(eq, it.candidate_frame(t, d))
+    ours = it.render_views(eq, it.candidate_frame(t, d)).astype(float)
     C_rdf = Study.rotation_taking(Study.LEVEL_UP, Study.up_from_tilt(t, d))
     for k, yaw in enumerate(Study.VIEW_YAWS):
-        diff = np.abs(ours[k].astype(int) - study_view(eq, C_rdf, yaw).astype(int))
-        assert diff.max() <= 1, (t, d, yaw, int(diff.max()))
+        diff = np.abs(ours[k] - exact_bilinear(eq, *study_maps(eq, C_rdf, yaw)))
+        assert diff.max() <= 0.501, (t, d, yaw, float(diff.max()))  # rounding, plus float noise in the map
+
+
+@pytest.mark.parametrize('t, d', RENDER_FRAMES)
+def test_the_renderer_against_the_studys_cv2_remap(t, d):
+    """The study sampled with cv2.remap, whose bilinear weights are fixed point (1/32 pixel), so on sharp edges it
+    differs from exact sampling by a few grey levels: at most 5, mean at most 0.10, measured on these 16 views (the
+    report). The plan expected 1; the port's renderer is the exact one (the test above). Bounds as measured."""
+    cv2 = pytest.importorskip('cv2')
+    eq = load_capture_module().case_arrays(['base'])['base']
+    ours = it.render_views(eq, it.candidate_frame(t, d)).astype(int)
+    C_rdf = Study.rotation_taking(Study.LEVEL_UP, Study.up_from_tilt(t, d))
+    eq_pad = np.concatenate([eq, eq[:, :1]], axis=1)
+    for k, yaw in enumerate(Study.VIEW_YAWS):
+        mx, my = study_maps(eq, C_rdf, yaw)
+        theirs = cv2.remap(eq_pad, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_LINEAR).astype(int)
+        diff = np.abs(ours[k] - theirs)
+        assert diff.max() <= 5 and diff.mean() <= 0.11, (t, d, yaw, int(diff.max()), float(diff.mean()))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
