@@ -187,6 +187,13 @@ def call_with_sigmas(sigmas_deg, ups=None):
     return (ups if ups is not None else [LEVEL_CAM] * 4), s, s
 
 
+@pytest.fixture
+def no_pixels(monkeypatch):
+    """render_views returning blank views: for the scripted fakes, which never look at the pixels (40 real renders
+    take about 3 s). render_views itself is tested in TestFrames and, for real, in TestEndToEnd."""
+    monkeypatch.setattr(it, 'render_views', lambda pano, frame: np.zeros((4, 512, 512, 3), np.uint8))
+
+
 def small_pano(width=2048, height=None):
     """A grey pano: the scripted fakes never look at the pixels, so the smallest valid array keeps tests fast."""
     return np.full((height or 8, width, 3), 128, np.uint8)
@@ -540,6 +547,7 @@ class TestEndToEnd:
 # Frame selection, scripted
 # ---------------------------------------------------------------------------------------------------------------------
 
+@pytest.mark.usefixtures('no_pixels')
 class TestFrameSelection:
 
     def run(self, frame_sigmas, pass2=None):
@@ -608,11 +616,10 @@ class TestReduction:
 
         monkeypatch.setattr(geometry, 'box_reduce', spy)
         rendered = []
-        real_render = geometry.render_view
 
         def render_spy(pano, view, tilt=None, antialias=True):
             rendered.append(pano.shape)
-            return real_render(pano, view, tilt, antialias)
+            return np.zeros((view.height, view.width, 3), np.uint8)
 
         monkeypatch.setattr(geometry, 'render_view', render_spy)
         pano = small_pano(width, height=4 * k)
@@ -627,6 +634,7 @@ class TestReduction:
 # 9. What a failed model call means (J4, provisional)
 # ---------------------------------------------------------------------------------------------------------------------
 
+@pytest.mark.usefixtures('no_pixels')
 class TestFailures:
 
     def frames_then(self, pass2, frames=None):
@@ -658,8 +666,7 @@ class TestFailures:
 
     def test_a_nan_up_drops_that_view(self):
         odd = np.array([float('nan'), -1.0, 0.0])
-        lean = Study.unit([0.1, -1.0, 0.0])
-        pass2 = ([odd, lean, lean, lean], [0.01] * 4, [0.01] * 4)
+        pass2 = ([odd] + [LEVEL_CAM] * 3, [0.01] * 4, [0.01] * 4)
         est = it.estimate_tilt(small_pano(), Scripted(self.frames_then(pass2)))
         assert est.views_used == 3 and est.failures['nonfinite_up'] == 1
         assert np.isfinite(est.up_rfu).all()
