@@ -368,3 +368,182 @@ def estimate_tilt(pano, calibrate, *, model=None):
         sigma_deg=float(sigma), views_used=int(used), search_frame=CANDIDATE_FRAMES[i1],
         frame_scores=tuple(scores), pass1_up_rfu=tuple(float(x) for x in up1), pass1_sigma_deg=float(sigma1),
         pass1_views_used=int(used1), reduction_factor=int(k), failures=failures, model=model)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# GeoCalib: needs the [tilt] extra, GeoCalib at the pinned commit, and OpenCV
+# ---------------------------------------------------------------------------------------------------------------------
+
+_INSTALL_HINT = (
+    'sidewalk_panorama_tools.image_tilt.TiltEstimator needs (1) the [tilt] extra (torch>=2.6, torchvision, kornia): '
+    'pip install "sidewalk-panorama-tools[tilt] @ git+https://github.com/ProjectSidewalk/sidewalk-panorama-tools@<tag>"; '
+    '(2) GeoCalib at the pinned commit, without its declared dependencies: ' + GEOCALIB_INSTALL + '; and (3) OpenCV, '
+    'opencv-python or opencv-python-headless, either one but never both in one environment')
+
+
+class CheckpointMismatchError(ValueError):
+    """A weights file that is not the pinned GeoCalib checkpoint (size or sha256)."""
+
+
+class GeoCalibVersionError(ImportError):
+    """The installed GeoCalib records a commit other than :data:`GEOCALIB_COMMIT`."""
+
+
+def _torch():
+    try:
+        import torch  # deferred: the [tilt] extra, never a dependency of the package
+    except ImportError as e:
+        raise ImportError(_INSTALL_HINT) from e
+    return torch
+
+
+def _torch_version(version):
+    """(major, minor) of a torch version string such as '2.14.1+cu126'."""
+    parts = version.split('+')[0].split('.')
+    return int(parts[0]), int(''.join(c for c in parts[1] if c.isdigit()) or 0)
+
+
+def _check_torch(torch):
+    if _torch_version(torch.__version__) < MIN_TORCH:
+        raise ImportError('TiltEstimator needs torch %d.%d or newer, where torch.load defaults to weights_only=True '
+                          '(GeoCalib\'s loader passes no weights_only); this is torch %s. %s'
+                          % (MIN_TORCH + (torch.__version__, _INSTALL_HINT)))
+
+
+def _geocalib():
+    try:
+        import geocalib  # deferred: installed separately, at GEOCALIB_COMMIT (docs/geometry.md)
+    except ImportError as e:
+        raise ImportError(_INSTALL_HINT) from e
+    return geocalib
+
+
+def _geocalib_install_record():
+    """The installed geocalib distribution's direct_url.json (PEP 610) as a dict, or None when there is none."""
+    import json
+    from importlib import metadata
+    try:
+        text = metadata.distribution('geocalib').read_text('direct_url.json')
+    except metadata.PackageNotFoundError:
+        return None
+    if not text:
+        return None
+    try:
+        return json.loads(text)
+    except ValueError:
+        return None
+
+
+def installed_geocalib_commit():
+    """The installed GeoCalib's commit, or ``'unknown'`` when pip recorded none (a copy on ``sys.path``, an install
+    from a local directory). Raises :class:`GeoCalibVersionError` for a recorded commit other than the pin."""
+    commit = ((_geocalib_install_record() or {}).get('vcs_info') or {}).get('commit_id')
+    if commit is None:
+        return 'unknown'
+    if commit != GEOCALIB_COMMIT:
+        raise GeoCalibVersionError('the installed GeoCalib is at commit %s; this module is pinned to %s: %s'
+                                   % (commit, GEOCALIB_COMMIT, GEOCALIB_INSTALL))
+    return commit
+
+
+def _sha256(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def verify_checkpoint(path):
+    """Raise :class:`CheckpointMismatchError` unless ``path`` is the pinned GeoCalib checkpoint (its size, then its
+    sha256); return it as an absolute ``str``. A missing file raises the file system's own error."""
+    import os
+    path = os.path.abspath(os.fspath(path))
+    size = os.path.getsize(path)
+    if size != WEIGHTS_SIZE:
+        raise CheckpointMismatchError('%s is %d bytes; the pinned GeoCalib checkpoint is %d bytes'
+                                      % (path, size, WEIGHTS_SIZE))
+    digest = _sha256(path)
+    if digest != WEIGHTS_SHA256:
+        raise CheckpointMismatchError('%s has sha256 %s; the pinned GeoCalib checkpoint has %s'
+                                      % (path, digest, WEIGHTS_SHA256))
+    return path
+
+
+def fetch_checkpoint(*, cache_dir=None):
+    """The pinned checkpoint's local path, downloaded from upstream's v1.0 release (:data:`WEIGHTS_URL`) on first use
+    and hashed every time.
+
+    The default cache is ``<torch.hub.get_dir()>/geocalib/pinhole.tar``, the file upstream's own loader writes, so a
+    machine that has run GeoCalib before reuses its copy (and has it checked). ``cache_dir`` overrides the
+    directory. Raises :class:`CheckpointMismatchError` if the file there is not the pinned one."""
+    import os
+    torch = _torch()
+    d = cache_dir if cache_dir is not None else os.path.join(torch.hub.get_dir(), 'geocalib')
+    path = os.path.join(d, 'pinhole.tar')
+    if not os.path.exists(path):
+        os.makedirs(d, exist_ok=True)
+        torch.hub.download_url_to_file(WEIGHTS_URL, path, progress=False)
+    return verify_checkpoint(path)
+
+
+class TiltEstimator:
+    """GeoCalib on one device, behind :func:`estimate_tilt`'s seam.
+
+    With ``checkpoint=None`` the weights come from :func:`fetch_checkpoint` (``cache_dir`` passed on); a
+    ``checkpoint`` path, a pre-staged copy on a cluster's storage for example, makes no network call. Either way the
+    file's size and sha256 are checked before GeoCalib loads it, and no argument skips that; GeoCalib is never asked
+    for its ``"pinhole"`` download, which is unverified. ``device=None`` is cuda when available, else cpu (the
+    study's rule).
+
+    Raises ``ImportError`` naming what to install (also for torch older than 2.6), :class:`GeoCalibVersionError`,
+    and :class:`CheckpointMismatchError`. ``model_record`` is what every estimate carries as ``model``.
+    """
+
+    def __init__(self, *, checkpoint=None, device=None, cache_dir=None):
+        torch = _torch()
+        _check_torch(torch)
+        geocalib = _geocalib()
+        commit = installed_geocalib_commit()
+        if checkpoint is None:
+            path = fetch_checkpoint(cache_dir=cache_dir)
+        elif cache_dir is not None:
+            raise ValueError('cache_dir applies only to the download; a checkpoint path was given')
+        else:
+            path = verify_checkpoint(checkpoint)
+        if device is None:
+            device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        self.device = torch.device(device)
+        self.model = geocalib.GeoCalib(weights=path).to(self.device).eval()
+        self._torch = torch
+        from . import __version__
+        self.model_record = {
+            'estimator_revision': ESTIMATOR_REVISION, 'study_commit': STUDY_COMMIT, 'geocalib_commit': commit,
+            'weights_url': WEIGHTS_URL, 'weights_sha256': WEIGHTS_SHA256, 'package_version': __version__,
+            'torch': torch.__version__, 'device': str(self.device),
+        }
+
+    def calibrate(self, views):
+        """The seam: GeoCalib on a (4, 512, 512, 3) uint8 RGB batch, with the focal length fixed to the views' 256 px,
+        -> (up_cam (4, 3), sigma_roll (4,), sigma_pitch (4,)), GeoCalib's raw outputs as float64 numpy."""
+        views = np.asarray(views)
+        n = len(VIEW_YAWS)
+        if views.dtype != np.uint8 or views.shape != (n, VIEW_SIZE_PX, VIEW_SIZE_PX, 3):
+            raise ValueError('views must be a (%d, %d, %d, 3) uint8 array, not %s %r'
+                             % (n, VIEW_SIZE_PX, VIEW_SIZE_PX, views.dtype, views.shape))
+        t = self._torch
+        # The study's own conversion, step for step: GeoCalib expects RGB in [0, 1].
+        batch = t.from_numpy(np.ascontiguousarray(views)).permute(0, 3, 1, 2).float().div(255.0).to(self.device)
+        focal = t.full((n,), FOCAL_PX, device=self.device)
+        with t.no_grad():
+            res = self.model.calibrate(batch, priors={'focal': focal})
+        g = res['gravity'].vec3d.detach().cpu().numpy().astype(float)
+        sr = res['roll_uncertainty'].detach().cpu().numpy().astype(float).reshape(-1)
+        sp = res['pitch_uncertainty'].detach().cpu().numpy().astype(float).reshape(-1)
+        return g, sr, sp
+
+    def estimate(self, pano):
+        """:func:`estimate_tilt` of ``pano`` (H x W x 3 uint8 RGB) with this model; the estimate's ``model`` is a copy
+        of ``model_record``."""
+        return estimate_tilt(pano, self.calibrate, model=dict(self.model_record))
