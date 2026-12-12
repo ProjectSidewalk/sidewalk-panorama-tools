@@ -281,6 +281,16 @@ real model.
 | X6 | a raise in pass 1 ends the estimate | 4 | `TestFailures::test_a_frame_whose_call_raises_is_dropped` |
 | X7 | the focal prior from the study rounded to 250 | 1 | `TestWhatTheModelSees::test_no_gradients_on_the_models_device_and_the_focal_prior` |
 
+**Fix round (after review 1).** Review 1 ran 41 mutants of its own; seven survived (R06 the frame score over the
+finite-up views only, R07 a zero up kept, R09a one rejection round, R09b three, R23 the focal prior left on the CPU,
+R24 the batch left on the CPU, R32 an empty pano accepted). Each got a test, and the pass was re-run at db2354a with
+those seven and seven for the fixes themselves (F1 the pass-1 error not chained, F2 the last error kept instead of the
+first, F3 the download written straight to the cache path, F4 a bad download left in place, F5 the two-view tie by index
+instead of sigma, F6 no tie tolerance, F7 no remedy named for a bad cached file) beside the 26 above: **40 mutants, 413
+tests, no survivors.** The new ones are thin by design (one or two tests each, R09a four, R32 three); R09a and R09b
+are killed only by four four-view sets found by searching 200,000 random sets, since one or three rounds change the
+kept set in 82 and 1 of them.
+
 The thin ones are the wrapper's (M16, M17, X2, X3, X7: one test each), which is what those tests are for: each pins one
 step of the study's tensor conversion or one refusal, and nothing else in the suite sees it.
 
