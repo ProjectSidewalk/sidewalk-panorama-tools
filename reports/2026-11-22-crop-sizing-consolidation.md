@@ -1,13 +1,15 @@
 # Consolidating the crop-sizing evidence: every rule on one gold, out of sample, and with the tilt term
 
 2026-11-22. Part of [#186](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/186) (PR-A of its
-plan; PR-B, the re-analysis of RampNet's tagger experiment, is the next PR). **Report-only: nothing in
+plan; PR-B, the re-analysis of RampNet's tagger experiment, added section 5.11 on 2026-12-08). **Report-only: nothing in
 `CropRunner.py`, no default, constant, flag or `crop_rule.json` key changes.** v2 stays the default, 5.8 m
 stays, the flag keeps its name.
 
 - Criteria, committed before any measurement: [`plans/2026-11-22-issue-186-crop-sizing-consolidation-plan.md`](plans/2026-11-22-issue-186-crop-sizing-consolidation-plan.md),
   commit `1ee6229`. The tilt arm's power simulation was committed next, on its own (`3370c1f`), and the
-  study ran after it (`20d466e`).
+  study ran after it (`20d466e`). PR-B's criteria were committed on their own, before any figure by window
+  stratum: [`plans/2026-12-08-issue-186-tagger-reanalysis-plan.md`](plans/2026-12-08-issue-186-tagger-reanalysis-plan.md),
+  commit `578b27e`.
 - Artifact: [`data/2026-11-22-crop-sizing-consolidation.json`](data/2026-11-22-crop-sizing-consolidation.json);
   inputs and per-ramp rows: [`data/2026-11-22-crop-sizing-consolidation/`](data/2026-11-22-crop-sizing-consolidation/);
   script: [`scripts/crop_sizing_consolidation.py`](scripts/crop_sizing_consolidation.py); tests:
@@ -41,6 +43,13 @@ stays, the flag keeps its name.
   all.* Reading the undistinguishable control as support for r.y, and v3's same-signed differences as "the same
   direction", are arguments made after the result, not pre-stated; section 5.7 gives them labelled, with one
   post-hoc check that points the other way for v3.
+- **Tagger (PR-B, question 2):** re-reading RampNet's fixed-FOV taggers by each rule's window, the one sentence
+  the criteria fixed, *models trained at a fixed 90° score below fixed-25° models on the labels where v2 cuts
+  70° or wider*, is **consistent with the data** for seed 86 (−0.1129 mAP [−0.1676, −0.0544], 304 test labels).
+  The seed-87 pair does not agree (−0.0470 [−0.1151, +0.0166]), the 90° deficit is just as present where v2
+  cuts narrow windows, and that cell has no leak-free check. It is evidence against fixed 90° crops for the
+  tagger, not about where v2's wide windows hurt, and nothing here says what a model trained on rule-sized
+  crops would score (section 5.11).
 
 ## 1. The question
 
@@ -60,7 +69,8 @@ The criteria file records it; in brief:
 - **Seen in the planner's pilot** (`pilot/probe_tilt.py`): the modelled tilt shift, |dy| p50 0.79° / p90
   2.64° in São Paulo and 1.24° / 2.59° in Paterson, and the share of windows moving by more than 10% between
   g.y and r.y, 21% (v2) and 28% (v3) in São Paulo, 22% and 30% in Paterson.
-- **Seen, and PR-B's:** the tagger's full-test mAPs and the planner's two-band split (`pilot/`).
+- **Seen, and PR-B's:** the tagger's full-test mAPs and the planner's two-band split (`pilot/`). PR-B's
+  criteria file lists what its engineer saw before writing them.
 - **Seen by nobody:** any interval, any out-of-sample figure, any per-provider width, any metric under a tilt
   configuration. Those are this report's new content.
 
@@ -75,7 +85,7 @@ Status: **R** re-derivable offline from this repo today, **Q** quotable only, **
 | E3 | [Sizing v3](2026-09-26-crop-sizing-v3.md), option A | v2, v3, option A: dispersion, R², the isotonic ceiling | **R**, reproduced below |
 | E4 | RampNet [crop-window evaluation](https://github.com/ProjectSidewalk/RampNet/blob/main/docs/crop_window_eval.md), rounds 2-3 | Square v1-raw, v1-norm, geo-v1.5: containment, context ratio, a rule's scale-free spread | **R**: the four summaries are copied and reproduced below |
 | E5 | The same, round 1 (`manual_labels`) | Near-point marks, not extents | **Q**; not gold |
-| E6 | RampNet [tagger FOV experiment](https://github.com/ProjectSidewalk/RampNet/blob/main/docs/context_fov_86.md) | mAP of a tagger trained and tested at fixed FOVs | **R** from RampNet's logits; PR-B |
+| E6 | RampNet [tagger FOV experiment](https://github.com/ProjectSidewalk/RampNet/blob/main/docs/context_fov_86.md) | mAP of a tagger trained and tested at fixed FOVs | **R** from RampNet's logits, by each rule's window (section 5.11) |
 | E7 | Three blind human rounds, sidewalk-auto-labeler `PLAN-crop-clarity.md` §5a | One judge's framing: the 0.49 threshold, the 0.28-0.44 band, ×2.5 | **Q**; the plan is now snapshotted here, the raw verdicts are **M** |
 | E8 | [Consumer requirements](2026-08-09-cropper-consumer-requirements.md) | A survey of consumers' constants (the 10-15% band) | **Q** |
 | E9 | [Clamp census](2026-08-09-clamp-census.md) | Depression percentiles of production labels by type | **R** (percentiles) |
@@ -122,7 +132,8 @@ are sensitivity rows.
 
 The whole study runs in about 45 s from the committed extract (about 33 s before review 1's post-hoc checks
 were added), so CI regenerates every block, intervals
-included, and compares it with the artifact.
+included, and compares it with the artifact. PR-B's tagger blocks (section 5.11) are part of the same run; with
+them the study took 90 s on the Windows box that ran PR-B, the tagger blocks alone 32 s.
 
 ## 5. Results
 
@@ -400,15 +411,170 @@ depression, so its window depends on W/h alone. Scaling W with h reproduces ever
 So on this gold a per-city context width and a per-provider camera height are one degree of freedom, and the
 four heights cannot be reconciled by fitting; they are four different quantities.
 
+### 5.11 The tagger, re-read by each rule's window (question 2; PR-B)
+
+Criteria: [`plans/2026-12-08-issue-186-tagger-reanalysis-plan.md`](plans/2026-12-08-issue-186-tagger-reanalysis-plan.md),
+commit `578b27e`, committed before any figure by window stratum existed. They restate section 2.5 of the plan,
+which was written after the full-test mAPs and the planner's depression bands had been seen, so **the most this
+section can support is "consistent with"**, and only for one sentence fixed in advance. Jon confirmed every
+criterion as written on 2026-12-12 (J3), with the copied-data layout (J1) and the four method choices; the
+criteria file keeps its pre-confirmation wording, as committed.
+
+**What was re-read.** RampNet's tagger FOV experiment (E6): eight arms trained and tested at fixed fields of view
+(the #178 control; fov25, fov50 and fov90 at seed 86; fov25 and fov90 at seed 87; fov25px57 and fov25px122,
+fov25 crops downsampled to fov90's and fov50's pixels per degree). Their committed logits on the common
+test set, the truth from each arm's own labels file, the scores files that record each arm's mAP, the cut input
+and the common split were copied from RampNet `637cf00` with `git show` (`data/2026-11-22-crop-sizing-consolidation/tagger/`;
+every file used is byte-identical at `8d8d8ee`, the commit PR-A read). Nothing was retrained. The test set is 2,182
+labels on 1,868 panos in ten cities, all GSV; 957 of them are leak-free (no training label on their pano).
+Labels are keyed by `city:label_id`: 1,045 `label_id` values recur across cities, so a join on `label_id`
+alone would cross-match 1,170 rows.
+
+**The gate.** Every arm's full-test and leak-free mAP over RampNet's eight scored tags, computed here from the
+logits (a float32 sigmoid, AP with tied scores grouped), equals its scores file to 6 decimals. The study reads
+nothing by stratum unless all sixteen match.
+
+| arm | RampNet run | full test: this script | committed | leak-free: this script | committed |
+|---|---|---:|---:|---:|---:|
+| control | `control` | 0.354457 | 0.354457 | 0.370169 | 0.370169 |
+| fov25 | `train_fov25_final` | 0.349421 | 0.349421 | 0.360890 | 0.36089 |
+| fov50 | `train_fov50_final` | 0.319403 | 0.319403 | 0.330696 | 0.330696 |
+| fov90 | `train_fov90_final` | 0.280352 | 0.280352 | 0.278607 | 0.278607 |
+| fov25_s87 | `train_fov25_s87_final` | 0.324366 | 0.324366 | 0.318546 | 0.318546 |
+| fov90_s87 | `train_fov90_s87_final` | 0.274062 | 0.274062 | 0.276704 | 0.276704 |
+| fov25px57 | `train_fov25px57_final` | 0.322337 | 0.322337 | 0.331809 | 0.331809 |
+| fov25px122 | `train_fov25px122_final` | 0.340993 | 0.340993 | 0.361638 | 0.361638 |
+
+**The windows.** Each rule's window is `CropRunner.crop_window_fov_deg` at the label's stored y. v2 cuts 70° or
+wider for 304 of the 2,182 test labels; v3 for 161.
+
+| rule | labels | n | window p10 / p50 / p90 | < 37.5° | 37.5° to 70° | ≥ 70° |
+|---|---|---:|---:|---:|---:|---:|
+| v2 | all, every split | 10,848 | 23.4° / 32.4° / 89.9° | 6,934 (63.9%) | 2,481 (22.9%) | 1,433 (13.2%) |
+| v2 | test | 2,182 | 23.5° / 32.9° / 90.0° | 1,324 (60.7%) | 554 (25.4%) | 304 (13.9%) |
+| v3 | all, every split | 10,848 | 22.3° / 36.5° / 63.5° | 5,733 (52.8%) | 4,354 (40.1%) | 761 (7.0%) |
+| v3 | test | 2,182 | 22.6° / 37.1° / 65.0° | 1,112 (51.0%) | 909 (41.7%) | 161 (7.4%) |
+
+**Each arm's mAP by stratum** (points; intervals are in the artifact). A tag with fewer than 10 positives in a
+stratum is left out of it, and every stratum has its own tag mix, so read along a row, not down a column.
+
+| rule | stratum | n | tags left out (positives) | control | fov25 | fov50 | fov90 | fov25_s87 | fov90_s87 | fov25px57 | fov25px122 |
+|---|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| both | all test rows | 2,182 | none | 0.3545 | 0.3494 | 0.3194 | 0.2804 | 0.3244 | 0.2741 | 0.3223 | 0.3410 |
+| v2 | window < 37.5° | 1,324 | steep (9) | 0.3794 | 0.3448 | 0.3250 | 0.2819 | 0.3507 | 0.2905 | 0.3428 | 0.3562 |
+| v2 | window 37.5° to 70° | 554 | pooled-water (7) | 0.3986 | 0.4106 | 0.3995 | 0.3627 | 0.3799 | 0.3401 | 0.3986 | 0.4078 |
+| v2 | window ≥ 70° | 304 | not-level-with-street (8), steep (4) | 0.5301 | 0.5338 | 0.4777 | 0.4209 | 0.4149 | 0.3679 | 0.4155 | 0.4956 |
+| v3 | window < 37.5° | 1,112 | steep (6) | 0.3699 | 0.3328 | 0.3115 | 0.2699 | 0.3380 | 0.2827 | 0.3375 | 0.3460 |
+| v3 | window 37.5° to 70° | 909 | none | 0.3932 | 0.4019 | 0.3681 | 0.3156 | 0.3527 | 0.3179 | 0.3614 | 0.3824 |
+| v3 | window ≥ 70° | 161 | not-enough-landing-space (6), not-level-with-street (3), pooled-water (4), steep (1) | 0.5924 | 0.5715 | 0.5448 | 0.5269 | 0.4555 | 0.4783 | 0.4801 | 0.5505 |
+
+**The contrasts**, each paired on the same 2,000 pano replicates (panos resampled within city, seed 1865).
+Cross-entropy is reported beside mAP and never read as a verdict. Percentiles are `pct`'s nearest rank, index
+round(q/100 × (n − 1)), PR-A's and the v2 study's convention: of 2,000 replicates, the 2.5th percentile is the
+51st smallest. A reading is of one bootstrap draw, so a bound within about 0.001 of 0 can read otherwise at
+another seed: fov25px122 − fov50 on all test rows (+0.0216 [+0.0002, +0.0463]) reads "includes 0" at seed 1
+and "above 0" at seeds 2 to 5, while the reading's own cell reads the same at all five
+(`review1/tagger_seed_check.py`, output beside it; review 1, nit 2).
+
+| rule | stratum | contrast | Δ mAP [95%] | reading | Δ cross-entropy [95%] (lower is better) | reading |
+|---|---|---|---:|---|---:|---|
+| both | all test rows | fov50 − fov25 | −0.0300 [−0.0527, −0.0075] | below 0 | −0.0342 [−0.0522, −0.0159] | below 0 |
+| both | all test rows | fov90 − fov25 | −0.0691 [−0.0914, −0.0461] | below 0 | +0.1182 [+0.0924, +0.1434] | above 0 |
+| both | all test rows | fov90 − fov25, seed 87 | −0.0503 [−0.0745, −0.0273] | below 0 | +0.0088 [−0.0137, +0.0313] | includes 0 |
+| both | all test rows | fov25px57 − fov90 | +0.0420 [+0.0189, +0.0642] | above 0 | −0.0730 [−0.0981, −0.0461] | below 0 |
+| both | all test rows | fov25px122 − fov50 | +0.0216 [+0.0002, +0.0463] | above 0 | +0.0560 [+0.0351, +0.0776] | above 0 |
+| v2 | window < 37.5° | fov50 − fov25 | −0.0198 [−0.0545, +0.0142] | includes 0 | −0.0401 [−0.0678, −0.0112] | below 0 |
+| v2 | window < 37.5° | fov90 − fov25 | −0.0630 [−0.0995, −0.0324] | below 0 | +0.1358 [+0.0996, +0.1719] | above 0 |
+| v2 | window < 37.5° | fov90 − fov25, seed 87 | −0.0602 [−0.0936, −0.0242] | below 0 | +0.0219 [−0.0097, +0.0540] | includes 0 |
+| v2 | window < 37.5° | fov25px57 − fov90 | +0.0609 [+0.0269, +0.0973] | above 0 | −0.0966 [−0.1343, −0.0611] | below 0 |
+| v2 | window < 37.5° | fov25px122 − fov50 | +0.0312 [−0.0048, +0.0665] | includes 0 | +0.0450 [+0.0160, +0.0747] | above 0 |
+| v2 | window 37.5° to 70° | fov50 − fov25 | −0.0111 [−0.0475, +0.0256] | includes 0 | −0.0502 [−0.0950, −0.0064] | below 0 |
+| v2 | window 37.5° to 70° | fov90 − fov25 | −0.0479 [−0.0828, −0.0096] | below 0 | +0.1109 [+0.0593, +0.1688] | above 0 |
+| v2 | window 37.5° to 70° | fov90 − fov25, seed 87 | −0.0398 [−0.0822, −0.0034] | below 0 | +0.0093 [−0.0472, +0.0639] | includes 0 |
+| v2 | window 37.5° to 70° | fov25px57 − fov90 | +0.0359 [−0.0016, +0.0723] | includes 0 | −0.0705 [−0.1299, −0.0111] | below 0 |
+| v2 | window 37.5° to 70° | fov25px122 − fov50 | +0.0083 [−0.0237, +0.0505] | includes 0 | +0.0964 [+0.0503, +0.1440] | above 0 |
+| v2 | window ≥ 70° | fov50 − fov25 | −0.0561 [−0.1080, +0.0080] | includes 0 | −0.0146 [−0.0794, +0.0492] | includes 0 |
+| v2 | window ≥ 70° | fov90 − fov25 | −0.1129 [−0.1676, −0.0544] | below 0 | +0.1776 [+0.0944, +0.2630] | above 0 |
+| v2 | window ≥ 70° | fov90 − fov25, seed 87 | −0.0470 [−0.1151, +0.0166] | includes 0 | −0.0230 [−0.1013, +0.0520] | includes 0 |
+| v2 | window ≥ 70° | fov25px57 − fov90 | −0.0054 [−0.0647, +0.0600] | includes 0 | −0.0504 [−0.1347, +0.0392] | includes 0 |
+| v2 | window ≥ 70° | fov25px122 − fov50 | +0.0179 [−0.0366, +0.0770] | includes 0 | +0.0598 [−0.0073, +0.1296] | includes 0 |
+| v3 | window < 37.5° | fov50 − fov25 | −0.0214 [−0.0599, +0.0158] | includes 0 | −0.0389 [−0.0700, −0.0068] | below 0 |
+| v3 | window < 37.5° | fov90 − fov25 | −0.0630 [−0.1031, −0.0295] | below 0 | +0.1271 [+0.0882, +0.1676] | above 0 |
+| v3 | window < 37.5° | fov90 − fov25, seed 87 | −0.0553 [−0.0912, −0.0152] | below 0 | +0.0263 [−0.0098, +0.0613] | includes 0 |
+| v3 | window < 37.5° | fov25px57 − fov90 | +0.0676 [+0.0322, +0.1069] | above 0 | −0.1005 [−0.1433, −0.0626] | below 0 |
+| v3 | window < 37.5° | fov25px122 − fov50 | +0.0345 [−0.0038, +0.0713] | includes 0 | +0.0359 [+0.0052, +0.0683] | above 0 |
+| v3 | window 37.5° to 70° | fov50 − fov25 | −0.0338 [−0.0702, −0.0017] | below 0 | −0.0273 [−0.0552, +0.0027] | includes 0 |
+| v3 | window 37.5° to 70° | fov90 − fov25 | −0.0863 [−0.1244, −0.0448] | below 0 | +0.1413 [+0.1011, +0.1810] | above 0 |
+| v3 | window 37.5° to 70° | fov90 − fov25, seed 87 | −0.0348 [−0.0690, −0.0029] | below 0 | +0.0064 [−0.0295, +0.0410] | includes 0 |
+| v3 | window 37.5° to 70° | fov25px57 − fov90 | +0.0458 [+0.0100, +0.0799] | above 0 | −0.0793 [−0.1210, −0.0384] | below 0 |
+| v3 | window 37.5° to 70° | fov25px122 − fov50 | +0.0143 [−0.0124, +0.0465] | includes 0 | +0.0749 [+0.0428, +0.1063] | above 0 |
+| v3 | window ≥ 70° | fov50 − fov25 | −0.0267 [−0.0939, +0.0511] | includes 0 | −0.0901 [−0.2137, +0.0273] | includes 0 |
+| v3 | window ≥ 70° | fov90 − fov25 | −0.0446 [−0.1190, +0.0378] | includes 0 | +0.0850 [−0.0781, +0.2626] | includes 0 |
+| v3 | window ≥ 70° | fov90 − fov25, seed 87 | +0.0228 [−0.0596, +0.1039] | includes 0 | −0.1628 [−0.3268, +0.0034] | includes 0 |
+| v3 | window ≥ 70° | fov25px57 − fov90 | −0.0468 [−0.1211, +0.0428] | includes 0 | +0.0743 [−0.0850, +0.2492] | includes 0 |
+| v3 | window ≥ 70° | fov25px122 − fov50 | +0.0058 [−0.0618, +0.0739] | includes 0 | +0.1314 [−0.0042, +0.2660] | includes 0 |
+
+**The reading.** The criteria fixed one sentence and one cell: *models trained at a fixed 90° score below
+fixed-25° models on the labels where v2 cuts 70° or wider*, read on seed 86's fov90 − fov25 mAP in v2's ≥ 70°
+stratum. That interval is −0.1129 [−0.1676, −0.0544], below 0, so the sentence is **consistent with the data**.
+The seed-87 pair, read beside it by the same rule, **does not agree**: −0.0470 [−0.1151, +0.0166] includes 0.
+Two of the six tags that cell averages sit just over the rare-tag line, not-enough-landing-space and
+pooled-water at 11 positives each, and pooled-water carries the largest per-tag difference: fov90 − fov25 AP
+−0.2913 of the six differences' sum of −0.6775. Over the four tags with at least 25 positives, the point is
+−0.0992 for seed 86 and −0.0199 for seed 87. That does not change the reading, which is the interval's and was
+fixed first; it says how thin part of the cell is (review 1, nit 4).
+
+What else the tables show is description, read after the numbers were seen:
+
+- **The 90° deficit is not confined to the wide windows.** Seed 86's fov90 − fov25 is below 0 on all test rows
+  (−0.0691 [−0.0914, −0.0461]) and in every stratum but v3's ≥ 70° (161 labels, includes 0), including the labels
+  where v2 cuts its narrowest windows (−0.0630 [−0.0995, −0.0324]). Whether the deficit is larger where v2 cuts
+  wide was not a pre-stated contrast, and the two seeds point opposite ways on it: seed 86 −0.1129 there against
+  −0.0630 below 37.5°, seed 87 −0.0470 against −0.0602.
+- **Not only pixels.** On all test rows, fov25 downsampled to fov90's pixels per degree still beats fov90
+  (fov25px57 − fov90 +0.0420 [+0.0189, +0.0642]). In v2's ≥ 70° stratum that contrast is −0.0054 [−0.0647,
+  +0.0600], so there the data cannot separate context from resolution.
+- **Cross-entropy and mAP disagree in places.** fov50 has a lower mAP than fov25 on all test rows (−0.0300
+  [−0.0527, −0.0075]) and a lower, better cross-entropy (−0.0342 [−0.0522, −0.0159]); seed 86's fov90 is far worse
+  on cross-entropy than fov25 (+0.1182 [+0.0924, +0.1434]) where seed 87's is not distinguishable (+0.0088
+  [−0.0137, +0.0313]).
+- **An arm's own interval is not centred on its point** (control on all test rows: 0.3545 [0.3352, 0.3895]).
+  The contrasts share their replicates, and their intervals sit close to centred (fov90 − fov25 above). Arm
+  intervals are description only.
+
+**Leak-free.** Scored only where every tag included in the stratum keeps 10 positives among its leak-free rows.
+
+| rule | stratum | leak-free n | scored | Δ mAP fov50 − fov25 | Δ mAP fov90 − fov25 | Δ mAP fov90 − fov25, seed 87 | Δ mAP fov25px57 − fov90 | Δ mAP fov25px122 − fov50 |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| both | all test rows | 957 | yes | −0.0302 [−0.0649, +0.0017] | −0.0823 [−0.1174, −0.0473] | −0.0418 [−0.0826, −0.0056] | +0.0532 [+0.0190, +0.0856] | +0.0309 [+0.0027, +0.0663] |
+| v2 | window < 37.5° | 542 | yes | −0.0275 [−0.0943, +0.0259] | −0.0935 [−0.1634, −0.0474] | −0.0506 [−0.1181, +0.0129] | +0.0679 [+0.0233, +0.1340] | +0.0274 [−0.0214, +0.0829] |
+| v2 | window 37.5° to 70° | 263 | yes | −0.0183 [−0.0668, +0.0320] | −0.0316 [−0.0901, +0.0278] | −0.0262 [−0.0825, +0.0296] | +0.0216 [−0.0303, +0.0718] | +0.0327 [−0.0131, +0.0902] |
+| v2 | window ≥ 70° | 152 | no: under 10 positives, not-enough-landing-space (9), pooled-water (7) | — | — | — | — | — |
+| v3 | window < 37.5° | 450 | yes | −0.0446 [−0.1110, +0.0131] | −0.0953 [−0.1668, −0.0442] | −0.0391 [−0.1042, +0.0229] | +0.0637 [+0.0157, +0.1321] | +0.0391 [−0.0099, +0.1035] |
+| v3 | window 37.5° to 70° | 425 | yes | −0.0239 [−0.0740, +0.0170] | −0.0765 [−0.1309, −0.0241] | −0.0297 [−0.0853, +0.0187] | +0.0577 [+0.0122, +0.1000] | +0.0215 [−0.0135, +0.0678] |
+| v3 | window ≥ 70° | 82 | no: under 10 positives, narrow (7), surface-problem (6) | — | — | — | — | — |
+
+v2's ≥ 70° cell is the one the reading lives in, and its 152 leak-free labels cannot be scored
+(not-enough-landing-space 9, pooled-water 7), so the reading has no leak-free check.
+
+**What this cannot say.** Each arm was trained on uniformly sized crops, so no figure here is what a model
+trained on v2-, v3- or option A-sized crops would score. The tagger's crops are gnomonic, rendered with the
+viewer's tilt and resized to 256 px, where CropRunner's are equirectangular 3:2; at the crop centre fov90 has
+22% of fov25's pixels per degree (tan 12.5° / tan 45°). No tilt arm is possible (`cut_input.csv` has pitch and an empty roll column). Pooling
+arms into one ranking to emulate a rule was not done, by the criteria.
+
 ## 6. Answers to the issue's questions
 
 1. **Who is the default for?** Open. No experiment in any of the three repos scores a human consumer and a model
    consumer on the same crops. The store already records the rule per crop, so a rule per consumer is
    possible without a format change; whether it is wanted is a product decision.
-2. **Model accuracy against the rule.** Open in PR-A, quoted from RampNet: at fixed FOVs, mAP control 0.354457,
-   fov25 0.349421, fov50 0.319403, fov90 0.280352 (reproduced from RampNet's logits in the pilot). PR-B
-   re-reads those arms by the rules' own windows; no offline analysis can say what a model trained on v2-,
-   v3- or option A-sized crops would score.
+2. **Model accuracy against the rule.** Re-read, not retrained (section 5.11). At fixed FOVs, RampNet's taggers
+   score full-test mAP control 0.354457, fov25 0.349421, fov50 0.319403, fov90 0.280352, each reproduced to 6
+   decimals from RampNet's logits, as are the seed-87 and resolution arms. On the 304 test labels where v2 cuts
+   70° or wider, seed 86's fixed-90° tagger scores below its fixed-25° one (−0.1129 [−0.1676, −0.0544]), so the
+   criteria's sentence is consistent with the data; seed 87's pair does not agree there, and the 90° deficit
+   is as present where v2 cuts narrow windows. What a model trained on v2-, v3- or option A-sized crops would
+   score is still open, and no offline analysis can answer it (section 9).
 3. **A second judge.** Open: none was available, and the first judge's raw verdicts are missing. The snapshot
    of `PLAN-crop-clarity.md` (now in this repo) is the only record: 132 and 112 forced choices, 144 absolute
    judgements, "too tight" above fill 0.49 (95% CI 0.46-0.54), 68% clearing at ×2.5, and framing quality
@@ -428,7 +594,7 @@ four heights cannot be reconciled by fitting; they are four different quantities
 
 | Decision | Recommendation | For | Against | Confidence |
 |---|---|---|---|---|
-| D1, flip to v3 | Do not flip yet | v3 beats v2 on all three discriminating metrics, out of sample in sign | v3-depth is unscored on the GSV gold (the candidate set is incomplete), option A beats v2 just as clearly, no model metric (PR-B), human metrics in sample | low (criterion 7 caps it) |
+| D1, flip to v3 | Do not flip yet | v3 beats v2 on all three discriminating metrics, out of sample in sign | v3-depth is unscored on the GSV gold (the candidate set is incomplete), option A beats v2 just as clearly, no model metric for rule-sized crops (section 5.11 re-reads fixed-FOV taggers only), human metrics in sample | low (criterion 7 caps it) |
 | D2, 5.8 m or 6.0 m | Keep 5.8 m unless the band centre is preferred as a criterion | Criterion-only: each width is inside the other's replicate range | None from data | not a data question |
 | D3, the flag name | No change | The code as it stands (`--sizing-rule {v2,v3,v3-depth}`, `--tilt-correction`) | No experiment bears on it | not a data question |
 | D6, per-city width | Both Mapillary cities here need a wider context than both GSV cities, and Annapolis more than Richmond; do not ship a per-city or per-provider width on this | Mapillary − GSV and Annapolis − Richmond band-centre widths differ | Four fixed cities, one per cell, so provider, imagery and city are not separable; no held-out city misses the floor | moderate |
@@ -484,6 +650,45 @@ scored on the GSV gold, so that the rule is chosen once.
   number unchanged, so CI regenerates every block.
 - **The first draft of a reproduction test compared depressions after a round trip through pixels**, which
   differs in the last bit; the test now reads the depression off y as the v3 study does.
+- **PR-B: the plan named a `labels_<arm>.csv` for every arm, and the control has none.** Its scores file's
+  `labels_sha256` is that of RampNet's `analysis_out/tag_benchmark_86/hf_curbramp_labels.csv`, which the extract
+  reads instead. The criteria record this, written before running; the six labels files agree on every test
+  row's truth.
+- **PR-B: the gate also checks the leak-free mAP**, beyond the plan, so that `pano_in_train` is shown to be read
+  the way RampNet reads it. Written into the criteria before running.
+- **PR-B: the first loader walked the arms in `provenance.json`'s order**, which is alphabetical because the file
+  is written with sorted keys. The gate test, which asserts the plan's order, caught it; the loader now walks the
+  plan's order and refuses an extract whose arm set differs.
+- **PR-B: the first AP code took 3 min 44 s** for the tagger blocks (every threshold, a replicates × rows float
+  matrix). Rewritten to visit only the thresholds that hold a positive, on a rows × replicates integer matrix, it
+  takes 32 s, and every number of the tagger blocks agrees with the first version to 1e-12 (largest difference
+  1.4e-15; `mutation_check/tagger_fast_ap_check.py`, output beside it). So CI regenerates the tagger blocks too.
+- **Review 1 of PR-B found the tagger code above the leaf functions tested only through the artifact.** Its
+  refusals (a logits, split or labels file that does not hash; labels files or arms that disagree; a test row on
+  another pano in the cut input) had no test that handed them a bad input, and the strata, the leak-free cell,
+  the bootstrap's clustering, the cross-entropy contrast and replicates, a cell's point and the census died only
+  in the regeneration test. They now have synthetic tests, on a fake RampNet served in place of `git show`
+  (`TestTheTaggerRefusals`, `TestTheTaggerStudyOnSyntheticInputs`); the reviewer's mutants and four more are in
+  the mutation record. Two smaller changes from the same review: an interval that could not be computed now
+  reads "undefined" rather than "includes 0" (no cell in the artifact is undefined, so no reading moved), and
+  the mutation harness no longer counts an errored run as a kill (an unmutated copy must pass its selections
+  first).
+- **Review 2 of PR-B found that "every refusal" above was not yet true, and that the wiring above the cells
+  was still pinned only by regeneration.** Eleven refusals of the builder and the loader, among them the
+  arm-set check above and the loader's split hash, survived the reviewer's mutants: round 1 had handed a bad
+  input to only some of them. The scored leak-free cell, what a stratum counts, and what `tagger_block` reports
+  (the `all` stratum, the reading, the census over the split, the counts) died only in the regeneration test,
+  because the fake RampNet's strata are too small to score a leak-free cell. Each now has a synthetic test
+  (`TestTheTaggerRefusalsReview2`, `TestTheTaggerWiringOnSyntheticInputs`); the leak-free cell is scored on 180
+  synthetic rows whose stratum's leak-free rows differ from both the stratum and the leak-free set, and a
+  cell's cross-entropy point is checked beside its mAP point. The reviewer's 44 mutants and one more are in the
+  mutation record. The harness now refuses a selector that collects no test (one used to print SURVIVED),
+  reports an error with pytest's exit code, and removes its temporary directory on every exit. An interval
+  with a NaN bound now reads "undefined" as well; none occurs in the artifact. Two slips of this round, both
+  caught by the mutation run before it was recorded: the first synthetic data put a leak-free row on every pano,
+  so a leak-free cell's pano count could not be told from its stratum's (S5 survived; leak-free is now whole
+  panos), and a selector edit renamed one review-1 mutant's tests to a test that cannot kill it (R7 survived;
+  restored).
 
 ## 9. Open questions and deferred follow-ups
 
@@ -493,6 +698,8 @@ scored on the GSV gold, so that the rule is chosen once.
 | Why the rig-frame y sizes better | A per-pano check of ground slope against the rig pose, or the depth planes of those panos |
 | A tilt arm on real PS clicks | More PS labels on gold panos |
 | Tagger trained on v2, v3 and option A crops, three seeds; fov90 at native resolution and masked | GPU time |
+| Whether the fixed-90° deficit is larger where v2 cuts wide (seeds 86 and 87 point opposite ways; not a pre-stated contrast) | Another seed pair, and a criterion written before reading it |
+| A leak-free check of the tagger reading (v2's ≥ 70° leak-free cell has 9 and 7 positives on two of its tags) | More test labels on panos with no training label |
 | A second judge, and whether 0.49 and the ×2.0 / ×3.0 split reproduce | A person |
 | The raw blind-round exports | Jon, if they still exist |
 | Extent gold for a fifth city and for other label types | An annotator |
@@ -501,18 +708,32 @@ scored on the GSV gold, so that the rule is chosen once.
 ## 10. Reproduce, and the tests that pin it
 
 ```bash
-# From the committed extract only (about 45 s):
+# From the committed extract only (about 90 s with the tagger blocks):
 python reports/scripts/crop_sizing_consolidation.py study \
     --write reports/data/2026-11-22-crop-sizing-consolidation.json \
     --per-ramp reports/data/2026-11-22-crop-sizing-consolidation/per_ramp.csv.gz
 python reports/scripts/crop_sizing_consolidation.py tables      # every table above
 # The extract itself, from read-only checkouts:
 python reports/scripts/crop_sizing_consolidation.py extract --rampnet <RampNet> --labeler <sidewalk-auto-labeler>
+# PR-B. The study above includes the tagger blocks; this recomputes only them (about 32 s) into the artifact:
+python reports/scripts/crop_sizing_consolidation.py tagger --write reports/data/2026-11-22-crop-sizing-consolidation.json
+# The tagger extract, from a read-only RampNet checkout:
+python reports/scripts/crop_sizing_consolidation.py tagger-extract --rampnet <RampNet>
 ```
 
 `tests/test_crop_sizing_consolidation_report.py`: the study's logic on synthetic ramps (the tilt model against
 T(b), the round trip, roll wrapping, the paired bootstrap on panos with unequal ramp counts, criteria 2 and 6,
 the power step without apron fields); the extract and its hashes; the reproduction of the v2, v3 and RampNet
 figures; the artifact regenerated from the committed inputs, intervals included; every figure's population;
-and every table and number above against the artifact. Code change: none outside `reports/` and this
-report's test.
+and every table and number above against the artifact. For PR-B: tie-grouped AP on hand-worked tied cases
+and against the long way, weighted AP equal to the AP of the expanded list, the float32 sigmoid's ties,
+cross-entropy stable at ±1000, the `label_uid` assert and the 1,170-row collision count, one-to-one joins, the
+rare-tag and leak-free rules, the strata edges, the 6 dp gate refusing before any stratum, the sha256 checks,
+paired contrasts and the reading rule, on synthetic data; every refusal the extract builder and the loader raise,
+each handed an input it must refuse, each stratum cut by its own rule, the bootstrap clustered by pano within city,
+the leak-free cell confined to its stratum, the cross-entropy contrast and replicates, and the census, on a fake
+RampNet; a scored leak-free cell on the stratum's leak-free rows, a stratum's counts, a cell's cross-entropy point,
+and what the tagger block reports (the `all` stratum, the reading on v2, the census over the split, the counts),
+on synthetic data and the fake RampNet; then the committed tagger extract, its hashes, counts and gate. Their mutation record:
+`mutation_check/mutants_tagger.out.txt` (88 of 88 killed, each by a synthetic test).
+Code change: none outside `reports/` and this report's test.
