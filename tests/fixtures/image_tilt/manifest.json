@@ -1,0 +1,22 @@
+{
+ "what": "Fixtures for sidewalk_panorama_tools.image_tilt (#270): the study's golden tilts, the recorded extras, and the input equirects, all written by capture.py.",
+ "made_by": "python tests/fixtures/image_tilt/capture.py --study <sidewalk-auto-labeler checkout at e959f9a8d71f84ddbe84d58749e171a8624a395f> --out tests/fixtures/image_tilt [--write-pngs]",
+ "inputs": {
+  "samples/sample_pano.jpg": {
+   "bytes": 6084135,
+   "sha256": "3a85e22b22b994986560f45e923c6ad42ec3e62e95a0131da278dc0b69b69706"
+  }
+ },
+ "equirects": "equirect-<case>.png: lossless PNG of the array the study and the port read for that case (golden_tilts.json, cases.<case>.array_sha256 is the sha256 of its RGB bytes). Absent ones are rebuilt by case_arrays(): the base from samples/sample_pano.jpg, the rotations from the base.",
+ "png_bytes_total": 0,
+ "files": {
+  "capture-extras.json": {
+   "bytes": 17612,
+   "sha256": "eb5ef52ba7b601350a04229cac85fcf6b4ed2b7613c048a775abd411be7dc9ae"
+  },
+  "golden_tilts.json": {
+   "bytes": 50485,
+   "sha256": "8aad5dc2148b60b9ee09f50f46bdf24be668c6c701d5d7b1174b31fabbf3b596"
+  }
+ }
+}

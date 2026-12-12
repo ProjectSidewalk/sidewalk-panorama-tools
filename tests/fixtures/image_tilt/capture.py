@@ -281,13 +281,43 @@ def provenance(torch, device):
     return prov
 
 
+def write_manifest(out):
+    """manifest.json: every file this capture wrote into ``out``, with its size and sha256, and how it was made."""
+    files = {}
+    for name in sorted(os.listdir(out)):
+        if name == 'manifest.json' or not (name.endswith('.png') or name.endswith('.json')):
+            continue
+        path = os.path.join(out, name)
+        files[name] = {'bytes': os.path.getsize(path), 'sha256': it._sha256(path)}
+    pngs = {n: f for n, f in files.items() if n.endswith('.png')}
+    manifest = {
+        'what': 'Fixtures for sidewalk_panorama_tools.image_tilt (#270): the study\'s golden tilts, the recorded extras, '
+                'and the input equirects, all written by capture.py.',
+        'made_by': 'python tests/fixtures/image_tilt/capture.py --study <sidewalk-auto-labeler checkout at %s> '
+                   '--out tests/fixtures/image_tilt [--write-pngs]' % STUDY_COMMIT,
+        'inputs': {'samples/sample_pano.jpg': {'bytes': os.path.getsize(SAMPLE), 'sha256': it._sha256(SAMPLE)}},
+        'equirects': 'equirect-<case>.png: lossless PNG of the array the study and the port read for that case '
+                     '(golden_tilts.json, cases.<case>.array_sha256 is the sha256 of its RGB bytes). Absent ones are '
+                     'rebuilt by case_arrays(): the base from samples/sample_pano.jpg, the rotations from the base.',
+        'png_bytes_total': sum(f['bytes'] for f in pngs.values()),
+        'files': files}
+    with open(os.path.join(out, 'manifest.json'), 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(manifest, f, indent=1)
+        f.write('\n')
+    return manifest
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--study', required=True, help='sidewalk-auto-labeler checkout at %s' % STUDY_COMMIT)
     ap.add_argument('--out', required=True)
     ap.add_argument('--write-pngs', action='store_true')
     ap.add_argument('--skip-extras', action='store_true')
+    ap.add_argument('--manifest-only', action='store_true', help='only (re)write manifest.json for the files in --out')
     args = ap.parse_args(argv)
+    if args.manifest_only:
+        write_manifest(args.out)
+        return
     import torch
     st = load_study(args.study)
     if not torch.cuda.is_available():
@@ -384,6 +414,7 @@ def main(argv=None):
     print('native: %r' % ({k: v for k, v in extras['native_13312'].items() if k.endswith('_deg')},), flush=True)
     with open(os.path.join(args.out, 'capture-extras.json'), 'w', encoding='utf-8', newline='\n') as f:
         json.dump(extras, f, indent=1)
+    write_manifest(args.out)
 
 
 if __name__ == '__main__':
