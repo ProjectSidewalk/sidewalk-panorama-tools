@@ -300,9 +300,9 @@ class TestCombineUps:
                 u, s, n = it.combine_ups([A, B], [1.0, 1.0])
                 assert n == 1 and np.allclose(u, Study.unit(A), atol=1e-12)
 
-    # Four views whose two lowest summed angles are within MEDOID_TIE_DEG of each other (found among 300,000 random
-    # sets, review 2 of PR 271, R2-2). The study takes whichever sum rounds lower; a tie rule applied here moved the
-    # answer 13.5 and 12.8 degrees. The rule is for two views only, so four views stay the study's.
+    # Four views whose two lowest summed angles are within 1e-4 degrees of each other, the tie window fix round 1 used
+    # (found among 300,000 random sets, review 2 of PR 271, R2-2). The study takes whichever sum rounds lower; that
+    # window moved the answer 13.5 and 12.8 degrees. The tie rule is for two views only, so four stay the study's.
     FOUR_VIEW_NEAR_TIES = [
         ([(2.742712668260733, 19.318244910675396), (22.874492339221323, 115.85623479022898),
           (10.60223608911841, 108.19401866793888), (7.010773041468022, 324.07190305318676)],
@@ -317,7 +317,7 @@ class TestCombineUps:
         ups_rdf = [Study.up_from_tilt(t, d) for t, d in views]
         U = np.array([rfu(u) for u in ups_rdf])
         sums = sorted(float(it._angle_deg(U, u).sum()) for u in U)
-        assert sums[1] - sums[0] < it.MEDOID_TIE_DEG                   # inside the window the two-view rule uses
+        assert sums[1] - sums[0] < 1e-4                                 # a near tie
         want = Study.combine_ups(ups_rdf, sig)
         got = it.combine_ups(U, sig)
         assert want[2] == kept and got[2] == kept
@@ -826,6 +826,22 @@ class TestFailures:
             est = it.estimate_tilt(small_pano(), calibrate)
             assert est.failures['frame_raised'] == 1 and held == []
             assert len(refs) == 1 and refs[0]() is None
+        finally:
+            if was:
+                gc.enable()
+
+    def test_a_kept_error_does_not_hold_the_pano_past_the_return(self):
+        # The kept error's traceback runs through estimate_tilt's own frame, and that frame holds the kept error:
+        # a cycle that, with the collector off, would keep the frame's locals (the pano among them) after the return.
+        calibrate, _, _ = self.leaky_calibrate([None] + [level_call(2.0)] * 8 + [level_call()], fail_at={0})
+        pano = small_pano()
+        ref = weakref.ref(pano)
+        was = gc.isenabled()
+        gc.disable()
+        try:
+            est = it.estimate_tilt(pano, calibrate)
+            del pano
+            assert est.failures['frame_raised'] == 1 and ref() is None
         finally:
             if was:
                 gc.enable()

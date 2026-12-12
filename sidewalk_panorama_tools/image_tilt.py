@@ -37,9 +37,11 @@ What a failed model call means (a departure from the study, provisional pending 
 view whose sigma is exactly 0 (upstream returns 0 when its eigenvalue step fails; the study then gave that view the
 highest weight) or not finite counts as 90 degrees; a view whose up is not finite or zero is left out of the
 combination, though its sigma still counts in the frame's score; a frame whose call raises, has no usable view, or
-whose views cancel (opposite ups, no mean) is dropped; with two views left, the medoid tie goes to the lower sigma; no
-surviving frame, or any failure in pass 2, raises :class:`TiltEstimationError`, chained to the model's first error
-and naming it. ``TiltEstimate.failures`` counts each.
+whose views cancel (opposite ups, no mean) is dropped; with exactly two views left, whose summed angles always tie,
+the start is the one with the lower sigma (three or four views are the study's); no surviving frame, or any failure in
+pass 2, raises :class:`TiltEstimationError`, chained to the model's first raised error (or, if no call raised, the
+first empty frame) and naming it. A kept error's frames are cleared, so a failed call's locals (a GPU tensor, say) are
+freed at once rather than at the next garbage collection. ``TiltEstimate.failures`` counts each.
 
 There is no threshold here: whether 8 or 10 degrees is "tilted" waits for a larger tilted sample.
 
@@ -63,6 +65,7 @@ Usage::
 """
 
 import math
+import traceback
 from dataclasses import dataclass
 from typing import Optional, Tuple
 
@@ -83,7 +86,6 @@ CANDIDATE_FRAMES = ((0.0, 0.0), (45.0, 0.0), (45.0, 90.0), (45.0, 180.0), (45.0,
 
 REJECT_SIGMA = 3.0              # a view more than this many of its own sigmas off is dropped ...
 REJECT_FLOOR_DEG = 2.0          # ... with its sigma floored at this for the test
-MEDOID_TIE_DEG = 1e-4          # summed angles this close tie (arccos puts a vector ~1e-6 deg from itself)
 SIGMA_FLOOR_DEG = 0.1           # no view is weighted as surer than this
 FAILED_VIEW_SIGMA_DEG = 90.0    # the sigma of a view whose own was 0 or not finite
 
@@ -110,6 +112,22 @@ class TiltEstimationError(RuntimeError):
 
 class _EmptyFrame(Exception):
     """A frame whose model call returned no usable view."""
+
+
+def _cleared(error):
+    """``error``, kept for chaining, with the locals of its finished frames (and of any error chained to it) cleared:
+    a failed model call's tensors are freed now, not when the error is dropped (review 2 of PR 271, G2). The frames'
+    names and lines stay, so the chained traceback still prints."""
+    seen, stack = set(), [error]
+    while stack:
+        e = stack.pop()
+        if e is None or id(e) in seen:
+            continue
+        seen.add(id(e))
+        if e.__traceback__ is not None:
+            traceback.clear_frames(e.__traceback__)       # skips the frame still running (estimate_tilt's own)
+        stack += [e.__cause__, e.__context__]
+    return error
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -221,12 +239,14 @@ def combine_ups(ups, sigmas_deg, reject_sigma=REJECT_SIGMA):
     tol = reject_sigma * np.maximum(s, REJECT_FLOOR_DEG)
     # The medoid is always within its own tolerance (angle 0), so the study's "nothing kept" guard at this step
     # cannot fire once non-finite views are left out (estimate_tilt does that); it is not carried over.
-    # A tie in the summed angle goes to the lower sigma, then to the first view. Ties are exact only with two views
-    # (each one's sum is the angle between them), which happens only once J4 has dropped two of the four; the study
-    # took whichever sum rounded lower, so rotating both views could change the answer (review 1 of PR 271).
-    sums = np.array([_angle_deg(U, u).sum() for u in U])
-    tied = np.flatnonzero(sums <= sums.min() + MEDOID_TIE_DEG)
-    medoid = U[int(tied[np.argmin(s[tied])])]
+    # Two views (only once J4 has dropped two of the four) always tie: each one's sum is the angle between them. The
+    # study took whichever sum rounded lower, so rotating both views could change the answer (review 1 of PR 271);
+    # the start is the lower sigma, then the first view. Three or four views keep the study's argmin, near ties
+    # included (review 2, R2-2): a tie window there moved the answer by up to 13.5 degrees.
+    if len(U) == 2:
+        medoid = U[int(np.argmin(s))]
+    else:
+        medoid = U[int(np.argmin([_angle_deg(U, u).sum() for u in U]))]
     keep = _angle_deg(U, medoid) <= tol
     for _ in range(2):
         m = _unit((U[keep] * w[keep, None]).sum(0))
@@ -350,7 +370,7 @@ def estimate_tilt(pano, calibrate, *, model=None):
     k = reduction_factor(pano.shape[1])
     reduced = geometry.box_reduce(pano, k)
     failures = {'zero_sigma': 0, 'nonfinite_sigma': 0, 'nonfinite_up': 0, 'frame_raised': 0, 'frame_empty': 0}
-    best, scores, first_error = None, [], None
+    best, scores, first_raised, first_empty = None, [], None, None
     for i, (tilt, direction) in enumerate(CANDIDATE_FRAMES):
         C = candidate_frame(tilt, direction)
         try:
@@ -358,21 +378,28 @@ def estimate_tilt(pano, calibrate, *, model=None):
         except _EmptyFrame as e:
             failures['frame_empty'] += 1
             scores.append(None)
-            first_error = first_error or e
+            if first_empty is None:
+                first_empty = _cleared(e)
             continue
         except Exception as e:  # noqa: BLE001 -- any failure of the model call drops this frame (J4)
             failures['frame_raised'] += 1
             scores.append(None)
-            first_error = first_error or e
+            if first_raised is None:
+                first_raised = _cleared(e)
             continue
         scores.append(score)
         if best is None or score < best[0]:
             best = (score, up, sigma, used, i)
     if best is None:
         # A systematic fault (a tensor on the wrong device, out of memory, outputs of the wrong shape) fails every
-        # frame the same way: name the first one and chain it, so it is not read as "this pano has no estimate".
+        # frame the same way: name the first one and chain it, so it is not read as "this pano has no estimate". A
+        # raised error is the model's own and says more than an empty frame, so it wins (review 2 of PR 271, G1).
+        first = first_raised if first_raised is not None else first_empty
         raise TiltEstimationError('no candidate frame gave an estimate (failures: %r); the first: %s: %s'
-                                  % (failures, type(first_error).__name__, first_error)) from first_error
+                                  % (failures, type(first).__name__, first)) from first
+    # Not needed past here, and each one's traceback runs through this frame, which holds it: a cycle that would keep
+    # this frame's locals (the pano among them) alive after the return until a garbage collection.
+    first_raised = first_empty = None
     _, up1, sigma1, used1, i1 = best
     G = rotation_taking(LEVEL_UP_RFU, up1)
     try:
@@ -495,19 +522,17 @@ def fetch_checkpoint(*, cache_dir=None):
     The default cache is ``<torch.hub.get_dir()>/geocalib/pinhole.tar``, the file upstream's own loader writes, so a
     machine that has run GeoCalib before reuses its copy (and has it checked). ``cache_dir`` overrides the
     directory. A download is written under a temporary name beside the cache file and renamed into place only once
-    it verifies, so a bad or interrupted download leaves nothing. Raises :class:`CheckpointMismatchError` if a
-    download, or the file already there, is not the pinned one (the latter is reported with its path, never
-    deleted)."""
+    it verifies, so a bad or interrupted download leaves nothing. If the rename fails because another process put the
+    file there first (Windows refuses to replace a file that is open), that file is checked and used. Raises
+    :class:`CheckpointMismatchError` if a download, or the file already there, is not the pinned one (the latter is
+    reported with its path, never deleted)."""
     import os
     import tempfile
     torch = _torch()
     d = cache_dir if cache_dir is not None else os.path.join(torch.hub.get_dir(), 'geocalib')
     path = os.path.join(d, 'pinhole.tar')
     if os.path.exists(path):
-        try:
-            return verify_checkpoint(path)
-        except CheckpointMismatchError as e:
-            raise CheckpointMismatchError('%s Delete %s and call again to download the pinned file.' % (e, path)) from e
+        return _verify_cached(path)
     # Download under a temporary name in the same directory, verify, then rename into place, so a bad or partial
     # download never sits at the cache path (by default upstream's own, which its unverified loader reads).
     os.makedirs(d, exist_ok=True)
@@ -520,11 +545,24 @@ def fetch_checkpoint(*, cache_dir=None):
         except CheckpointMismatchError as e:
             raise CheckpointMismatchError('the download from %s is not the pinned checkpoint (%s); nothing was kept'
                                           % (WEIGHTS_URL, e)) from e
-        os.replace(tmp, path)
+        try:
+            os.replace(tmp, path)
+        except OSError:
+            if not os.path.exists(path):
+                raise
+            return _verify_cached(path)     # another process won the race (review 2 of PR 271, G3)
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
-    return verify_checkpoint(path)
+    return os.path.abspath(path)            # verified above, as the temporary file; no second hash (G4)
+
+
+def _verify_cached(path):
+    """:func:`verify_checkpoint` on a file already at the cache path, naming the remedy if it is not the pin."""
+    try:
+        return verify_checkpoint(path)
+    except CheckpointMismatchError as e:
+        raise CheckpointMismatchError('%s Delete %s and call again to download the pinned file.' % (e, path)) from e
 
 
 class TiltEstimator:
