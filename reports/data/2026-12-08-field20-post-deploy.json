@@ -1,0 +1,5537 @@
+{
+ "L": {
+  "answered_unknown_runs": 58,
+  "answered_unknown_with_alarm_raise": 0,
+  "distinct_alarm_raisers": 0,
+  "photo_host_seconds_stand_in": {
+   "max": 12.2,
+   "median": 0.2,
+   "n": 230,
+   "p90": 0.2,
+   "p99": 0.4
+  },
+  "quiet_runs": 0,
+  "seconds": null,
+  "source": "p90 per-raise seconds of ids raising every night (n = 0)"
+ },
+ "alignment": {
+  "amsterdam": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "auckland": {
+   "image_rows": 26,
+   "mismatch": null,
+   "paired": 26,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "bayonne-fr": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "beringen-be": {
+   "image_rows": 14,
+   "mismatch": null,
+   "paired": 14,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "blackhawk-hills-il": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "brussels-be": {
+   "image_rows": 1,
+   "mismatch": null,
+   "paired": 1,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "burnaby": {
+   "image_rows": 27,
+   "mismatch": null,
+   "paired": 27,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "cdmx": {
+   "image_rows": 26,
+   "mismatch": null,
+   "paired": 26,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "chandigarh-india": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "chicago-il": {
+   "image_rows": 50,
+   "mismatch": null,
+   "paired": 50,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "cliffside-park-nj": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "clifton-nj": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "columbia-sc": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "columbus-oh": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "cuenca": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "danville-il": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "detroit-mi": {
+   "image_rows": 26,
+   "mismatch": null,
+   "paired": 26,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "evansdale-ia": {
+   "image_rows": 1,
+   "mismatch": null,
+   "paired": 1,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "fort-wayne-in": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "gainesville-fl": {
+   "image_rows": 30,
+   "mismatch": null,
+   "paired": 30,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "goiania-br": {
+   "image_rows": 14,
+   "mismatch": null,
+   "paired": 14,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "hackensack-nj": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "houston-tx": {
+   "image_rows": 28,
+   "mismatch": null,
+   "paired": 28,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "juneau-ak": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "kaohsiung-tw": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "kaysville-ut": {
+   "image_rows": 1,
+   "mismatch": null,
+   "paired": 1,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "keelung-tw": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "knox-oh": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "la-ca": {
+   "image_rows": 34,
+   "mismatch": null,
+   "paired": 34,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "la-piedad": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "la-piedad-old": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "laurens-ia": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "madison-wi": {
+   "image_rows": 28,
+   "mismatch": null,
+   "paired": 28,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "maywood-nj": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "mendota-il": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "new-taipei-tw": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "newberg-or": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "newport-ky": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "niagara-falls-ny": {
+   "image_rows": 26,
+   "mismatch": null,
+   "paired": 26,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "niteroi-br": {
+   "image_rows": 1,
+   "mismatch": null,
+   "paired": 1,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "oradell-nj": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "paterson-nj": {
+   "image_rows": 31,
+   "mismatch": null,
+   "paired": 31,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "pittsburgh-pa": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "rancagua-chile": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "richmond-va": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "rio-linda-ca": {
+   "image_rows": 1,
+   "mismatch": null,
+   "paired": 1,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "sacramento-ca": {
+   "image_rows": 2,
+   "mismatch": null,
+   "paired": 2,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "santiago-chile": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "sao-paulo-brazil": {
+   "image_rows": 26,
+   "mismatch": null,
+   "paired": 26,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "seattle-wa": {
+   "image_rows": 29,
+   "mismatch": null,
+   "paired": 29,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "spgg": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "st-louis-mo": {
+   "image_rows": 51,
+   "mismatch": null,
+   "paired": 51,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "taichung-tw": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": false,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "tainan-tw": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "taipei": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "teaneck-nj": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "tucson-az": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "validation-study": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "vancouver-wa": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "virden-il": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": true,
+   "unpaired_run_raise_lines": 0
+  },
+  "walla-walla-wa": {
+   "image_rows": 35,
+   "mismatch": null,
+   "paired": 35,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "waltham-ma": {
+   "image_rows": 28,
+   "mismatch": null,
+   "paired": 28,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "washington-dc": {
+   "image_rows": 28,
+   "mismatch": null,
+   "paired": 28,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "west-chester-pa": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  },
+  "zurich": {
+   "image_rows": 25,
+   "mismatch": null,
+   "paired": 25,
+   "raise_runs_identified": true,
+   "shift1_passes_fully": false,
+   "unpaired_run_raise_lines": 0
+  }
+ },
+ "alignment_summary": {
+  "cities_shift1_passes_fully": [
+   "blackhawk-hills-il",
+   "brussels-be",
+   "cliffside-park-nj",
+   "clifton-nj",
+   "evansdale-ia",
+   "kaysville-ut",
+   "la-piedad",
+   "la-piedad-old",
+   "maywood-nj",
+   "newberg-or",
+   "niteroi-br",
+   "rio-linda-ca",
+   "tainan-tw",
+   "teaneck-nj",
+   "validation-study",
+   "vancouver-wa",
+   "virden-il"
+  ],
+  "cities_with_mismatch": [],
+  "cities_with_raises_not_identified": [
+   "taichung-tw"
+  ],
+  "image_rows": 1564,
+  "paired": 1564,
+  "unpaired_run_raise_lines": 0
+ },
+ "attribution": [
+  {
+   "city": "chicago-il",
+   "distinct_panos": 9,
+   "form": "CAoS CIAB",
+   "kind": "photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>",
+   "lines": 9,
+   "nights": 2,
+   "photo_host": true
+  },
+  {
+   "city": "chicago-il",
+   "distinct_panos": 8,
+   "form": "CAoS CIHM",
+   "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+   "lines": 8,
+   "nights": 1,
+   "photo_host": true
+  },
+  {
+   "city": "sao-paulo-brazil",
+   "distinct_panos": 1,
+   "form": "CAoS CIHM",
+   "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+   "lines": 1,
+   "nights": 1,
+   "photo_host": true
+  },
+  {
+   "city": "seattle-wa",
+   "distinct_panos": 13,
+   "form": "CAoS AF1Qip",
+   "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+   "lines": 193,
+   "nights": 13,
+   "photo_host": true
+  },
+  {
+   "city": "st-louis-mo",
+   "distinct_panos": 5,
+   "form": "CAoS CIHM",
+   "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+   "lines": 5,
+   "nights": 2,
+   "photo_host": true
+  },
+  {
+   "city": "taichung-tw",
+   "distinct_panos": 1,
+   "form": "CAoS AF1Qip",
+   "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+   "lines": 14,
+   "nights": 13,
+   "photo_host": true
+  }
+ ],
+ "blackhole": {
+  "U_seconds": 210.0,
+  "cities": 59,
+  "lines": 118,
+  "max_seconds": 210.0,
+  "mean_seconds": 210.0,
+  "nights": [
+   "2026-11-21",
+   "2026-11-22"
+  ],
+  "stamp_max_seconds": 211.206,
+  "stamp_min_seconds": 210.806,
+  "stamp_runs": 118
+ },
+ "boundaries": {
+  "amsterdam": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": null
+  },
+  "burnaby": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": null
+  },
+  "chicago-il": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": "2026-11-19"
+  },
+  "cuenca": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": "2026-11-13"
+  },
+  "kaohsiung-tw": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": null
+  },
+  "knox-oh": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": null
+  },
+  "paterson-nj": {
+   "first_photo_host_night": "2026-11-11",
+   "first_suffix_night": "2026-11-13"
+  },
+  "pittsburgh-pa": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": null
+  },
+  "sao-paulo-brazil": {
+   "first_photo_host_night": "2026-12-01",
+   "first_suffix_night": "2026-12-01"
+  },
+  "seattle-wa": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": "2026-11-13"
+  },
+  "spgg": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": null
+  },
+  "st-louis-mo": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": "2026-11-28"
+  },
+  "taichung-tw": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": "2026-11-13"
+  },
+  "taipei": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": null
+  },
+  "waltham-ma": {
+   "first_photo_host_night": "2026-11-12",
+   "first_suffix_night": null
+  },
+  "zurich": {
+   "first_photo_host_night": "2026-11-05",
+   "first_suffix_night": null
+  }
+ },
+ "checks": {
+  "field20_equal_raise_lines": 1564,
+  "field20_runs_checked": 1564,
+  "runner_lines": 5,
+  "runner_lines_agree": 5
+ },
+ "constants": {
+  "IMAGE_NO_SUCCESS_MIN_MEAN_RAISE_SECONDS": 60.0,
+  "IMAGE_NO_SUCCESS_MIN_RAISED": 10,
+  "STEADY_RAISE_MIN_RAISED": 3,
+  "STEADY_RAISE_NIGHTS": 7
+ },
+ "context_runs": [
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 6,
+   "city": "amsterdam",
+   "era": "to-11-15",
+   "field20": 2,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 2,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 2,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 6,
+   "ts": "2026-11-05 19:40:58.490038-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 45,
+   "city": "burnaby",
+   "era": "to-11-15",
+   "field20": 3,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 2,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 2,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIAB",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 3,
+   "raised": 3,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 45,
+   "ts": "2026-11-05 19:41:16.423547-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 62,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 62,
+   "ts": "2026-11-05 19:42:13.862923-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1549,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 50,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 21,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 21,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 2,
+     "form": "CAoS CIAB",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>",
+     "lines": 2,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 26,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 26,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 50,
+   "raised": 50,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 1314,
+   "ts": "2026-11-05 20:37:43.605124-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 73,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 4,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 3,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 3,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 4,
+   "raised": 4,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 63,
+   "ts": "2026-11-06 19:37:55.229256-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 69,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 4,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 3,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 3,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 4,
+   "raised": 4,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 52,
+   "ts": "2026-11-06 21:33:38.684586-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 16,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-07",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 15,
+   "ts": "2026-11-07 19:23:06.129213-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 135,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-08",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 135,
+   "ts": "2026-11-08 19:25:05.625453-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 695,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 2,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-09",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 694,
+   "ts": "2026-11-09 21:37:07.689449-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 48,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-10",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 48,
+   "ts": "2026-11-10 19:38:17.538815-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 68,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-10",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 67,
+   "ts": "2026-11-10 21:36:01.004096-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 409,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-11",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 409,
+   "ts": "2026-11-11 23:14:42.797958-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1128,
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-12",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 1128,
+   "ts": "2026-11-13 00:54:18.821245-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 23,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 2,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 23,
+   "ts": "2026-11-05 19:00:36.271620-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 1,
+   "ts": "2026-11-06 19:00:44.178256-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-07",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-07 19:00:09.314350-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-08",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-08 19:00:03.117934-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-09",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-09 19:43:22.172214-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-10",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-10 19:46:11.248878-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-11",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-11 19:54:34.277514-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-12",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-12 20:25:40.541430-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "cuenca",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-13",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-13 19:47:32.535454-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 13,
+   "city": "kaohsiung-tw",
+   "era": "to-11-15",
+   "field20": 2,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 2,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 2,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 13,
+   "ts": "2026-11-05 19:08:05.795721-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 111,
+   "city": "knox-oh",
+   "era": "to-11-15",
+   "field20": 13,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 111,
+   "ts": "2026-11-05 19:08:31.488560-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 12,
+   "city": "knox-oh",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 12,
+   "ts": "2026-11-06 19:05:42.103698-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 523,
+   "city": "paterson-nj",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-11",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 516,
+   "ts": "2026-11-11 20:03:08.849857-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 957,
+   "city": "paterson-nj",
+   "era": "to-11-15",
+   "field20": 3,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 3,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 3,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-13",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 3,
+   "raised": 3,
+   "raises_with_seconds": 3,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 943,
+   "ts": "2026-11-13 19:48:15.785647-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 17,
+   "city": "pittsburgh-pa",
+   "era": "to-11-15",
+   "field20": 2,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 2,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 2,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 17,
+   "ts": "2026-11-05 19:25:28.014027-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1,
+   "city": "pittsburgh-pa",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 1,
+   "ts": "2026-11-06 19:23:34.275301-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 40,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 19,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 18,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 18,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 19,
+   "raised": 19,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 40,
+   "ts": "2026-11-05 19:25:59.124748-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 9,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 14,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 14,
+   "raised": 14,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 9,
+   "ts": "2026-11-06 19:27:39.938150-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 14,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-07",
+   "no_success_line": 14,
+   "outage_raises": 0,
+   "photo_host": 14,
+   "raised": 14,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": true,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-07 19:02:00.840386-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 14,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-08",
+   "no_success_line": 14,
+   "outage_raises": 0,
+   "photo_host": 14,
+   "raised": 14,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": true,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-08 19:10:25.302208-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 14,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-09",
+   "no_success_line": 14,
+   "outage_raises": 0,
+   "photo_host": 14,
+   "raised": 14,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": true,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-09 19:11:45.587366-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 14,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-10",
+   "no_success_line": 14,
+   "outage_raises": 0,
+   "photo_host": 14,
+   "raised": 14,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": true,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-10 19:16:55.358968-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 14,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-11",
+   "no_success_line": 14,
+   "outage_raises": 0,
+   "photo_host": 14,
+   "raised": 14,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": true,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-11 19:22:40.228843-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 50,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-12",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 50,
+   "ts": "2026-11-12 19:33:35.907120-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 565,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 14,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-12",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 14,
+   "raised": 14,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 565,
+   "ts": "2026-11-12 21:21:46.889163-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 13,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-13",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 1,
+   "ts": "2026-11-13 19:19:44.587631-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 13,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-14",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-14 19:13:37.067602-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "field20": 13,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-15",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-15 19:01:08.141950-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 107,
+   "city": "spgg",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 5,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 5,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 107,
+   "ts": "2026-11-05 19:26:52.079578-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 53,
+   "city": "st-louis-mo",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 53,
+   "ts": "2026-11-05 19:29:16.720326-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 185,
+   "city": "st-louis-mo",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 5,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 5,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 173,
+   "ts": "2026-11-05 20:18:19.443477-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 3,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 2,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 2,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 2,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 3,
+   "ts": "2026-11-05 19:36:41.549517-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 2,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 2,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 2,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-06 19:36:15.974939-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-07",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 1,
+   "ts": "2026-11-07 19:08:56.261987-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-08",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-08 19:14:04.845548-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-09",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-09 19:21:54.825904-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-10",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-10 19:24:39.410127-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-11",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-11 19:30:33.627991-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-12",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-12 19:53:40.260170-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-13",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-13 19:27:17.161848-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-14",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-14 19:13:54.751213-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-15",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-15 19:01:24.065863-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 53,
+   "city": "taipei",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 4,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 4,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 53,
+   "ts": "2026-11-05 19:36:49.689206-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 4,
+   "city": "taipei",
+   "era": "to-11-15",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 3,
+   "ts": "2026-11-06 19:36:20.342164-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 21,
+   "city": "waltham-ma",
+   "era": "to-11-15",
+   "field20": 2,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 2,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 2,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-12",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 13,
+   "ts": "2026-11-12 20:03:21.016758-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 79,
+   "city": "zurich",
+   "era": "to-11-15",
+   "field20": 18,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 4,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 4,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 14,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 14,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-05",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 18,
+   "raised": 18,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 79,
+   "ts": "2026-11-05 19:38:10.913116-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 11,
+   "city": "zurich",
+   "era": "to-11-15",
+   "field20": 7,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 5,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 5,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 2,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 2,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-06",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 7,
+   "raised": 7,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 11,
+   "ts": "2026-11-06 19:36:48.157498-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 2,
+   "city": "zurich",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 4,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 4,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-07",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 2,
+   "ts": "2026-11-07 19:18:02.109356-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "zurich",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 5,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 5,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-08",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-08 19:14:34.885537-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "zurich",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 5,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 5,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-09",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-09 19:30:59.150901-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "zurich",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 5,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 5,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-10",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-10 19:36:56.901401-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "zurich",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 5,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 5,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-11",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-11 19:43:14.514543-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "zurich",
+   "era": "to-11-15",
+   "field20": 5,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 5,
+     "form": "CAoS AF1Qip",
+     "kind": "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+     "lines": 5,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-12",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 5,
+   "raised": 5,
+   "raises_with_seconds": 0,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-12 20:05:08.247269-08:00"
+  }
+ ],
+ "context_steady_sets": [
+  {
+   "city": "chicago-il",
+   "ended_night": "2026-11-13",
+   "first_night": "2026-11-05",
+   "kinds": [
+    "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+    "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+    "photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>",
+    "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>"
+   ],
+   "label": "photo-host",
+   "last_night": "2026-11-12",
+   "max": 50,
+   "nights_attributed": 8,
+   "other_lines": 0,
+   "partial_nights": 0,
+   "photo_host_lines": 67,
+   "runs_at_floor": [
+    [
+     "2026-11-05",
+     "2026-11-06",
+     2,
+     "2026-11-07"
+    ]
+   ],
+   "size": 1,
+   "streak": 8
+  },
+  {
+   "city": "cuenca",
+   "ended_night": "2026-11-14",
+   "first_night": "2026-11-05",
+   "kinds": [
+    "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+    "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
+   ],
+   "label": "photo-host",
+   "last_night": "2026-11-13",
+   "max": 2,
+   "nights_attributed": 9,
+   "other_lines": 0,
+   "partial_nights": 0,
+   "photo_host_lines": 10,
+   "runs_at_floor": [],
+   "size": 1,
+   "streak": 9
+  },
+  {
+   "city": "seattle-wa",
+   "ended_night": null,
+   "first_night": "2026-11-05",
+   "kinds": [
+    "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+    "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
+   ],
+   "label": "photo-host",
+   "last_night": "2026-11-15",
+   "max": 19,
+   "nights_attributed": 11,
+   "other_lines": 0,
+   "partial_nights": 0,
+   "photo_host_lines": 157,
+   "runs_at_floor": [
+    [
+     "2026-11-05",
+     "2026-11-15",
+     11,
+     null
+    ]
+   ],
+   "size": 13,
+   "streak": 11
+  },
+  {
+   "city": "taichung-tw",
+   "ended_night": null,
+   "first_night": "2026-11-05",
+   "kinds": [
+    "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
+   ],
+   "label": "photo-host",
+   "last_night": "2026-11-15",
+   "max": 2,
+   "nights_attributed": 11,
+   "other_lines": 0,
+   "partial_nights": 0,
+   "photo_host_lines": 13,
+   "runs_at_floor": [],
+   "size": 1,
+   "streak": 11
+  },
+  {
+   "city": "zurich",
+   "ended_night": "2026-11-13",
+   "first_night": "2026-11-05",
+   "kinds": [
+    "pano <pano>: the photo host answered 200 with N bytes that are not a complete JPEG (no SOI first or no EOI last): <url>",
+    "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
+   ],
+   "label": "photo-host",
+   "last_night": "2026-11-12",
+   "max": 18,
+   "nights_attributed": 8,
+   "other_lines": 0,
+   "partial_nights": 0,
+   "photo_host_lines": 55,
+   "runs_at_floor": [
+    [
+     "2026-11-05",
+     "2026-11-12",
+     8,
+     "2026-11-13"
+    ]
+   ],
+   "size": 5,
+   "streak": 8
+  }
+ ],
+ "count_sweep": [
+  {
+   "cities": [],
+   "floor": 1,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "floor": 2,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "floor": 3,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "floor": 5,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "floor": 10,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "floor": 16,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "floor": 17,
+   "runs": 0
+  }
+ ],
+ "era_table": [
+  {
+   "city": "amsterdam",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 2,
+   "nights": 11,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "amsterdam",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "amsterdam",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "amsterdam",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "burnaby",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 1,
+   "max": 3,
+   "nights": 11,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "burnaby",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "burnaby",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "burnaby",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "chicago-il",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 2,
+   "last7_min": 0,
+   "longest_at_floor": 2,
+   "max": 50,
+   "nights": 11,
+   "nonzero": 8,
+   "nonzero_with_downloads": 8,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "chicago-il",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 8,
+   "last7_min": 0,
+   "longest_at_floor": 1,
+   "max": 8,
+   "nights": 6,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 1,
+   "rule_fires": 0
+  },
+  {
+   "city": "chicago-il",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 6,
+   "last7_min": 0,
+   "longest_at_floor": 1,
+   "max": 6,
+   "nights": 8,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "chicago-il",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 1,
+   "rule_fires": 0
+  },
+  {
+   "city": "cuenca",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 1,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 2,
+   "nights": 11,
+   "nonzero": 9,
+   "nonzero_with_downloads": 2,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "cuenca",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "cuenca",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "cuenca",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "kaohsiung-tw",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 2,
+   "nights": 11,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "kaohsiung-tw",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "kaohsiung-tw",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "kaohsiung-tw",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "knox-oh",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 1,
+   "max": 13,
+   "nights": 11,
+   "nonzero": 2,
+   "nonzero_with_downloads": 2,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "knox-oh",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "knox-oh",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "knox-oh",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "paterson-nj",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 3,
+   "last7_min": 0,
+   "longest_at_floor": 1,
+   "max": 3,
+   "nights": 11,
+   "nonzero": 2,
+   "nonzero_with_downloads": 2,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "paterson-nj",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "paterson-nj",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "paterson-nj",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "pittsburgh-pa",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 2,
+   "nights": 11,
+   "nonzero": 2,
+   "nonzero_with_downloads": 2,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "pittsburgh-pa",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "pittsburgh-pa",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "pittsburgh-pa",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "sao-paulo-brazil",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 11,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "sao-paulo-brazil",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "sao-paulo-brazil",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 1,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 1,
+   "nights": 8,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "sao-paulo-brazil",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "seattle-wa",
+   "era": "to-11-15",
+   "ins_nights": 5,
+   "known": 11,
+   "last7_max": 14,
+   "last7_min": 13,
+   "longest_at_floor": 11,
+   "max": 19,
+   "nights": 11,
+   "nonzero": 11,
+   "nonzero_with_downloads": 4,
+   "partial": 0,
+   "rule_fires": 5
+  },
+  {
+   "city": "seattle-wa",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 13,
+   "last7_min": 13,
+   "longest_at_floor": 3,
+   "max": 13,
+   "nights": 6,
+   "nonzero": 4,
+   "nonzero_with_downloads": 2,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "seattle-wa",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 13,
+   "last7_min": 13,
+   "longest_at_floor": 8,
+   "max": 13,
+   "nights": 8,
+   "nonzero": 8,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 3
+  },
+  {
+   "city": "seattle-wa",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 13,
+   "last7_min": 13,
+   "longest_at_floor": 1,
+   "max": 13,
+   "nights": 1,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "spgg",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 1,
+   "max": 5,
+   "nights": 11,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "spgg",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "spgg",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "spgg",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "st-louis-mo",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 1,
+   "max": 5,
+   "nights": 11,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "st-louis-mo",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 1,
+   "rule_fires": 0
+  },
+  {
+   "city": "st-louis-mo",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 2,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 2,
+   "nights": 8,
+   "nonzero": 2,
+   "nonzero_with_downloads": 2,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "st-louis-mo",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 1,
+   "rule_fires": 0
+  },
+  {
+   "city": "taichung-tw",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 1,
+   "last7_min": 1,
+   "longest_at_floor": 0,
+   "max": 2,
+   "nights": 11,
+   "nonzero": 11,
+   "nonzero_with_downloads": 2,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "taichung-tw",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 1,
+   "last7_min": 1,
+   "longest_at_floor": 0,
+   "max": 1,
+   "nights": 6,
+   "nonzero": 4,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "taichung-tw",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 1,
+   "last7_min": 1,
+   "longest_at_floor": 0,
+   "max": 1,
+   "nights": 8,
+   "nonzero": 8,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "taichung-tw",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 1,
+   "last7_min": 1,
+   "longest_at_floor": 0,
+   "max": 1,
+   "nights": 1,
+   "nonzero": 1,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "taipei",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 1,
+   "max": 5,
+   "nights": 11,
+   "nonzero": 2,
+   "nonzero_with_downloads": 2,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "taipei",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "taipei",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "taipei",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "waltham-ma",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 2,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 2,
+   "nights": 11,
+   "nonzero": 1,
+   "nonzero_with_downloads": 1,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "waltham-ma",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "waltham-ma",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "waltham-ma",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "zurich",
+   "era": "to-11-15",
+   "ins_nights": 0,
+   "known": 11,
+   "last7_max": 5,
+   "last7_min": 0,
+   "longest_at_floor": 8,
+   "max": 18,
+   "nights": 11,
+   "nonzero": 8,
+   "nonzero_with_downloads": 3,
+   "partial": 0,
+   "rule_fires": 2
+  },
+  {
+   "city": "zurich",
+   "era": "8477b32",
+   "ins_nights": 0,
+   "known": 4,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 6,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "zurich",
+   "era": "deee721",
+   "ins_nights": 0,
+   "known": 8,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 8,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  },
+  {
+   "city": "zurich",
+   "era": "unrecorded",
+   "ins_nights": 0,
+   "known": 1,
+   "last7_max": 0,
+   "last7_min": 0,
+   "longest_at_floor": 0,
+   "max": 0,
+   "nights": 1,
+   "nonzero": 0,
+   "nonzero_with_downloads": 0,
+   "partial": 0,
+   "rule_fires": 0
+  }
+ ],
+ "fleet_boundaries": {
+  "first_photo_host_night": "2026-11-05",
+  "first_suffix_night": "2026-11-13"
+ },
+ "gate_sweep": [
+  {
+   "cities": [],
+   "gate_seconds": 30.0,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "gate_seconds": 60.0,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "gate_seconds": 90.0,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "gate_seconds": 120.0,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "gate_seconds": 180.0,
+   "runs": 0
+  },
+  {
+   "cities": [],
+   "gate_seconds": 210.0,
+   "runs": 0
+  }
+ ],
+ "our_changes": [
+  "2026-11-05",
+  "2026-11-13",
+  "2026-11-18",
+  "2026-11-24",
+  "2026-12-07"
+ ],
+ "outage_raises": {},
+ "quiet_runs": [],
+ "raisers": [
+  "amsterdam",
+  "burnaby",
+  "chicago-il",
+  "cuenca",
+  "kaohsiung-tw",
+  "knox-oh",
+  "paterson-nj",
+  "pittsburgh-pa",
+  "sao-paulo-brazil",
+  "seattle-wa",
+  "spgg",
+  "st-louis-mo",
+  "taichung-tw",
+  "taipei",
+  "waltham-ma",
+  "zurich"
+ ],
+ "rule11": {
+  "seattle-wa": {
+   "fires": [
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-14",
+    "2026-11-15",
+    "2026-11-29",
+    "2026-11-30",
+    "2026-12-01"
+   ],
+   "utc_fires": [
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-14",
+    "2026-11-15",
+    "2026-11-16",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02"
+   ]
+  },
+  "zurich": {
+   "fires": [
+    "2026-11-11",
+    "2026-11-12"
+   ],
+   "utc_fires": [
+    "2026-11-12",
+    "2026-11-13"
+   ]
+  }
+ },
+ "rule11_sweep": {
+  "10|3": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "10|5": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "10|7": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "10|9": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "16|3": {
+   "cities_ever": [],
+   "cities_last_night": []
+  },
+  "16|5": {
+   "cities_ever": [],
+   "cities_last_night": []
+  },
+  "16|7": {
+   "cities_ever": [],
+   "cities_last_night": []
+  },
+  "16|9": {
+   "cities_ever": [],
+   "cities_last_night": []
+  },
+  "17|3": {
+   "cities_ever": [],
+   "cities_last_night": []
+  },
+  "17|5": {
+   "cities_ever": [],
+   "cities_last_night": []
+  },
+  "17|7": {
+   "cities_ever": [],
+   "cities_last_night": []
+  },
+  "17|9": {
+   "cities_ever": [],
+   "cities_last_night": []
+  },
+  "1|3": {
+   "cities_ever": [
+    "seattle-wa",
+    "taichung-tw"
+   ],
+   "cities_last_night": []
+  },
+  "1|5": {
+   "cities_ever": [
+    "seattle-wa",
+    "taichung-tw"
+   ],
+   "cities_last_night": []
+  },
+  "1|7": {
+   "cities_ever": [
+    "seattle-wa",
+    "taichung-tw"
+   ],
+   "cities_last_night": []
+  },
+  "1|9": {
+   "cities_ever": [
+    "seattle-wa",
+    "taichung-tw"
+   ],
+   "cities_last_night": []
+  },
+  "2|3": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "2|5": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "2|7": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "2|9": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "3|3": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "3|5": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "3|7": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "3|9": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "4|3": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "4|5": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "4|7": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "4|9": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "5|3": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "5|5": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "5|7": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  },
+  "5|9": {
+   "cities_ever": [
+    "seattle-wa"
+   ],
+   "cities_last_night": []
+  }
+ },
+ "runs": [
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 61,
+   "city": "chicago-il",
+   "era": "8477b32",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-19",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 51,
+   "ts": "2026-11-19 19:33:05.343571-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 614,
+   "city": "chicago-il",
+   "era": "8477b32",
+   "field20": 8,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIAB",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>",
+     "lines": 1,
+     "photo_host": true
+    },
+    {
+     "distinct_panos": 7,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 7,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-19",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 8,
+   "raised": 8,
+   "raises_with_seconds": 8,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 511,
+   "ts": "2026-11-19 23:05:26.850289-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 2621,
+   "city": "chicago-il",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIAB",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-25",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 2599,
+   "ts": "2026-11-25 20:22:33.988875-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1304,
+   "city": "chicago-il",
+   "era": "deee721",
+   "field20": 6,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 6,
+     "form": "CAoS CIAB",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>",
+     "lines": 6,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-25",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 6,
+   "raised": 6,
+   "raises_with_seconds": 6,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 1264,
+   "ts": "2026-11-26 01:43:28.990149-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 265,
+   "city": "chicago-il",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIAB",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIAB form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-25",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 250,
+   "ts": "2026-11-26 04:11:12.695969-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 722,
+   "city": "sao-paulo-brazil",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-12-01",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 719,
+   "ts": "2026-12-01 20:00:51.307288-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 47,
+   "city": "seattle-wa",
+   "era": "8477b32",
+   "field20": 9,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 9,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 9,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-18",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 9,
+   "raised": 9,
+   "raises_with_seconds": 9,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 47,
+   "ts": "2026-11-18 19:15:48.979862-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 18,
+   "city": "seattle-wa",
+   "era": "8477b32",
+   "field20": 13,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-18",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 18,
+   "ts": "2026-11-18 20:48:19.771160-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1,
+   "city": "seattle-wa",
+   "era": "8477b32",
+   "field20": 13,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-19",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 1,
+   "ts": "2026-11-19 19:09:39.279687-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "8477b32",
+   "field20": 13,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-20",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-20 19:12:23.293579-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": null,
+   "city": "seattle-wa",
+   "era": "8477b32",
+   "field20": 13,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-23",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-23 19:00:30.599605-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-24",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-24 14:18:35.226653-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-24",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-24 19:01:05.504295-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-25",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-25 19:07:32.866969-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-26",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-26 19:00:49.029971-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-27",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-27 19:01:01.331796-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-28",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-28 19:00:24.292689-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-29",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-29 19:00:23.505353-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-30",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-30 19:00:21.356290-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 4,
+   "city": "seattle-wa",
+   "era": "deee721",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-12-01",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 4,
+   "ts": "2026-12-01 19:11:38.400928-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 25,
+   "city": "seattle-wa",
+   "era": "unrecorded",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-12-07",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 25,
+   "ts": "2026-12-07 14:20:42.483296-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 53,
+   "city": "seattle-wa",
+   "era": "unrecorded",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-12-07",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 52,
+   "ts": "2026-12-07 20:37:02.371760-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 206,
+   "city": "seattle-wa",
+   "era": "unrecorded",
+   "field20": 13,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 13,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 13,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-12-07",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 13,
+   "raised": 13,
+   "raises_with_seconds": 13,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 205,
+   "ts": "2026-12-07 23:58:55.107997-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 56,
+   "city": "st-louis-mo",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-28",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 56,
+   "ts": "2026-11-28 19:00:47.103904-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1571,
+   "city": "st-louis-mo",
+   "era": "deee721",
+   "field20": 2,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 2,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 2,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-28",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 2,
+   "raised": 2,
+   "raises_with_seconds": 2,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 1544,
+   "ts": "2026-11-28 19:21:55.440206-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1278,
+   "city": "st-louis-mo",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-28",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 1263,
+   "ts": "2026-11-28 22:35:18.030591-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 1512,
+   "city": "st-louis-mo",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS CIHM",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (CIHM form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-29",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": "max-runtime",
+   "successes": 1512,
+   "ts": "2026-11-29 19:22:20.276661-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "8477b32",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-18",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-18 19:35:15.940831-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "8477b32",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-19",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-19 19:19:29.191266-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "8477b32",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-20",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-20 19:20:17.644532-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": null,
+   "city": "taichung-tw",
+   "era": "8477b32",
+   "field20": 1,
+   "host": "old",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-23",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-23 19:02:03.218279-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-24",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-24 14:21:00.916397-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-24",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-24 19:01:18.640995-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-25",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-25 19:18:38.114531-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-26",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-26 19:13:04.754106-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-27",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-27 19:13:15.050108-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-28",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-28 19:12:48.465643-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-29",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-29 19:12:36.184689-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-11-30",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-11-30 19:12:36.024940-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "deee721",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-12-01",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-12-01 19:24:23.558789-08:00"
+  },
+  {
+   "alarm_raised": 0,
+   "alarm_raises_without_seconds": 0,
+   "answered": 0,
+   "city": "taichung-tw",
+   "era": "unrecorded",
+   "field20": 1,
+   "host": "new",
+   "kinds": [
+    {
+     "distinct_panos": 1,
+     "form": "CAoS AF1Qip",
+     "kind": "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>",
+     "lines": 1,
+     "photo_host": true
+    }
+   ],
+   "night": "2026-12-07",
+   "no_success_line": null,
+   "outage_raises": 0,
+   "photo_host": 1,
+   "raised": 1,
+   "raises_with_seconds": 1,
+   "runner_line_agrees": null,
+   "runner_mean_seconds": null,
+   "stop": null,
+   "successes": 0,
+   "ts": "2026-12-07 20:57:14.719116-08:00"
+  }
+ ],
+ "seconds": [
+  {
+   "host": "new",
+   "kind": "photo-host answer",
+   "max": 12.2,
+   "median": 0.2,
+   "n": 156,
+   "p90": 0.2,
+   "p99": 0.3,
+   "unsuffixed": 0
+  },
+  {
+   "host": "old",
+   "kind": "photo-host answer",
+   "max": 0.4,
+   "median": 0.2,
+   "n": 74,
+   "p90": 0.2,
+   "p99": null,
+   "unsuffixed": 0
+  }
+ ],
+ "source": {
+  "calendar_nights": 33,
+  "cities": 65,
+  "decision_from": "2026-11-18",
+  "decision_nights": 20,
+  "first_night": "2026-11-05",
+  "last_night": "2026-12-07",
+  "log_csv": "2026-12-08-fleet-log-csv.csv.gz",
+  "nights_with_rows": 26,
+  "queue_log": "2026-12-08-fleet-scrape-queue-log.txt.gz",
+  "scrape_lines": 145792,
+  "scrape_log": "2026-12-08-fleet-scrape-log.tsv.gz"
+ },
+ "steady_sets": [
+  {
+   "city": "seattle-wa",
+   "ended_night": null,
+   "first_night": "2026-11-23",
+   "kinds": [
+    "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
+   ],
+   "label": "photo-host",
+   "last_night": "2026-12-01",
+   "max": 13,
+   "nights_attributed": 9,
+   "other_lines": 0,
+   "partial_nights": 0,
+   "photo_host_lines": 130,
+   "runs_at_floor": [
+    [
+     "2026-11-23",
+     "2026-12-01",
+     9,
+     null
+    ]
+   ],
+   "size": 13,
+   "streak": 9
+  },
+  {
+   "city": "taichung-tw",
+   "ended_night": null,
+   "first_night": "2026-11-23",
+   "kinds": [
+    "photo host answered 404, not 200, for photosphere <pano> (AF1Qip form): <url>"
+   ],
+   "label": "photo-host",
+   "last_night": "2026-12-01",
+   "max": 1,
+   "nights_attributed": 9,
+   "other_lines": 0,
+   "partial_nights": 0,
+   "photo_host_lines": 10,
+   "runs_at_floor": [],
+   "size": 1,
+   "streak": 9
+  }
+ ],
+ "uncaught_sets": [],
+ "unknown_nights": {
+  "19-field row": {},
+  "blank field 20": {
+   "2026-11-21": 59,
+   "2026-11-22": 59
+  },
+  "no run": {
+   "2026-11-05": 8,
+   "2026-11-06": 8,
+   "2026-11-07": 8,
+   "2026-11-08": 8,
+   "2026-11-09": 8,
+   "2026-11-10": 8,
+   "2026-11-11": 5,
+   "2026-11-12": 8,
+   "2026-11-13": 8,
+   "2026-11-14": 8,
+   "2026-11-15": 8,
+   "2026-11-16": 65,
+   "2026-11-17": 65,
+   "2026-11-18": 6,
+   "2026-11-19": 6,
+   "2026-11-20": 6,
+   "2026-11-21": 6,
+   "2026-11-22": 6,
+   "2026-11-23": 6,
+   "2026-11-24": 6,
+   "2026-11-25": 6,
+   "2026-11-26": 6,
+   "2026-11-27": 6,
+   "2026-11-28": 6,
+   "2026-11-29": 6,
+   "2026-11-30": 6,
+   "2026-12-01": 6,
+   "2026-12-02": 65,
+   "2026-12-03": 65,
+   "2026-12-04": 65,
+   "2026-12-05": 65,
+   "2026-12-06": 65,
+   "2026-12-07": 3
+  }
+ },
+ "verdicts": {
+  "closes_178": {
+   "closes": true,
+   "reason": "decision 5 (provisional): no alarm-raise population, so close"
+  },
+  "count_floor": {
+   "reasons": [
+    "no set caught by neither images-no-success nor rule 11: keep"
+   ],
+   "same_ids_max": 16,
+   "set_aside_follow_up": [],
+   "value": 10,
+   "verdict": "keep"
+  },
+  "gate": {
+   "reasons": [
+    "left: the population it guards against was not observed (0 distinct alarm raisers, under 10; 0 nothing-answered runs, under 5)"
+   ],
+   "value": 60.0,
+   "verdict": "left"
+  },
+  "rule11": {
+   "annotations_needed": [],
+   "floor": {
+    "reasons": [
+     "seattle-wa: a photo-host set of 13 warns nightly; no floor separates it from the multi-pano sets the rule exists for: keep. The remedy is a count net of photo-host answers (a follow-up)",
+     "taichung-tw: a photo-host set of 1, below the floor of 3: keep; the miss is recorded"
+    ],
+    "value": 3,
+    "verdict": "keep"
+   },
+   "misses": [
+    "taichung-tw"
+   ],
+   "photo_host_sets_warn": [
+    "seattle-wa"
+   ],
+   "shared_kind_flags": {},
+   "window": {
+    "reasons": [
+     "seattle-wa: did not end on a known night: keep",
+     "taichung-tw: below the floor: keep"
+    ],
+    "value": 7,
+    "verdict": "keep"
+   }
+  }
+ }
+}

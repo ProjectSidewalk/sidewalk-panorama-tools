@@ -184,6 +184,36 @@ class TestTheReducer:
         assert summary['refusal_lines'] == 1 and summary['edge_band_lines'] == {'c': 1}
 
 
+class TestTheSharedReaderChanges:
+    """#230 section 3: split_image_runs keeps each raise's line; align_runs pairs on field 20 when the row has it."""
+
+    def final(self, failed):
+        return ('DEBUG:root:IMAGEDOWNLOAD: Final result: Completed %d of %d (0 success, 0 fallback success, %d failed, '
+                '0 skipped)' % (failed, failed, failed))
+
+    def test_each_raise_keeps_its_line(self):
+        lines = [raise_line('A', 'boom') + ' (after 0.4 s)', raise_line('B', 'bang'),
+                 self.final(2)]
+        (run,) = ft.split_image_runs(lines)
+        assert run['raise_lines'] == lines[:2] and run['raise_ids'] == ['A', 'B']
+
+    def test_a_20_field_row_pairs_only_with_a_run_of_that_many_raise_lines(self):
+        runs = ft.split_image_runs([raise_line('X'), self.final(2), raise_line('Y'), self.final(2)])
+        fields = ['2026-11-18 19:00:00-08:00', '0', '0', '9', '9', '0', '0', '0', '2', '0', '2', '0'] + [''] * 7
+        good = {'ts': fields[0], 'fields': fields + ['1']}
+        bad = {'ts': fields[0], 'fields': fields + ['2']}
+        pairs, mismatch = ft.align_runs(runs, [good, good])
+        assert len(pairs) == 2 and mismatch is None
+        pairs, mismatch = ft.align_runs(runs, [good, bad])
+        assert pairs == [] and mismatch['field20'] == {'row': 2, 'raise_lines': 1}
+
+    def test_a_19_field_or_blank_field_20_row_pairs_on_the_five_counts_alone(self):
+        runs = ft.split_image_runs([raise_line('X'), self.final(2)])
+        fields = ['2026-11-18 19:00:00-08:00', '0', '0', '9', '9', '0', '0', '0', '2', '0', '2', '0'] + [''] * 7
+        assert len(ft.align_runs(runs, [{'ts': fields[0], 'fields': list(fields)}])[0]) == 1
+        assert len(ft.align_runs(runs, [{'ts': fields[0], 'fields': fields + ['']}])[0]) == 1
+
+
 class TestTheCommittedArtifact:
 
     def test_the_json_is_what_the_extracts_reduce_to(self):

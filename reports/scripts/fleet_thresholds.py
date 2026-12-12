@@ -1,7 +1,8 @@
 """Fleet measurements for #178 (the `images-no-success` thresholds), #185 Part 1 (frame-disagreement refusals)
 and #184 (washington-dc's `downloaded=0` ledger rows), from the production store's own run logs.
 
-    # 1. On the store host, stream the run logs off the store (read-only; see fleet_logs_pull.sh):
+    # 1. On any host that sees the store as a directory, stream the run logs off it (read-only; see
+    #    fleet_logs_pull.sh):
     bash reports/scripts/fleet_logs_pull.sh <store-root> > payload.txt     # then decode into <raw-dir>
     # 2. Pack the raw logs into the committed extracts (redacts any Mapillary token):
     python reports/scripts/fleet_thresholds.py pack <raw-dir>
@@ -94,6 +95,8 @@ FINAL_RE = re.compile(r'IMAGEDOWNLOAD: Final result: Completed (\d+) of (\d+) \(
 AFTER_RE = re.compile(r' \(after (\d+(?:\.\d+)?) s\)$')
 RAISE_RE = re.compile(r'IMAGEDOWNLOAD: Failed to download pano (\S+) (?:due to error |\((.*?)\): refused by Google)')
 NO_SUCCESS_RE = re.compile(r'IMAGEDOWNLOAD: WARNING - all (\d+) attempted panos raised and none was answered')
+# The same line's set-aside count, from b038dea: N above is then raised less these photo-host answers.
+SET_ASIDE_RE = re.compile(r'none was answered \((\d+) photo-host answer\(s\) set aside\)')
 TRIP_RE = re.compile(r'IMAGEDOWNLOAD: (\d+) consecutive permanent failures|IMAGEDOWNLOAD: Google refused \d+ '
                      r'consecutive GSV panos')
 FRAME_RE = re.compile(r"frame disagreement: (?:the app's frame is (\d+)x(\d+) but Google serves this pano at "
@@ -280,9 +283,11 @@ def split_image_runs(lines):
     runs, cur = [], None
 
     def fresh():
-        return {'raise_ids': [], 'raise_kinds': collections.Counter(), 'raise_seconds': [], 'frame': [], 'edge_band': [],
-                'tripped': False,
-                'no_success_line': None, 'photometa': collections.Counter()}
+        # raise_lines is each raise's own line, in step with raise_ids and raise_seconds, for a reader that kinds
+        # or classifies a raise itself (field20_post_deploy.py, #230); build_runs does not copy it into a record.
+        return {'raise_ids': [], 'raise_kinds': collections.Counter(), 'raise_seconds': [], 'raise_lines': [],
+                'frame': [], 'edge_band': [], 'tripped': False,
+                'no_success_line': None, 'no_success_set_aside': 0, 'photometa': collections.Counter()}
 
     cur = fresh()
     for line in lines:
@@ -295,12 +300,15 @@ def split_image_runs(lines):
                 cur['frame'].append({'pano_id': m.group(1), 'line': line, 'kind': frame_kind(fm)})
             else:
                 cur['raise_ids'].append(m.group(1))
+                cur['raise_lines'].append(line)
                 cur['raise_kinds'][raise_kind(line)] += 1
                 cur['raise_seconds'].append(raise_seconds(line))    # None on a line written before #178 step 1
             continue
         m = NO_SUCCESS_RE.search(line)
         if m:
             cur['no_success_line'] = int(m.group(1))
+            aside = SET_ASIDE_RE.search(line)
+            cur['no_success_set_aside'] = int(aside.group(1)) if aside else 0
             continue
         if TRIP_RE.search(line):
             cur['tripped'] = True
@@ -361,12 +369,20 @@ def run_counts(run):
     return (run['success'], run['fallback'], run['failed'], run['skipped'], run['completed'])
 
 
+def row_raised(row):
+    """Field 20 (`image_raised`, #182) as an int, or None on a 19-field row or a blank one."""
+    f = row['fields']
+    return int(f[19]) if len(f) > 19 and f[19].strip() != '' else None
+
+
 def align_runs(runs, rows):
     """Pair scrape.log image runs with log.csv rows from the end backwards; returns (pairs, mismatch).
 
     Each pair is (run, row_index). The pairing walks the city's log.csv image rows and scrape.log runs in
     reverse together and stops at the first pair whose five counts disagree, which it reports, so a
-    misalignment is never silently absorbed.
+    misalignment is never silently absorbed. A row that carries field 20 must also equal the run's raise-line
+    count (#230): the runner writes both from one `raised` counter. Rows without it (every 2026-10-06 row) pair
+    on the five counts alone, so that pairing cannot move.
     """
     image_idx = [i for i, r in enumerate(rows) if image_row(r)]
     pairs = []
@@ -374,6 +390,11 @@ def align_runs(runs, rows):
     for run, idx in zip(reversed(runs), reversed(image_idx)):
         if run_counts(run) != row_counts(rows[idx]):
             mismatch = {'ts': rows[idx]['ts'], 'row': list(row_counts(rows[idx])), 'run': list(run_counts(run))}
+            break
+        raised = row_raised(rows[idx])
+        if raised is not None and raised != len(run['raise_ids']):
+            mismatch = {'ts': rows[idx]['ts'], 'row': list(row_counts(rows[idx])), 'run': list(run_counts(run)),
+                        'field20': {'row': raised, 'raise_lines': len(run['raise_ids'])}}
             break
         pairs.append((run, idx))
     pairs.reverse()

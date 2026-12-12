@@ -1953,7 +1953,12 @@ the fleet, beyond the analyzer:
   own duration, from the deploy of [#229](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/pull/229) on;
   lines written before that deploy carry none and are left out of the mean, never read as 0. After it, a frame
   disagreement's line is the one raise-shaped line with no suffix, because it is an answer, not a raise; before it,
-  no line has one, so a missing suffix there says nothing.
+  no line has one, so a missing suffix there says nothing. A photo-host answer (a 4xx, or a 200 whose body is not
+  a usable JPEG) is set aside by the condition, so leave those lines out of the mean by adding
+  `| grep -vE "photo host answered 4[0-9][0-9], not 200|the photo host answered 200 with|the photo host body"`
+  before the `sed`; a 5xx from the photo host is not set aside and stays in. The read this sized is
+  [`reports/2026-12-08-field20-post-deploy.md`](../reports/2026-12-08-field20-post-deploy.md): nothing but
+  photo-host answers raised from 2026-11-18 to 2026-12-07, at a median of 0.2 s (12.2 s at most).
 - `tail -1 ~/cron_notify.log` carries last night's date. A failed publish is visible
   [only there](#hearing-about-a-bad-night).
 - `tail -1 ~/heartbeat.log` says `heartbeat published` with last night's date. A failed heartbeat

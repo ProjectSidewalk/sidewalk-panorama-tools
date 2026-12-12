@@ -153,7 +153,12 @@ fixable fault — user photospheres the legacy endpoint refuses (#223) and Panor
 "perennial raiser nobody can fix" a floor had to clear. The floor of 3 sits above the one-photosphere sets
 (seattle-wa, houston-tx, sao-paulo-brazil) and below every multi-pano set seen. The trade of the 7-night window:
 bayonne-fr's 5-night set would not have reached it, but `images-no-success` failed the night the first time.
-Re-read the field after #223's photosphere fix deploys: most of that population should disappear.
+**Re-read after the photosphere deploy** ([`reports/2026-12-08-field20-post-deploy.md`](../reports/2026-12-08-field20-post-deploy.md),
+[#230](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/230)): the cbk refusals are gone, and over
+nights 2026-11-18 to 2026-12-07 every raise in the fleet was a photosphere the photo host answered 404. Both constants
+stay. seattle-wa's 13 such photospheres warn on every night the rule can see 7 known nights: field 20 counts them,
+though `images-no-success` sets them aside, and no floor separates 13 from the multi-pano sets the rule is for. A
+count net of photo-host answers is the named follow-up.
 
 ## The depth backfill
 
