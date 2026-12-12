@@ -108,7 +108,7 @@ jobs:
       - run: pip install -c constraints.txt -c constraints-ci.txt opencv-python-headless
       - run: python -c "import cv2, torchvision; print(cv2.__version__, torchvision.__version__)"
       # The package's own tests, so a standard-library call newer than this Python fails here.
-      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_mono_depth.py tests/test_mono_depth_torch.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py -v
+      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_image_tilt.py tests/test_image_tilt_torch.py tests/test_labels.py tests/test_mono_depth.py tests/test_mono_depth_torch.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py -v
       - name: Build the wheel and import it from a fresh venv
         run: |
           pip wheel --no-deps -w "$RUNNER_TEMP/dist" .
@@ -155,6 +155,22 @@ jobs:
               assert hashlib.sha256(data).hexdigest() == want['sha256'], rel
           print('mono_depth: rule ok, %d vendored files match' % len(wanted))
           " "$VENDOR_MANIFEST"
+          # image_tilt (#270), on the base install: importing it loads no torch, OpenCV, kornia or GeoCalib, and
+          # TiltEstimator() without them raises an ImportError naming the [tilt] extra, GeoCalib's install line and OpenCV.
+          "$RUNNER_TEMP/wheelcheck/bin/python" -c "
+          import sys
+          import sidewalk_panorama_tools.image_tilt as itl
+          assert 'site-packages' in itl.__file__, itl.__file__
+          heavy = sorted(m for m in sys.modules if m.split('.')[0] in ('torch', 'cv2', 'torchvision', 'kornia', 'geocalib'))
+          assert not heavy, heavy
+          try:
+              itl.TiltEstimator()
+          except ImportError as e:
+              assert '[tilt]' in str(e) and itl.GEOCALIB_INSTALL in str(e) and 'opencv' in str(e).lower(), e
+          else:
+              raise SystemExit('TiltEstimator() ran without torch')
+          print('image_tilt: base install ok', itl.up_from_tilt(10.0, 90.0))
+          "
           # The tile fetcher (#222 step 2): without the [gsv] extra its import names the extra; with it, it works.
           "$RUNNER_TEMP/wheelcheck/bin/python" -c "
           try:

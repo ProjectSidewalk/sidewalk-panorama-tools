@@ -7,7 +7,8 @@ copying it. The geometry is numpy-only and has no I/O; since 1.1.0 the package a
 since 1.2.0 [the GSV tile fetcher](#fetching-a-gsv-panorama--sidewalk_panorama_toolsgsv_tiles) (one call since
 1.3.0), the one that touches the network (behind the `[gsv]` extra), and since 1.4.0
 [monocular depth and the depth-sized crop](#monocular-depth-and-the-crop--sidewalk_panorama_toolsmono_depth) (the model
-behind the `[depth]` extra). Two projects use the geometry:
+behind the `[depth]` extra), and since 1.5.0 [a pano's tilt from the image](#tilt-from-the-image--sidewalk_panorama_toolsimage_tilt)
+(GeoCalib, behind the `[tilt]` extra). Two projects use the geometry:
 
 * **sidewalk-validator-ai**, the training pipeline, which cuts its training views with it.
 * **sidewalk-ai-api**, the production API, which renders the same view of a label at inference time.
@@ -26,8 +27,9 @@ Pin a tag, never a branch. The distribution installs two things: the `sidewalk_p
 stored pano; the geometry modules never import it), and it needs Python 3.9 or newer. None of the
 runners (`DownloadRunner.py`, `CropRunner.py`, ...) is installed; they still run from a checkout. The tile
 fetcher needs the `[gsv]` extra ([below](#fetching-a-gsv-panorama--sidewalk_panorama_toolsgsv_tiles)), as the GPU
-grid needs `[torch]` and the depth model `[depth]` plus your own OpenCV
-([below](#monocular-depth-and-the-crop--sidewalk_panorama_toolsmono_depth)); every other module works on the base
+grid needs `[torch]`, the depth model `[depth]` plus your own OpenCV
+([below](#monocular-depth-and-the-crop--sidewalk_panorama_toolsmono_depth)), and the tilt model `[tilt]` plus GeoCalib
+and OpenCV ([below](#tilt-from-the-image--sidewalk_panorama_toolsimage_tilt)); every other module works on the base
 install. Since 1.4.0 the wheel also carries upstream Depth Anything V2's model code, vendored.
 
 ## Usage
@@ -550,6 +552,100 @@ crops were sized with.
   and the half-width is asserted only on views whose depth is at least that far from a truncation boundary (the bins are
   d²/6100 wide: 1.6 cm at 10 m).
 
+## Tilt from the image — `sidewalk_panorama_tools.image_tilt`
+
+Where a pano's rig pose is missing or wrong (Mapillary's placeholder poses, a fallen rig, a photosphere), the
+image itself still shows which way is up. `image_tilt` measures it with GeoCalib (Veicht et al., ECCV 2024) and
+returns world up in the pano's own frame (#270). It is the estimator of sidewalk-auto-labeler's tilt study
+(`scripts/image_tilt_study.py` at `e959f9a8d71f84ddbe84d58749e171a8624a395f`, its PR 226), GeoCalib path only, ported
+here so the store sweep and other consumers share one copy. It decides nothing: there is no threshold, because
+whether 8 or 10 degrees counts as "tilted" waits for a larger tilted sample.
+
+```python
+import numpy as np
+from PIL import Image
+from sidewalk_panorama_tools.image_tilt import TiltEstimator
+
+estimator = TiltEstimator()                       # the pinned weights; cuda when available, else cpu
+pano = np.asarray(Image.open("pano.jpg").convert("RGB"))   # any width; the stored frame (rig frame)
+est = estimator.estimate(pano)
+est.up_rfu, est.tilt_deg, est.direction_deg, est.sigma_deg, est.views_used
+```
+
+**What it does.** Four square views, 512 px and 90 degrees, at headings 0, 90, 180 and 270, rendered by
+`geometry.render_view` from the pano box-reduced once by `geometry.View(0, 0, 90, 512, 512).reduction_factor(W)`
+(k = 1, 3, 5, 8, 10 at widths 2048, 5760, 8192, 13312, 16384). GeoCalib gives each view's up and its roll and pitch
+uncertainty, with the focal length fixed to the views' 256 px; the four are combined by an inverse-variance mean that
+starts at the medoid view, drops views more than 3 sigma off (sigma floored at 2 degrees for that test), and inflates
+the sigma by the reduced chi-square when the views disagree (`combine_ups`). GeoCalib, like most upright models, reads
+a scene turned 90 or 180 degrees as nearly upright, so pass 1 measures the pano in nine candidate frames (level, 45
+degrees toward four headings, 90 degrees toward four more) and keeps the one with the lowest mean per-view sigma;
+pass 2 measures again in the frame pass 1 levelled, so a large tilt is read as a small residual. Ten model calls per
+pano. Each frame is the minimal rotation taking level to its up, never one built from pitch and roll: that one is
+twisted 45 degrees at the 90 degree candidates, and the model sees different views.
+
+**The result**, a `TiltEstimate`:
+
+* `up_rfu`, world up as a unit vector in `pano_pose`'s RFU frame (right, forward, up; level is (0, 0, 1)). This is the
+  estimate; everything else is derived from it or describes it.
+* `tilt_deg` (90 minus up's elevation) and `direction_deg` (its bearing, in (-180, 180]): the rig-horizontal direction
+  at that bearing sits `tilt_deg` above the gravity horizon. The direction means nothing for a tilt near 0.
+* `pitch_deg` and `roll_deg`, `pano_pose`'s sign (`pano_pose.pose_from_up`; `pano_pose.up_from_pose` is the inverse).
+  **Ill-conditioned near 90 degrees of pitch**: roll's error grows as 1/cos(pitch), 6.4 times at 81 degrees, the
+  fallen-rig case. Prefer `up_rfu`.
+* `sigma_deg` and `views_used` (pass 2's), `search_frame` (the winning pass-1 candidate), `frame_scores` (each
+  candidate's mean per-view sigma; None for one that failed), the pass-1 result (`pass1_up_rfu`, `pass1_sigma_deg`,
+  `pass1_views_used`), `reduction_factor`, `failures` (counts of each failure path below) and `model` (the GeoCalib
+  commit, weights sha256, estimator revision, package and torch versions, device).
+
+**When the model fails.** A view whose sigma is exactly 0 (GeoCalib returns 0 when its eigenvalue step fails; the study
+then gave that view the most weight) or not finite counts as 90 degrees; a view whose up is not finite is left out; a
+frame whose call raises, or that has no finite view, is dropped. No surviving frame, or any failure in pass 2, raises
+`TiltEstimationError`. These are departures from the study, which had no such handling; none fired on the parity
+inputs.
+
+**Your own model.** `estimate_tilt(pano, calibrate)` is the numpy core, with the model as one function:
+`calibrate(views)` takes a (4, 512, 512, 3) uint8 RGB batch and returns up in GeoCalib's camera frame (right, down,
+forward; level up is (0, -1, 0)), (4, 3), and the roll and pitch uncertainties in radians, (4,) each.
+`camera_up_to_rfu` is the one place that frame is converted.
+
+**What to install.** The numpy core needs only the base install. `TiltEstimator` needs three more things:
+
+```bash
+pip install "sidewalk-panorama-tools[tilt] @ git+https://github.com/ProjectSidewalk/sidewalk-panorama-tools@<tag>"
+pip install --no-deps "geocalib @ git+https://github.com/cvg/GeoCalib@1dedb29f94fc11b896c5f572005978aeebccd67f"
+pip install opencv-python          # or opencv-python-headless: either one, never both in one environment
+```
+
+`[tilt]` is what GeoCalib's inference path imports: `torch>=2.6`, `torchvision` and `kornia`. GeoCalib goes in at the
+pinned commit with `--no-deps`, so its declared `opencv-python` cannot land beside a headless build and its
+`matplotlib` (used only by its plotting files) is not installed. `TiltEstimator` reads pip's install record and refuses
+a GeoCalib recorded at another commit (`GeoCalibVersionError`); one with no record, a copy on `sys.path` say, is
+accepted and reported as `unknown` in `model`. torch older than 2.6 is refused: GeoCalib's loader calls `torch.load`
+with no `weights_only`, and 2.6 is where that defaults to the safe loader. Each import is lazy and a missing one raises
+an `ImportError` naming all three lines; `sidewalk_panorama_tools` itself never imports this module.
+
+**The weights.** `TiltEstimator()` calls `fetch_checkpoint()`, which downloads upstream's v1.0 release file
+(`geocalib-pinhole.tar`, 116,074,121 bytes, sha256 `86d6aeacd8bbd974c59ce39f61854e00d36911c732ad89be471476fd708722ac`)
+into `<torch.hub.get_dir()>/geocalib/pinhole.tar`, the file GeoCalib's own loader writes, so a machine that has run
+GeoCalib before reuses its copy. `cache_dir=` moves it. `TiltEstimator(checkpoint=path)` takes a pre-staged copy (a
+cluster compute node may have no network) and makes no network call. Either way the size and sha256 are checked before
+GeoCalib loads the file, every time, and no argument skips it; GeoCalib is never asked for its own `"pinhole"`
+download, which nothing verifies. A file that is not the pin raises `CheckpointMismatchError` (a `ValueError`).
+
+**What it costs.** On an RTX 3070 about 9 to 10 s per pano at 2048 wide and 11 s at 13312 wide (the reduction and the
+40 renders are numpy, on the CPU); on the CPU alone about 45 s at 2048
+([the report](../reports/2026-12-12-image-tilt-port-parity.md#cost)).
+
+**What is and is not validated.** The port reproduces the study: the study's own GeoCalib outputs, replayed call by
+call, give its estimates to 1e-9 (test 5, in CI); and with the real model, on the sample pano and four rotations of it
+(10, 45, 81 and 90 degrees), the port picks the study's frame every time and lands within 0.036 degrees of its estimate (the tolerance, twice the study's own spread, is 0.102)
+([the report](../reports/2026-12-12-image-tilt-port-parity.md)). The study itself is the accuracy evidence: its
+synthetic set was one rig's panoramas (Laurens), and its rated sample 100 cards. Not validated: tilts past 90 degrees
+(on the one scene tried, an upside-down pano came back as the antipode of its true up, with an ordinary sigma;
+[the report](../reports/2026-12-12-image-tilt-port-parity.md#the-native-width-and-past-90-degrees-recorded-not-asserted)), other rigs' imagery, and any
+threshold. The study's line-lean estimator is not ported.
+
 ## Provenance and releases
 
 The view geometry is ported from RampNet `rampnet/crops.py` at commit
@@ -563,6 +659,13 @@ that they match), tag it, and say in the release what a consumer will see change
 
 **Releases.**
 
+* **1.5.0** (#270): adds `image_tilt`, a pano's world up measured from the image with GeoCalib, the GeoCalib path of
+  sidewalk-auto-labeler's tilt study ported (`TiltEstimator`, `TiltEstimate`, `estimate_tilt` with any model behind
+  one function, `fetch_checkpoint`, `combine_ups`, the frame helpers), the `[tilt]` extra (`torch>=2.6`,
+  torchvision, kornia; GeoCalib at a pinned commit and OpenCV are installed separately), and
+  `pano_pose.up_from_pose` / `pose_from_up` (also in `pose`). The base dependencies are unchanged, and nothing in
+  `geometry`, `torch_geometry`, `store`, `ps_math`, `labels`, `gsv_tiles` or `mono_depth` changed, so a consumer
+  re-pinning sees the same views byte for byte. The module decides nothing: no threshold ships.
 * **1.4.0** (#222 step 3): adds `mono_depth`, the Depth Anything V2 metric wrapper (`DepthEstimator`,
   `fetch_checkpoint`, the three pinned vkitti checkpoints, `vitb` by default) and the `6100 / depth` crop rule
   (`centre_depth_m`, `crop_half_px`, `crop_box`, `resized_dims`, and with OpenCV `centre_crop` and

@@ -1,0 +1,298 @@
+# The image-tilt estimator, ported: replay parity with the study, and the real model on one scene
+
+*2026-12-12, #270 PR A. Module: `sidewalk_panorama_tools.image_tilt` (docs/geometry.md, "Tilt from the image").
+Fixtures: `tests/fixtures/image_tilt/` (capture script, golden file, recorded extras, manifest). Tests:
+`tests/test_image_tilt.py`, `tests/test_image_tilt_torch.py`, `tests/test_geocalib_contract.py`.*
+
+## The question
+
+sidewalk-auto-labeler's tilt study (its PR 226, `scripts/image_tilt_study.py` at
+`e959f9a8d71f84ddbe84d58749e171a8624a395f`) measured a panorama's world up from its pixels with GeoCalib, in two passes
+over nine candidate frames. PR A of #270 moves the GeoCalib path into this package so the store sweep (PR B) and the
+sequence check (PR C) share one copy. Before that copy is worth anything, three things had to be shown:
+
+1. **Everything but the model and the renderer is the study's arithmetic**: the frames, the per-view sigma, the
+   combination, the frame choice, pass 2.
+2. **The renderer reads the same source pixels** the study's `PanoSource.view` read.
+3. **With the real model, the port lands where the study lands**, within the study's own run-to-run spread.
+
+## Method
+
+**Replay, in CI.** `capture.py` ran the study's own `GeoCalibEstimator` and `run_estimator(..., passes=2)`, imported
+from a checkout it verifies is at e959f9a with the file unmodified, and wrapped the model's `calibrate` to record every
+call's raw `gravity.vec3d`, `roll_uncertainty` and `pitch_uncertainty` (ten calls per pano: nine frames, then pass 2).
+Test 5 feeds those recorded outputs, in call order, to the port's `estimate_tilt` through a fake `calibrate`, and asserts
+every frame score, the chosen frame, the pass-1 up, sigma and views used, and the final up, sigma and views used to
+1e-9. The test file's line-by-line transcription of the study (`Study`, used by tests 1, 4 and 7) is held to the real
+study the same way: replaying the recorded calls through it gives the study's final up and frame scores to 1e-12 (bit
+for bit on the capture machine).
+
+**Inputs.** `samples/sample_pano.jpg` (13312 x 6656, already in the repo) through Pillow's
+`resize((2048, 1024), Image.BOX)`, and four rotations of it, re-rendered so the base's up lands at tilt / direction
+10/90, 45/225, 81/-6 and 90/0 (`capture.rotated_equirect`: each output ray r reads the base at `Q @ r`,
+`Q = rotation_taking(level, up).T`, bilinear through `geometry.sample_bilinear`; the study's own `with_frame`
+construction). Both the study (`PanoSource(eq)`, M = I) and the port read the same arrays; the golden file records each
+array's sha256.
+
+**Spreads and tolerance.** For each case the capture ran the study four times: on the GPU, again on the GPU, on the
+CPU, and on the input with every channel moved by -1, 0 or +1 grey level (seeded). The opt-in test's tolerance is twice
+the largest angle between the first run and any other, over the cases that are not near ties (best two frame scores
+within 5% of the best).
+
+**The real model against the study** (`SIDEWALK_LIVE_TILT_TESTS=1`): the port's `TiltEstimator` on the same arrays,
+the same frame and within the tolerance. Recorded, not asserted: the port on the CPU, the native-width pano, rotations
+of 120, 150 and 180 degrees, and seconds per pano.
+
+Machine: Windows 11, RTX 3070 (8 GB), torch 2.14.1+cu126, CUDA 12.6, cuDNN 9.10.2, numpy 2.5.4, OpenCV 5.1.0,
+Pillow 13.0.0, Python 3.12.10, GeoCalib `1dedb29f94fc11b896c5f572005978aeebccd67f`, the pinned weights (116,074,121
+bytes, sha256 `86d6aeac...708722ac`). TF32 matmul off, cuDNN TF32 on (torch defaults).
+
+## Results
+
+### The study's own results and spreads (`golden_tilts.json`)
+
+| Case | Study tilt | Frame chosen | Score gap | Near tie | Repeat (GPU) | CPU vs GPU | 1 grey level |
+|---|---|---|---|---|---|---|---|
+| base | 1.377 | 0 (0, 0) | 3.4% | yes | 0.0112 | 0.0166 | 0.0199 |
+| t10-d90 | 9.987 | 2 (45, 90) | 13.1% | no | 0.0261 | 0.0285 | 0.0377 |
+| t45-d225 | 44.229 | 4 (45, 270) | 7.2% | no | 0.0094 | **0.0511** | 0.0230 |
+| t81-d-6 | 82.317 | 1 (45, 0) | 24.8% | no | 0.0392 | 0.0173 | 0.0376 |
+| t90-d0 | 91.296 | 5 (90, 45) | 3.8% | yes | 0.0557 | 0.0679 | 0.0445 |
+
+Spreads are angles between unit up vectors, in degrees. Every repeat chose the same frame as the first run, near ties
+included. The largest spread over the three asserted cases is 0.0511 degrees (t45-d225, CPU against GPU), so **the
+tolerance is 0.102 degrees**, well under the plan's 0.5 degree stop line. The base pano itself leans about 1.4 degrees,
+which is why the 81 degree rotation reads as 82.3: the rotation composes with the scene's own tilt.
+
+Two of the five cases are near ties, so the opt-in test asserts on three. On the base, the level frame (1.737) beats
+45 degrees toward 90 (1.796) by 3.4%; at 90/0 the (90, 45) frame (2.015) beats (45, 270) (2.092) by 3.8%. The rule is
+the plan's: on a near tie a hardware difference may legitimately pick the other frame, and the two frames' results can
+differ by more than the spread.
+
+### Replay (test 5)
+
+On all five cases the port reproduces, from the study's recorded model outputs, all nine frame scores, the chosen frame,
+the pass-1 up, sigma and views used, and the final up, sigma and views used, to 1e-9 (in CI, no model). The test file's
+transcription of the study gives the study's final up from the same calls bit for bit on the capture machine, and to
+1e-12 on CI's Linux (next section). So any difference between the
+port and the study with the real model comes from the pixels the model sees, nothing downstream of it.
+
+### The renderer (test 6)
+
+The plan expected `render_view` within one grey level of the study's `cv2.remap`. It is not: over 16 views (four
+frames, four headings each) on the 2048-wide base the two differ by up to **5 grey levels** (mean 0.012 to 0.10 per
+view). The cause is OpenCV's, not the geometry: `cv2.remap`'s `INTER_LINEAR` uses fixed-point weights (1/32 of a pixel),
+so on a sharp edge it departs from exact bilinear sampling. Against an exact float64 bilinear sample of the study's own
+map (`mx`, `my`, transcribed), `cv2.remap` is up to 4.81 grey levels off (mean 0.14 to 0.27), while `render_view` is
+within **0.500026**, i.e. rounding to uint8. So the port reads exactly the source points the study read, and is the
+more exact sampler of the two. Test 6 asserts the exact-sampling bound (0.501) and keeps the cv2 comparison at its
+measured bounds (max 5, mean at most 0.11). What that difference does to the estimate is in the next section: it is
+part of what the live comparison measures.
+
+### The port with the real model
+
+| Case | Port (GPU) to study | same frame | Port (CPU) to study | same frame | Port tilt (GPU) | Study tilt |
+|---|---|---|---|---|---|---|
+| base (near tie) | 0.0067 | yes | 0.0190 | yes | 1.383 | 1.377 |
+| t10-d90 | 0.0154 | yes | 0.0208 | yes | 9.973 | 9.987 |
+| t45-d225 | 0.0342 | yes | 0.0406 | yes | 44.195 | 44.229 |
+| t81-d-6 | 0.0177 | yes | 0.0193 | yes | 82.316 | 82.317 |
+| t90-d0 (near tie) | 0.0361 | yes | 0.0597 | yes | 91.271 | 91.296 |
+
+Degrees, against the study's first GPU run. **The port picks the study's frame in all ten runs, near ties included, and
+lands at most 0.036 degrees from the study on the GPU (0.060 on the CPU), inside the 0.102 degree tolerance and inside
+the study's own spread** (0.009 to 0.068 degrees in the table above). The three asserted cases are at most 0.034 on the
+GPU and 0.041 on the CPU. Pass 1 alone agrees to 0.064 degrees or better. Every run used all four views in pass 2, and
+sigma agrees to 0.006 degrees. The opt-in test (`SIDEWALK_LIVE_TILT_TESTS=1`) passed on this machine against the
+golden file, on the CPU, in a second environment (Python 3.12.10, CPU torch 2.15.0, numpy 2.2.6, Pillow 12.3.0, kornia
+0.9.2, GeoCalib at the pin). It ran with no PNG in the fixture folder, so `case_arrays` rebuilt every input, the base
+from the JPEG and the rotations from the base, and all three asserted inputs matched the golden sha256 byte for byte
+under a different numpy and Pillow from the capture's.
+
+### Failure paths
+
+None fired on any golden case: no zero sigma, no non-finite sigma, no non-finite up, in 50 calls (200 views) on the GPU
+and as many on the CPU and on the perturbed inputs. The port's own counters (`TiltEstimate.failures`) were zero on every run above, including
+the CPU runs, the native width and the three rotations past 90 degrees. So on this scene J4's rules are dormant; whether
+GeoCalib's zero-uncertainty answer occurs on real store panoramas is for PR B's sweep to count.
+
+### The native width, and past 90 degrees (recorded, not asserted)
+
+**Native width.** On the pano at its stored 13312 x 6656, the port reduces once by k = 8 and renders from 1664 wide;
+the study samples the full width with `cv2.remap`, unfiltered. Both pick the level frame. The port's estimate is
+0.144 degrees from the study's at native width, and **0.039 degrees from the study's at 2048 wide**; the study moved
+0.115 degrees between its own two widths. So at native width the two differ by more than the tolerance, and the port is
+the one that stays put: a 512-pixel view of a 13312-wide pano covers about 8 source pixels per view pixel, and point
+sampling that aliases where a box reduction does not. This is the renderer departure working as intended
+(`geometry.render_view`'s documented reason for `box_reduce`), not a parity failure, and it is why the parity cases
+run at 2048, where k = 1 and the two renderers sample the same pixels.
+
+**Past 90 degrees** (one scene; a first look, not an answer). Rotated 120, 150 and 180 degrees, both the study and the
+port return the antipode of the true up to within 1.07 degrees (178.93 degrees from it): GeoCalib reads the scene's
+down as up and the frame search agrees with it, choosing (45, 180) at 120 and 150, and the level frame at 180. The port
+and the study agree with each other to 0.033 degrees or better. An upside-down panorama would therefore be reported as
+tilted by 180 minus its true tilt, toward the opposite heading, with an ordinary sigma (0.88 to 0.90 degrees). Nothing
+in this port detects that; PR B's sweep should not read a confident small tilt as proof of an upright pano.
+
+### Cost
+
+Seconds per pano on this machine (RTX 3070, 8 CPU threads), wall clock including rendering:
+
+| | 2048 wide | 13312 wide |
+|---|---|---|
+| Study, GPU | 6.4 to 9.0 | 6.5 |
+| Port, GPU | 8.7 to 9.9 | 11.1 |
+| Port, CPU | 44 to 47 | not run |
+
+The port is slower than the study on the GPU at both widths: its 40 views go through numpy's `render_view` (float64
+rays and bilinear weights) where the study used `cv2.remap`, and at native width it also box-reduces the whole pano
+first. Ten GeoCalib calls are the rest. On the CPU the model dominates. These are single runs, not benchmarks; the plan's
+single-frame-first speed-up is out of scope and would be measured against this port.
+
+### Fixtures
+
+The capture wrote the five inputs as lossless PNG (Pillow, `optimize=True`):
+
+| File | Bytes |
+|---|---|
+| equirect-base.png | 2,234,154 |
+| equirect-t10-d90.png | 2,107,338 |
+| equirect-t45-d225.png | 2,316,487 |
+| equirect-t81-d-6.png | 2,563,405 |
+| equirect-t90-d0.png | 2,556,274 |
+| **all five** | **11,777,658** (11.8 MB) |
+
+**Only `equirect-base.png` is committed** (fixture decision (b), provisional; committing all five is the alternative).
+The base pins the JPEG decode, which another Pillow or libjpeg build need not reproduce. The four rotations are rebuilt
+from it by `capture.case_arrays` (`rotated_equirect`, pure numpy), and `golden_tilts.json` records the sha256 of every
+case's RGB bytes, so the opt-in test checks each rebuild before it compares estimates. On the capture machine the
+rebuild matched byte for byte under numpy 2.2.6 / Pillow 12.3.0, against the capture's numpy 2.5.4 / Pillow 13.0.0.
+Both runs were on the same Windows machine; other platforms are unchecked, so the gated suite asserts only the base's
+sha256, and a rebuild that differs elsewhere shows up as a failed sha256 in the opt-in test, not as a wrong estimate.
+Lossless WebP of the base would have been 1,703,434 bytes (measured; not used, PNG is what both readers already
+decode). `manifest.json` lists every committed fixture with its size and sha256.
+
+## Departures from the study
+
+- **The renderer** (above): `geometry.render_view` from one `box_reduce`, not `cv2.remap` at full width. At 2048 wide
+  k = 1, so the reduction is a no-op on the golden cases; the native-width run above is where it matters.
+- **Failed model calls (J4, provisional).** The study had none of this handling. A view whose sigma is exactly 0
+  (GeoCalib's answer when its eigenvalue step fails, which the study then weighted highest) or not finite counts as 90
+  degrees; a view whose up is not finite or zero is left out of the combination but its sigma still counts in the frame
+  score; a frame whose call raises is dropped (`frame_raised`); a frame with no usable view, or whose views cancel
+  (antipodal ups, no mean), is dropped (`frame_empty`). That last rule is my reading of the plan's "drops a frame",
+  extended to the no-mean case; the plan did not name it. No frame left, or any failure in pass 2, raises
+  `TiltEstimationError`. Because none of these fired on the golden cases, they cannot account for any difference
+  measured here.
+- **One guard not carried over.** The study's `combine_ups` has a "nothing kept" fallback after the medoid test. Once
+  non-finite ups are dropped, the medoid is always within its own tolerance, so that branch cannot run. The loop's own
+  break (a re-centred mean that keeps nothing) is kept; it fires only when the views are opposite. 200,000 random trials
+  (2 to 4 views, tilts 0 to 30 degrees, sigmas 0.05 to 15 degrees, log-uniform) found no other case; the search, run
+  against the study checkout:
+
+  ```python
+  import sys, importlib.util, numpy as np
+  spec = importlib.util.spec_from_file_location('st', sys.argv[1] + '/scripts/image_tilt_study.py')
+  st = importlib.util.module_from_spec(spec); spec.loader.exec_module(st)
+  rng = np.random.default_rng(0)
+  U, ang = st.unit, st.angle_deg
+  hits = 0
+  for trial in range(200000):
+      n = rng.integers(2, 5)
+      ups = [st.up_from_tilt(rng.uniform(0, 30), rng.uniform(0, 360)) for _ in range(n)]
+      s = np.exp(rng.uniform(np.log(0.05), np.log(15), n))
+      Uu = U(np.asarray(ups)); s2 = np.maximum(s, 0.1); w = 1/s2**2
+      medoid = Uu[int(np.argmin([ang(Uu, u).sum() for u in Uu]))]
+      keep = ang(Uu, medoid) <= 3*np.maximum(s2, 2.0)
+      for _ in range(2):
+          m = U((Uu[keep]*w[keep,None]).sum(0))
+          new = ang(Uu, m) <= 3*np.maximum(s2, 2.0)
+          if not new.any():
+              hits += 1; break
+          keep = new
+  print('hits', hits)   # 0
+  ```
+
+## The mutation pass
+
+Each mutant was applied to the source, the four test files that touch it (`test_image_tilt.py`,
+`test_image_tilt_torch.py`, `test_pano_pose.py`, `test_geometry.py`; 393 tests) were run in the Windows py3.11 venv, and
+the source was restored. M1 to M18 are the plan's list; X1 to X7 were added. **No survivors.** The table is the run at 226bee0, the last code change; an earlier run at 17176a4 (386 tests) also had none. The test named is one of
+those that failed; the count is all of them. The opt-in live test was skipped in every run, so no mutant was killed by the
+real model.
+
+| Mutant | Change | Tests failing | One of them |
+|---|---|---|---|
+| M1 | skip the 9-frame search (level frame only) | 32 | `TestEndToEnd::test_ninety_degrees_up_vector_only` |
+| M2 | pick the highest-sigma frame | 24 | `TestEndToEnd::test_pass_one_alone_is_off_where_the_residual_is_large[...]` |
+| M3 | score frames by the combined sigma, not the mean per-view sigma | 10 | `TestFrameSelection::test_the_lowest_mean_per_view_sigma_wins` |
+| M4 | tie rule < to <= | 9 | `TestFrameSelection::test_a_tie_goes_to_the_first_frame` |
+| M5 | drop pass 2 | 29 | `TestEndToEnd::test_pass_one_alone_is_off_where_the_residual_is_large[...]` |
+| M6 | forget C @ up | 16 | `TestEndToEnd::test_the_final_estimate[...]` |
+| M7 | build the candidate frames from the pose helpers | 7 | `TestFrames::test_every_candidate_matrix_is_the_studys_minimal_rotation` |
+| M8 | swap down / forward in the camera conversion | 29 | `TestEndToEnd::test_the_final_estimate[...]` |
+| M9 | flip x in the camera conversion | 16 | `TestEndToEnd::test_the_final_estimate[...]` |
+| M10 | flip the roll sign in pose_from_up | 8 | `TestPoseFromUp::test_the_signs` |
+| M11 | drop the 2 degree floor | 7 | `TestCombineUps::test_disagreement_inflates_the_sigma_by_the_reduced_chi_square` |
+| M12 | 3 sigma to 2.5 | 7 | `TestCombineUps::test_antipodal_views_have_no_mean` |
+| M13 | chi-square degrees of freedom 2(n-1) to (n-1) | 16 | `TestCombineUps::test_disagreement_inflates_the_sigma_by_the_reduced_chi_square` |
+| M14 | plain mean instead of inverse-variance | 25 | `TestCombineUps::test_equals_the_study_on_random_views[...]` |
+| M15a | a second box_reduce | 8 | `TestEndToEnd::test_the_port_reproduces_the_study[...]` |
+| M15b | a different k (W // 2048) | 4 | `TestReduction::test_the_factor_and_one_box_reduce[...]` |
+| M16 | BGR for RGB | 1 | `TestWhatTheModelSees::test_a_float_batch_in_0_1_nchw_rgb` |
+| M17 | skip the checkpoint hash | 1 | `TestCheckpoint::test_the_wrong_hash_is_refused_before_any_load` |
+| M18 | treat sigma 0 as a real value | 2 | `TestFailures::test_a_zero_sigma_is_a_failed_view_not_a_certain_one` |
+| X1 | no torch version check | 4 | `TestCheckpoint::test_torch_below_2_6_is_refused[...]` |
+| X2 | a GeoCalib at another commit accepted | 1 | `TestGeoCalibCommit::test_another_commit_is_refused` |
+| X3 | gradients on during calibrate | 1 | `TestWhatTheModelSees::test_no_gradients_on_the_models_device_and_the_focal_prior` |
+| X4 | a NaN up kept | 3 | `TestFailures::test_a_nan_up_drops_that_view` |
+| X5 | the pass-2 frame from the pose helpers | 5 | `TestReplay::test_the_port_reproduces_the_study_from_its_own_model_calls[...]` |
+| X6 | a raise in pass 1 ends the estimate | 4 | `TestFailures::test_a_frame_whose_call_raises_is_dropped` |
+| X7 | the focal prior from the study rounded to 250 | 1 | `TestWhatTheModelSees::test_no_gradients_on_the_models_device_and_the_focal_prior` |
+
+The thin ones are the wrapper's (M16, M17, X2, X3, X7: one test each), which is what those tests are for: each pins one
+step of the study's tensor conversion or one refusal, and nothing else in the suite sees it.
+
+## Wrong turns
+
+- **The plan said an 8192-wide pano reduces by k = 4. It is 5**: `View(0, 0, 90, 512, 512).reduction_factor(8192)`
+  returns 5 (2048 gives 1, 5760 3, 13312 8, 16384 10). Test 7 asserts the measured value; the plan's figure was a
+  hand estimate.
+- **Test 6 as planned could not pass** (the renderer section above). I first read the 3 to 5 grey-level differences as
+  a possible geometry error, and checked against an exact sample of the study's map before changing the test; the
+  geometry agrees to rounding.
+- **The fixture images came to 11.8 MB**, over the 10 MB line the brief set, so they were held back pending a decision
+  (below, "Fixtures"). The opt-in test was then run with no PNG present, and `case_arrays` rebuilt every input to the
+  golden sha256 under a different numpy and Pillow, which settled it: only the base is committed.
+- **Test errors of my own, fixed before the code they test was committed:** a NaN-up case expected three views kept
+  but got one, because the other three views were built leaning toward each camera's own +x, which lands at four
+  different world bearings that reject one another (now level); a zero-sigma case asserted a shift under 1e-6 degrees
+  where the true shift is about 4e-4; the rounding-edge guard in test 7 had a wrong condition; and a camera-ray grid did
+  not match the `[2::4, 2::4]` sampling it was compared with.
+- **A first `ValueError` from a fake model counted as an empty frame**, because the empty-frame path also raised
+  `ValueError`. It now has its own exception class, so a model's `ValueError` is `frame_raised`, as the rule says.
+- **I asserted the transcription bit for bit, and CI's Linux disagreed in the last bits** on three of the five cases
+  (the first CI run on the PR): numpy's float64 arithmetic is not bit-identical across platforms. The test now holds it
+  to 1e-12. Test 5, the port's replay at 1e-9, passed there unchanged.
+- **The contract test could not run in the study's venv**, which has no `backoff` (the repo's conftest imports the GSV
+  fetcher). It ran in a separate scratch venv mirroring the weekly job (Python 3.12, CPU torch 2.15.0, kornia 0.9.2,
+  GeoCalib at the pin with `--no-deps`): 5 passed. The study's venv was left as it was.
+- **The first golden case is a near tie.** The base scene's level frame wins by 3.4%, so the most ordinary case, an
+  untilted pano, is not asserted in the opt-in test. It is still replayed in test 5.
+
+## What changed
+
+`sidewalk_panorama_tools/image_tilt.py`, `pano_pose.up_from_pose` / `pose_from_up` (also in `pose`), the `[tilt]` extra,
+version 1.5.0, the three test files, the fixtures, the CI steps (the package job runs both image_tilt test files at
+Python 3.10 and checks the base install in the wheel step; the weekly job installs GeoCalib at the pin and requires the
+contract test), the docs and the guidance: the commits on the PR for #270 PR A.
+
+## Open questions
+
+- **J1 to J4 and J6 are provisional** (the PR body lists them): GeoCalib by `--no-deps` at a pinned commit, the weights
+  from upstream's release page into its own cache, torch 2.6 or newer, the failure rules above, and the sample pano as
+  the only fixture imagery, with only its 2048-wide base committed as PNG (all five PNGs, 11.8 MB, is the alternative).
+- **J5 was not run.** The 100-card re-score needs the sheet's 2048-wide inputs and the study's per-pano estimates, and
+  neither is in a repo. Until it is, parity rests on the replay test (all of the arithmetic, at 1e-9) and one GSV scene
+  with four rotations (the model and renderer together).
+- One scene from one rig. Tilts past 90 degrees, other rigs and any threshold are not validated here.
