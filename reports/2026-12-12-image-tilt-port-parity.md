@@ -24,8 +24,8 @@ call's raw `gravity.vec3d`, `roll_uncertainty` and `pitch_uncertainty` (ten call
 Test 5 feeds those recorded outputs, in call order, to the port's `estimate_tilt` through a fake `calibrate`, and asserts
 every frame score, the chosen frame, the pass-1 up, sigma and views used, and the final up, sigma and views used to
 1e-9. The test file's line-by-line transcription of the study (`Study`, used by tests 1, 4 and 7) is held to the real
-study the same way: replaying the recorded calls through it gives the study's final up exactly (`np.array_equal`) and
-its frame scores exactly.
+study the same way: replaying the recorded calls through it gives the study's final up and frame scores to 1e-12 (bit
+for bit on the capture machine).
 
 **Inputs.** `samples/sample_pano.jpg` (13312 x 6656, already in the repo) through Pillow's
 `resize((2048, 1024), Image.BOX)`, and four rotations of it, re-rendered so the base's up lands at tilt / direction
@@ -73,7 +73,8 @@ differ by more than the spread.
 
 On all five cases the port reproduces, from the study's recorded model outputs, all nine frame scores, the chosen frame,
 the pass-1 up, sigma and views used, and the final up, sigma and views used, to 1e-9 (in CI, no model). The test file's
-transcription of the study gives the study's final up bit for bit from the same calls. So any difference between the
+transcription of the study gives the study's final up from the same calls bit for bit on the capture machine, and to
+1e-12 on CI's Linux (next section). So any difference between the
 port and the study with the real model comes from the pixels the model sees, nothing downstream of it.
 
 ### The renderer (test 6)
@@ -270,6 +271,9 @@ step of the study's tensor conversion or one refusal, and nothing else in the su
   not match the `[2::4, 2::4]` sampling it was compared with.
 - **A first `ValueError` from a fake model counted as an empty frame**, because the empty-frame path also raised
   `ValueError`. It now has its own exception class, so a model's `ValueError` is `frame_raised`, as the rule says.
+- **I asserted the transcription bit for bit, and CI's Linux disagreed in the last bits** on three of the five cases
+  (the first CI run on the PR): numpy's float64 arithmetic is not bit-identical across platforms. The test now holds it
+  to 1e-12. Test 5, the port's replay at 1e-9, passed there unchanged.
 - **The contract test could not run in the study's venv**, which has no `backoff` (the repo's conftest imports the GSV
   fetcher). It ran in a separate scratch venv mirroring the weekly job (Python 3.12, CPU torch 2.15.0, kornia 0.9.2,
   GeoCalib at the pin with `--no-deps`): 5 passed. The study's venv was left as it was.

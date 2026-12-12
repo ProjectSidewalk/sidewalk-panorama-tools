@@ -898,8 +898,11 @@ class TestGoldenFile:
             return np.array(c['vec3d']), np.array(c['roll_uncertainty']), np.array(c['pitch_uncertainty'])
 
         r = Study.run(calibrate)
-        assert np.array_equal(r['up'], np.asarray(s['up_study_frame']))
-        assert r['frame_index'] == s['frame_index'] and r['scores'] == s['frame_scores']
+        # Bit for bit on the capture machine (Windows); on CI's Linux numpy the last bits differ on three cases (#270
+        # PR, first CI run), so the bound is 1e-12, a thousand times tighter than test 5's.
+        assert np.allclose(r['up'], s['up_study_frame'], rtol=0, atol=1e-12)
+        assert r['frame_index'] == s['frame_index']
+        assert np.allclose(r['scores'], s['frame_scores'], rtol=0, atol=1e-12)
 
     def test_the_tolerance_is_twice_the_largest_spread_and_at_most_half_a_degree(self):
         g = load_golden()
