@@ -1,5 +1,9 @@
 # Depth maps
 
+> **Google's depth maps, not a model's.** This page is the depth data the scraper downloads with each GSV pano. The
+> depth that sizes the AI crops is a different thing: a monocular estimate from Depth Anything V2, run on the label
+> view, in the installable package ([docs/geometry.md](geometry.md#monocular-depth-and-the-crop--sidewalk_panorama_toolsmono_depth)).
+
 `DownloadRunner.py` downloads a depth map for every GSV pano by default (`--skip-depth` turns it off), using
 the [streetlevel](https://github.com/sk-zk/streetlevel) library to fetch Google's photometa response. Not
 every pano has depth data — third-party and some older panos don't — so the phase saves it where available

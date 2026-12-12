@@ -32,6 +32,11 @@ jobs:
       - run: pip install filelock typing_extensions sympy networkx jinja2 fsspec
       - run: pip install --no-deps torch --index-url https://download.pytorch.org/whl/cpu
       - run: python -c "import torch; print(torch.__version__)"
+      # mono_depth (#222 step 3): the latest CPU torchvision, OpenCV headless, and huggingface_hub, whose signature
+      # tests/test_mono_depth.py checks here only (the gated jobs stub it).
+      - run: pip install --no-deps torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install opencv-python-headless huggingface_hub
+      - run: python -c "import cv2, torchvision, huggingface_hub; print(cv2.__version__, torchvision.__version__, huggingface_hub.__version__)"
       # The resolved set, in the log, so a red run can be diffed against constraints.txt and constraints-ci.txt.
       - run: pip freeze
       # No --cov: the coverage floor is tests.yml's gate, and this job is about whether the suite passes.

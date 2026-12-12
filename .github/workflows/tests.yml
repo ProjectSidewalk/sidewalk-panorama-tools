@@ -53,6 +53,13 @@ jobs:
       # A torch that cannot import would make test_torch_geometry.py skip, not fail, and the coverage gate would
       # still pass without it: fail here instead.
       - run: python -c "import torch; print(torch.__version__)"
+      # tests/test_mono_depth_torch.py and the measured mono_depth.py (#222 step 3) need torchvision and OpenCV too:
+      # torchvision as the CPU wheel with --no-deps (any other way pulls the GPU packages test_constraints.py
+      # forbids), OpenCV headless from PyPI. huggingface_hub is never installed here: the tests stub it.
+      - run: pip install -c constraints.txt -c constraints-ci.txt --no-deps torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -c constraints-ci.txt opencv-python-headless
+      # As for torch: one that cannot import would turn the wrapper and crop tests into skips behind a green check.
+      - run: python -c "import cv2, torchvision; print(cv2.__version__, torchvision.__version__)"
       # What was installed, in the log.
       - run: pip freeze
       # Bare --cov takes its source and omissions from .coveragerc, so there is one place to change them.
@@ -94,8 +101,14 @@ jobs:
       # carry every pinned dependency version.
       - run: pip install -c constraints.txt -c constraints-ci.txt numpy pytest Pillow requests urllib3 aiohttp backoff filelock typing_extensions sympy networkx jinja2 fsspec
       - run: pip install -c constraints.txt -c constraints-ci.txt --no-deps torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -c "import torch; print(torch.__version__)"
+      # mono_depth (#222 step 3): torchvision the same way as torch, OpenCV headless from PyPI, then an import step so a
+      # broken install fails here instead of skipping tests/test_mono_depth_torch.py.
+      - run: pip install -c constraints.txt -c constraints-ci.txt --no-deps torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -c constraints-ci.txt opencv-python-headless
+      - run: python -c "import cv2, torchvision; print(cv2.__version__, torchvision.__version__)"
       # The package's own tests, so a standard-library call newer than this Python fails here.
-      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py -v
+      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_mono_depth.py tests/test_mono_depth_torch.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py -v
       - name: Build the wheel and import it from a fresh venv
         run: |
           pip wheel --no-deps -w "$RUNNER_TEMP/dist" .
@@ -103,6 +116,7 @@ jobs:
           # Resolved first: unquoted, `*.whl[gsv]` below would be a glob character class (#222 step 2).
           WHL=$(ls "$RUNNER_TEMP"/dist/sidewalk_panorama_tools-*.whl)
           CONSTRAINTS="$PWD/constraints.txt"
+          VENDOR_MANIFEST="$PWD/tests/fixtures/mono_depth/vendor_manifest.json"
           "$RUNNER_TEMP/wheelcheck/bin/pip" install -c "$CONSTRAINTS" "$WHL"
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/wheelcheck/bin/python" -c "
@@ -116,6 +130,31 @@ jobs:
           assert lb.label_uid('seattle-wa', 1) == 'seattle-wa:1'
           print(sidewalk_panorama_tools.__version__, view, tilt is not None, PIL.__version__)
           "
+          # mono_depth (#222 step 3), on the base install: the rule works with no torch, OpenCV or huggingface_hub,
+          # importing it loads none of them nor the vendored tree, and every vendored file and the notice file beside
+          # them is in site-packages with upstream's bytes (vendor_manifest.json), so a file missing from the wheel fails.
+          "$RUNNER_TEMP/wheelcheck/bin/python" -c "
+          import hashlib, json, os, sys
+          import sidewalk_panorama_tools.mono_depth as md
+          assert 'site-packages' in md.__file__, md.__file__
+          heavy = sorted(m for m in sys.modules if m.split('.')[0] in ('torch', 'cv2', 'torchvision', 'huggingface_hub')
+                         or m.startswith('sidewalk_panorama_tools._vendor'))
+          assert not heavy, heavy
+          assert md.crop_half_px(10.0) == 610 and md.crop_box(610, 2048, 2048) == (414, 414, 1634, 1634, False)
+          try:
+              md.DepthEstimator()
+          except ImportError as e:
+              assert '[depth]' in str(e), e
+          else:
+              raise SystemExit('DepthEstimator() ran without torch')
+          manifest = json.load(open(sys.argv[1], encoding='utf-8'))
+          root = os.path.join(os.path.dirname(md.__file__), '_vendor', 'depth_anything_v2')
+          wanted = dict(manifest['files'], **{manifest['notice']['vendored_as']: manifest['notice']})
+          for rel, want in wanted.items():
+              data = open(os.path.join(root, *rel.split('/')), 'rb').read()
+              assert hashlib.sha256(data).hexdigest() == want['sha256'], rel
+          print('mono_depth: rule ok, %d vendored files match' % len(wanted))
+          " "$VENDOR_MANIFEST"
           # The tile fetcher (#222 step 2): without the [gsv] extra its import names the extra; with it, it works.
           "$RUNNER_TEMP/wheelcheck/bin/python" -c "
           try:

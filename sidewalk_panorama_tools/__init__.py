@@ -1,6 +1,6 @@
 """Project Sidewalk panorama geometry, installable (docs/geometry.md).
 
-Seven modules:
+Eight modules:
 
 * :mod:`sidewalk_panorama_tools.geometry` - a perspective (gnomonic) view of a label from its
   equirectangular panorama, with rig-tilt correction. :func:`~sidewalk_panorama_tools.geometry.label_view`
@@ -23,6 +23,10 @@ Seven modules:
   imported here, so the base install needs no network stack.
 * :mod:`sidewalk_panorama_tools.torch_geometry` - optional (the ``[torch]`` extra): the same sampling grid
   built with torch on any device, and the ``grid_sample`` normalization for a wrap-padded pano.
+* :mod:`sidewalk_panorama_tools.mono_depth` - the ``6100 / depth`` crop rule (numpy only; the pixel crop needs
+  OpenCV) and, with the ``[depth]`` extra, :class:`~sidewalk_panorama_tools.mono_depth.DepthEstimator`: Depth
+  Anything V2 metric depth from pinned checkpoints, with upstream's model code vendored in ``_vendor/``. Never
+  imported here.
 
 Usage::
 
@@ -33,4 +37,4 @@ Usage::
     crop = render_view(pano, view, tilt)
 """
 
-__version__ = '1.3.0'
+__version__ = '1.4.0'

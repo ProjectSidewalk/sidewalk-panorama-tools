@@ -51,6 +51,9 @@ PRODUCTION_MODULES = {
     'sidewalk_panorama_tools/store.py',
     # The GSV tile fetcher (#222 step 2): downloaders/gsv.py re-exports and runs it every night.
     'sidewalk_panorama_tools/gsv_tiles.py',
+    # Monocular depth and the 6100 / depth crop rule (#222 step 3). Measured in CI: the gated job installs CPU-only
+    # torch, torchvision and OpenCV for tests/test_mono_depth_torch.py. Its vendored model code is omitted.
+    'sidewalk_panorama_tools/mono_depth.py',
     # Measured in CI: the gated job installs CPU-only torch for its test (constraints-ci.txt, #237).
     'sidewalk_panorama_tools/torch_geometry.py',
     # The store completeness sweep (#239).
@@ -139,6 +142,11 @@ class TestEveryProductionModuleIsMeasured:
         assert is_omitted('flag_panos/json_to_csv.py', patterns)
         assert is_omitted('assets/make_banner.py', patterns)
         assert is_omitted('build/lib/pano_pose.py', patterns)
+        assert is_omitted('sidewalk_panorama_tools/_vendor/depth_anything_v2/dpt.py', patterns)
+        assert not is_omitted('sidewalk_panorama_tools/mono_depth.py', patterns)
+        # OpenCV's phantom config-3.py (see .coveragerc), but never the repo's own config.py.
+        assert is_omitted('config-3.py', patterns) and is_omitted('config-3.12.py', patterns)
+        assert not is_omitted('config.py', patterns)
         assert is_omitted('sidewalk_panorama_tools.egg-info/top_level.txt', patterns)
 
 
