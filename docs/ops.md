@@ -1487,7 +1487,7 @@ the one mistake the freeze cannot show as clearly, `streetlevel` missing because
 **An install that changes a pin `streetlevel` also requires prints a red `ERROR:` block and exits 0.** Since #237,
 moving the pin of `aiohttp`, `requests`, `numpy`, `pillow`, `pyproj`, `scipy`, `pyexiv2` or either converter makes
 pip print `ERROR: pip's dependency resolver does not currently take into account all the packages that are
-installed...`, then `streetlevel 0.12.11 requires cython, which is not installed.` and the same for `protobuf`,
+installed...`, then `streetlevel <version> requires cython, which is not installed.` and the same for `protobuf`,
 `pycryptodome`, `pyequilib`, `pyfrpc`, `pytest` and `pytest-asyncio`, then `Successfully installed`. That is
 expected and not a failed check: those 7 are never imported. **Do not install what it names**; `pyequilib` is the
 first step back to torch. `pip check` exits 1 naming the same seven. The `diff` above is the check that counts.
@@ -1558,9 +1558,13 @@ Two gaps in this loop are known and accepted:
 - **The build of `CoordinatesConverter` is not pinned.** It ships no wheel, so pip builds it at install time with
   the newest `setuptools` on PyPI; the venv itself holds none.
 
-**Changing a dependency** goes the other way: edit `requirements.txt` and `constraints.txt` together (pin the
-version you tested), let CI pass, merge, deploy (the install above picks the pin up), then refresh from the box
-to record what pip actually installed alongside it.
+**Changing a dependency** goes the other way: edit the requirement file (`requirements-nodeps.txt` for
+`streetlevel`, `requirements.txt` for everything else) and `constraints.txt` together (pin the version you
+tested), let CI pass, merge, deploy (the install above picks the pin up), then refresh from the box to record
+what pip actually installed alongside it. The venv is brought up to the new pin, not rebuilt: without `-U` the
+install lines still replace an installed version the pin excludes, and only that package, so the freeze diff then
+prints nothing (rehearsed for `streetlevel` 0.12.11 to 0.13.0 with pip 22.0.2:
+[the report](../reports/2026-11-17-streetlevel-0.13.0.md)).
 
 #237 installs `streetlevel` with `--no-deps` and lists the requirements it imports in `requirements.txt`, which
 drops `torch`, `triton`, `pyequilib` and the `nvidia-*`/`cuda-*` wheels that no production module imports. A fresh
