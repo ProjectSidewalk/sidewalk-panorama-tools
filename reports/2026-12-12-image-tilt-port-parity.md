@@ -79,15 +79,24 @@ port and the study with the real model comes from the pixels the model sees, not
 
 ### The renderer (test 6)
 
-The plan expected `render_view` within one grey level of the study's `cv2.remap`. It is not: over 16 views (four
-frames, four headings each) on the 2048-wide base the two differ by up to **5 grey levels** (mean 0.012 to 0.10 per
-view). The cause is OpenCV's, not the geometry: `cv2.remap`'s `INTER_LINEAR` uses fixed-point weights (1/32 of a pixel),
-so on a sharp edge it departs from exact bilinear sampling. Against an exact float64 bilinear sample of the study's own
-map (`mx`, `my`, transcribed), `cv2.remap` is up to 4.81 grey levels off (mean 0.14 to 0.27), while `render_view` is
-within **0.500026**, i.e. rounding to uint8. So the port reads exactly the source points the study read, and is the
-more exact sampler of the two. Test 6 asserts the exact-sampling bound (0.501) and keeps the cv2 comparison at its
-measured bounds (max 5, mean at most 0.11). What that difference does to the estimate is in the next section: it is
-part of what the live comparison measures.
+The plan expected `render_view` within one grey level of the study's `cv2.remap`. **That holds under OpenCV 5, the
+study's and the capture's version, and not under OpenCV 4, CI's** (corrected after review 1; the first version of this
+section measured only 4.12.0 and blamed `cv2.remap` in general). Over 16 views (four frames, four headings each) on the
+2048-wide base:
+
+| | OpenCV 5.1.0 (study venv, capture) | OpenCV 4.12.0 (CI pin, the Windows test venv) |
+|---|---|---|
+| `render_view` against `cv2.remap`, max | **1** grey level | 5 |
+| same, mean per view | 1e-5 to 2.3e-4 | 0.012 to 0.102 |
+| `cv2.remap` against exact float64 bilinear sampling, max | 0.507 | 4.81 |
+
+OpenCV 4's `INTER_LINEAR` uses fixed-point weights (1/32 of a pixel), so on a sharp edge it departs from exact bilinear
+sampling; OpenCV 5's is exact to rounding. `render_view` matches an exact float64 bilinear sample of the study's own
+map (`mx`, `my`, transcribed) to **0.500026** under either, i.e. rounding to uint8: the port reads exactly the source
+points the study read. Test 6 asserts that exact-sampling bound (0.501), and keeps the cv2 comparison with a bound that
+follows the installed OpenCV: at most 1 grey level (mean at most 0.001) on 5.x, the measured 5 (mean at most 0.11) on
+4.x. The live comparison below ran the study under OpenCV 5.1.0, where the renderers agree to one grey level, so the
+port-to-study differences there are not this effect; they are the size of the study's own run-to-run spread.
 
 ### The port with the real model
 
@@ -102,7 +111,9 @@ part of what the live comparison measures.
 Degrees, against the study's first GPU run. **The port picks the study's frame in all ten runs, near ties included, and
 lands at most 0.036 degrees from the study on the GPU (0.060 on the CPU), inside the 0.102 degree tolerance and inside
 the study's own spread** (0.009 to 0.068 degrees in the table above). The three asserted cases are at most 0.034 on the
-GPU and 0.041 on the CPU. Pass 1 alone agrees to 0.064 degrees or better. Every run used all four views in pass 2, and
+GPU and 0.041 on the CPU. Review 1's own GPU run of the port gave 0.015, 0.009, 0.027, 0.011 and 0.045 degrees on
+the five cases, the same frames; so over two GPU runs the port is 0.007 to 0.045 degrees from the study, the largest
+on t90-d0, a near tie. Pass 1 alone agrees to 0.064 degrees or better. Every run used all four views in pass 2, and
 sigma agrees to 0.006 degrees. The opt-in test (`SIDEWALK_LIVE_TILT_TESTS=1`) passed on this machine against the
 golden file, on the CPU, in a second environment (Python 3.12.10, CPU torch 2.15.0, numpy 2.2.6, Pillow 12.3.0, kornia
 0.9.2, GeoCalib at the pin). It ran with no PNG in the fixture folder, so `case_arrays` rebuilt every input, the base
@@ -119,13 +130,24 @@ GeoCalib's zero-uncertainty answer occurs on real store panoramas is for PR B's 
 ### The native width, and past 90 degrees (recorded, not asserted)
 
 **Native width.** On the pano at its stored 13312 x 6656, the port reduces once by k = 8 and renders from 1664 wide;
-the study samples the full width with `cv2.remap`, unfiltered. Both pick the level frame. The port's estimate is
-0.144 degrees from the study's at native width, and **0.039 degrees from the study's at 2048 wide**; the study moved
-0.115 degrees between its own two widths. So at native width the two differ by more than the tolerance, and the port is
-the one that stays put: a 512-pixel view of a 13312-wide pano covers about 8 source pixels per view pixel, and point
-sampling that aliases where a box reduction does not. This is the renderer departure working as intended
-(`geometry.render_view`'s documented reason for `box_reduce`), not a parity failure, and it is why the parity cases
-run at 2048, where k = 1 and the two renderers sample the same pixels.
+the study samples the full width with `cv2.remap`, unfiltered. In the capture (one run each), both picked the level
+frame, the port 0.144 degrees from the study at native width and 0.039 degrees from the study's 2048 result; the study
+moved 0.115 degrees between its own two widths. **That 0.039 was one run of a near tie, and it does not repeat as
+tightly** (corrected after review 1). The level frame beats (45, 90) at native width by only 0.4 to 1.3%:
+
+| Port, GPU, 13312 wide | Runs | Frame chosen | Gap to second frame | To the study's 2048 result |
+|---|---|---|---|---|
+| review 1 (`native2.py`) | 7 | level 6, (45, 90) 1 | 0.2 to 1.3% | 0.045 to 0.061 (level); **0.149** ((45, 90)) |
+| fix round, same script | 6 | level 6 | 0.43 to 1.25% | 0.040 to 0.055 |
+| for comparison: port, GPU, 2048 wide | 6 | level 6 | 0.85 to 4.35% | 0.009 to 0.026 |
+
+So over 13 native-width runs the port lands 0.040 to 0.061 degrees from the study's 2048 estimate when it picks the
+level frame, and 0.149 degrees (over the 0.102 tolerance) the one time it picked the other. Box-reducing first does keep
+the port nearer the 2048 answer than the study's own unfiltered native run (0.115), as `render_view`'s reason for
+`box_reduce` predicts, but the frame search's near tie dominates the repeat spread. This is the study's algorithm, not a
+port defect, and it matters for PR B: **a near-level pano is a near tie, so its estimate repeats to about 0.15 degrees,
+not 0.04.** The 2048-wide base is itself a near tie whose gap moves between runs (0.85 to 4.35% above; 3.4% in the
+capture), which is why the near-tie rule leaves it out of the opt-in test.
 
 **Past 90 degrees** (one scene; a first look, not an answer). Rotated 120, 150 and 180 degrees, both the study and the
 port return the antipode of the true up to within 1.07 degrees (178.93 degrees from it): GeoCalib reads the scene's
@@ -175,14 +197,23 @@ decode). `manifest.json` lists every committed fixture with its size and sha256.
 ## Departures from the study
 
 - **The renderer** (above): `geometry.render_view` from one `box_reduce`, not `cv2.remap` at full width. At 2048 wide
-  k = 1, so the reduction is a no-op on the golden cases; the native-width run above is where it matters.
+  k = 1, so the reduction is a no-op on the golden cases; the native-width runs above are where it matters.
+  `box_reduce` rounds the reduced pano to uint8 and `render_view` rounds again after sampling, so this path rounds twice
+  where `render_view`'s own k > 1 path reduces in float and rounds once (a difference of at most about one grey level;
+  the reduction rule and k are the package's).
+- **Two surviving views that disagree** (J4 path only, added after review 1). With two views the medoid's summed angles
+  tie exactly, and the study took whichever rounded lower, so rotating both views could change which one came back (18
+  of 2,000 pairs in review 1's check). A tie (within 1e-4 degrees) now goes to the lower sigma, then to the first view.
+  The study always had four views, where an exact tie does not arise; the replay of the golden cases is unchanged.
 - **Failed model calls (J4, provisional).** The study had none of this handling. A view whose sigma is exactly 0
   (GeoCalib's answer when its eigenvalue step fails, which the study then weighted highest) or not finite counts as 90
   degrees; a view whose up is not finite or zero is left out of the combination but its sigma still counts in the frame
   score; a frame whose call raises is dropped (`frame_raised`); a frame with no usable view, or whose views cancel
   (antipodal ups, no mean), is dropped (`frame_empty`). That last rule is my reading of the plan's "drops a frame",
   extended to the no-mean case; the plan did not name it. No frame left, or any failure in pass 2, raises
-  `TiltEstimationError`. Because none of these fired on the golden cases, they cannot account for any difference
+  `TiltEstimationError`; since review 1 the first frame's error is chained to it and named in its message, so a
+  systematic fault (a tensor on the wrong device, out of memory, outputs of the wrong shape) is not read as "this pano
+  has no estimate". Because none of these fired on the golden cases, they cannot account for any difference
   measured here.
 - **One guard not carried over.** The study's `combine_ups` has a "nothing kept" fallback after the medoid test. Once
   non-finite ups are dropped, the medoid is always within its own tolerance, so that branch cannot run. The loop's own
@@ -258,9 +289,11 @@ step of the study's tensor conversion or one refusal, and nothing else in the su
 - **The plan said an 8192-wide pano reduces by k = 4. It is 5**: `View(0, 0, 90, 512, 512).reduction_factor(8192)`
   returns 5 (2048 gives 1, 5760 3, 13312 8, 16384 10). Test 7 asserts the measured value; the plan's figure was a
   hand estimate.
-- **Test 6 as planned could not pass** (the renderer section above). I first read the 3 to 5 grey-level differences as
-  a possible geometry error, and checked against an exact sample of the study's map before changing the test; the
-  geometry agrees to rounding.
+- **Test 6 as planned could not pass in the test venv, and I blamed the wrong thing** (the renderer section above). I
+  checked the 3 to 5 grey-level differences against an exact sample of the study's map, found the geometry agrees to
+  rounding, and put the rest down to `cv2.remap`'s fixed-point weights. True only of OpenCV 4: the venv I measured in
+  had 4.12.0, while the study and the capture ran 5.1.0, where the plan's one-grey-level bound holds. Review 1 found
+  it; the cv2 bound now follows the OpenCV version.
 - **The fixture images came to 11.8 MB**, over the 10 MB line the brief set, so they were held back pending a decision
   (below, "Fixtures"). The opt-in test was then run with no PNG present, and `case_arrays` rebuilt every input to the
   golden sha256 under a different numpy and Pillow, which settled it: only the base is committed.
@@ -279,6 +312,13 @@ step of the study's tensor conversion or one refusal, and nothing else in the su
   GeoCalib at the pin with `--no-deps`): 5 passed. The study's venv was left as it was.
 - **The first golden case is a near tie.** The base scene's level frame wins by 3.4%, so the most ordinary case, an
   untilted pano, is not asserted in the opt-in test. It is still replayed in test 5.
+
+- **Review 1 found two faults in the wrapper and the loop, fixed in the fix round:** a pass-1 failure in every frame
+  raised with no cause (reproduced with a fake and, by the reviewer, on the GPU with the focal prior left on the CPU),
+  and a bad checkpoint download stayed at the cache path, upstream's own by default, so every later call failed the
+  same way. The download now lands under a temporary name and is renamed into place only once it verifies. Its
+  mutation pass also left seven mutants alive (one or three rejection rounds, the frame score over finite-up views only,
+  a zero up kept, the batch or focal prior left on the CPU, an empty pano accepted); each now has a test that kills it.
 
 ## What changed
 

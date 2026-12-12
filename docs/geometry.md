@@ -575,7 +575,8 @@ est.up_rfu, est.tilt_deg, est.direction_deg, est.sigma_deg, est.views_used
 **What it does.** Four square views, 512 px and 90 degrees, at headings 0, 90, 180 and 270, rendered by
 `geometry.render_view` from the pano box-reduced once by `geometry.View(0, 0, 90, 512, 512).reduction_factor(W)`
 (k = 1, 3, 5, 8, 10 at widths 2048, 5760, 8192, 13312, 16384). GeoCalib gives each view's up and its roll and pitch
-uncertainty, with the focal length fixed to the views' 256 px; the four are combined by an inverse-variance mean that
+uncertainty, with the focal length fixed to the views' 256 px. (`box_reduce` rounds the reduced pano to uint8 and the
+view rounds again, where `render_view`'s own k > 1 path rounds once; at most about a grey level.) The four are combined by an inverse-variance mean that
 starts at the medoid view, drops views more than 3 sigma off (sigma floored at 2 degrees for that test), and inflates
 the sigma by the reduced chi-square when the views disagree (`combine_ups`). GeoCalib, like most upright models, reads
 a scene turned 90 or 180 degrees as nearly upright, so pass 1 measures the pano in nine candidate frames (level, 45
@@ -599,10 +600,13 @@ twisted 45 degrees at the 90 degree candidates, and the model sees different vie
   commit, weights sha256, estimator revision, package and torch versions, device).
 
 **When the model fails.** A view whose sigma is exactly 0 (GeoCalib returns 0 when its eigenvalue step fails; the study
-then gave that view the most weight) or not finite counts as 90 degrees; a view whose up is not finite is left out; a
-frame whose call raises, or that has no finite view, is dropped. No surviving frame, or any failure in pass 2, raises
-`TiltEstimationError`. These are departures from the study, which had no such handling; none fired on the parity
-inputs.
+then gave that view the most weight) or not finite counts as 90 degrees; a view whose up is not finite (or zero) is left
+out of the combination, though its sigma still counts in the frame's score; a frame whose call raises, that has no
+usable view, or whose views cancel (opposite ups, no mean) is dropped. With two views left their medoid is a tie, which
+goes to the lower sigma. No surviving frame, or any failure in pass 2, raises `TiltEstimationError`, with the model's
+first error chained to it and named in the message, so a systematic fault (a tensor on the wrong device, out of memory)
+is not read as "no estimate". These are departures from the study, which had no such handling; none fired on the
+parity inputs.
 
 **Your own model.** `estimate_tilt(pano, calibrate)` is the numpy core, with the model as one function:
 `calibrate(views)` takes a (4, 512, 512, 3) uint8 RGB batch and returns up in GeoCalib's camera frame (right, down,
@@ -631,7 +635,10 @@ into `<torch.hub.get_dir()>/geocalib/pinhole.tar`, the file GeoCalib's own loade
 GeoCalib before reuses its copy. `cache_dir=` moves it. `TiltEstimator(checkpoint=path)` takes a pre-staged copy (a
 cluster compute node may have no network) and makes no network call. Either way the size and sha256 are checked before
 GeoCalib loads the file, every time, and no argument skips it; GeoCalib is never asked for its own `"pinhole"`
-download, which nothing verifies. A file that is not the pin raises `CheckpointMismatchError` (a `ValueError`).
+download, which nothing verifies. A download is written under a temporary name beside the cache file and renamed into
+place only once it verifies, so a bad or interrupted download leaves nothing behind. A file that is not the pin raises
+`CheckpointMismatchError` (a `ValueError`); a bad file already in the cache is reported with its path and the remedy
+(delete it, call again), never deleted.
 
 **What it costs.** On an RTX 3070 about 9 to 10 s per pano at 2048 wide and 11 s at 13312 wide (the reduction and the
 40 renders are numpy, on the CPU); on the CPU alone about 45 s at 2048
@@ -639,7 +646,7 @@ download, which nothing verifies. A file that is not the pin raises `CheckpointM
 
 **What is and is not validated.** The port reproduces the study: the study's own GeoCalib outputs, replayed call by
 call, give its estimates to 1e-9 (test 5, in CI); and with the real model, on the sample pano and four rotations of it
-(10, 45, 81 and 90 degrees), the port picks the study's frame every time and lands within 0.036 degrees of its estimate (the tolerance, twice the study's own spread, is 0.102)
+(10, 45, 81 and 90 degrees), the port picks the study's frame every time and lands 0.007 to 0.045 degrees from its estimate over two GPU runs (the tolerance, twice the study's own spread, is 0.102). A near-level pano is a near tie in the frame search, so its estimate repeats to about 0.15 degrees, not 0.04 (13 runs at native width, [the report](../reports/2026-12-12-image-tilt-port-parity.md#the-native-width-and-past-90-degrees-recorded-not-asserted))
 ([the report](../reports/2026-12-12-image-tilt-port-parity.md)). The study itself is the accuracy evidence: its
 synthetic set was one rig's panoramas (Laurens), and its rated sample 100 cards. Not validated: tilts past 90 degrees
 (on the one scene tried, an upside-down pano came back as the antipode of its true up, with an ordinary sigma;
