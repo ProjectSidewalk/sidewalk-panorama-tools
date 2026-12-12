@@ -830,6 +830,38 @@ class TestFailures:
             if was:
                 gc.enable()
 
+    def test_an_error_raised_while_handling_another_frees_both_calls_locals(self):
+        # A model that catches its own error and raises another (as wrappers do) leaves the first in __context__,
+        # whose traceback reaches frames the second's does not.
+        refs, held, inner = [], [], Scripted([level_call(2.0)] * 8 + [level_call()])
+
+        class Big:
+            pass
+
+        def deepest():
+            big = Big()
+            refs.append(weakref.ref(big))
+            raise ValueError('inner')
+
+        def calibrate(views):
+            if any(r() is not None for r in refs):
+                held.append(len(refs))
+            if not refs:
+                try:
+                    deepest()
+                except ValueError:
+                    raise RuntimeError('wrapped')
+            return inner(views)
+
+        was = gc.isenabled()
+        gc.disable()
+        try:
+            est = it.estimate_tilt(small_pano(), calibrate)
+            assert est.failures['frame_raised'] == 1 and held == [] and refs[0]() is None
+        finally:
+            if was:
+                gc.enable()
+
     def test_a_kept_error_does_not_hold_the_pano_past_the_return(self):
         # The kept error's traceback runs through estimate_tilt's own frame, and that frame holds the kept error:
         # a cycle that, with the collector off, would keep the frame's locals (the pano among them) after the return.
