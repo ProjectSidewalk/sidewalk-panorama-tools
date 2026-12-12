@@ -796,6 +796,12 @@ class TestFailures:
     def test_the_error_is_a_runtime_error(self):
         assert issubclass(it.TiltEstimationError, RuntimeError)
 
+    def test_an_estimate_pickles(self):
+        # PR B's sweep may hand estimates between processes; failures and model stay plain dicts for that.
+        import pickle
+        est = it.estimate_tilt(small_pano(), Scripted([level_call()] * 10), model={'k': 'v'})
+        assert pickle.loads(pickle.dumps(est)) == est
+
     def test_a_clean_run_counts_nothing(self):
         est = it.estimate_tilt(small_pano(), Scripted([level_call()] * 10))
         assert est.failures == {'zero_sigma': 0, 'nonfinite_sigma': 0, 'nonfinite_up': 0, 'frame_raised': 0,

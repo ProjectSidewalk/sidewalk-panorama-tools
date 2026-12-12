@@ -216,7 +216,7 @@ class TestCheckpoint:
         monkeypatch.setattr(torch.hub, 'download_url_to_file', download)
         cache = tmp_path / 'cache'
         est = it.TiltEstimator(cache_dir=str(cache), device='cpu')
-        assert calls == [(it.WEIGHTS_URL, str(cache / 'pinhole.tar'))]
+        assert len(calls) == 1 and calls[0][0] == it.WEIGHTS_URL       # to a temporary name, then renamed (below)
         assert stub.built[-1].weights == str(cache / 'pinhole.tar')
         it.TiltEstimator(cache_dir=str(cache), device='cpu')            # cached: no second download
         assert len(calls) == 1 and est is not None
