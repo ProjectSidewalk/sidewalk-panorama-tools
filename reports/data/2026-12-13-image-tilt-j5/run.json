@@ -1,0 +1,22 @@
+{
+ "cards": 100,
+ "device": "cuda",
+ "estimate_seconds": 1002.76,
+ "gpu": "NVIDIA GeForce RTX 3070",
+ "model": {
+  "device": "cuda",
+  "estimator_revision": "sidewalk-panorama-tools/image_tilt/1",
+  "geocalib_commit": "1dedb29f94fc11b896c5f572005978aeebccd67f",
+  "package_version": "1.5.0",
+  "study_commit": "e959f9a8d71f84ddbe84d58749e171a8624a395f",
+  "torch": "2.14.1+cu126",
+  "weights_sha256": "86d6aeacd8bbd974c59ce39f61854e00d36911c732ad89be471476fd708722ac",
+  "weights_url": "https://github.com/cvg/GeoCalib/releases/download/v1.0/geocalib-pinhole.tar"
+ },
+ "model_load_seconds": 7.31,
+ "numpy": "2.5.4",
+ "pano_dir_basename": "pano",
+ "pillow": "13.0.0",
+ "python": "3.12.10",
+ "sha256_file": "panos_sha256.csv"
+}

@@ -1,0 +1,138 @@
+{
+ "cards": 100,
+ "diff": {
+  "largest": [
+   {
+    "pano_id": "1844421542956532",
+    "port_tilt_deg": 0.298006,
+    "study_tilt_deg": 0.814,
+    "tilt_abs_deg": 0.515994,
+    "verdict": "fine"
+   },
+   {
+    "pano_id": "1213572269953123",
+    "port_tilt_deg": 9.60169,
+    "study_tilt_deg": 9.982,
+    "tilt_abs_deg": 0.3803099999999997,
+    "verdict": "fine"
+   },
+   {
+    "pano_id": "1080980655645524",
+    "port_tilt_deg": 4.655692,
+    "study_tilt_deg": 4.914,
+    "tilt_abs_deg": 0.25830799999999954,
+    "verdict": "fine"
+   },
+   {
+    "pano_id": "880648846858599",
+    "port_tilt_deg": 26.576083,
+    "study_tilt_deg": 26.812,
+    "tilt_abs_deg": 0.2359170000000006,
+    "verdict": "cant_tell"
+   },
+   {
+    "pano_id": "902222221305883",
+    "port_tilt_deg": 5.143197,
+    "study_tilt_deg": 5.356,
+    "tilt_abs_deg": 0.21280300000000008,
+    "verdict": "fine"
+   }
+  ],
+  "over_study_repeat": 4,
+  "over_study_tolerance": 17,
+  "tilt_abs": {
+   "max": 0.515994,
+   "mean": 0.05843498999999991,
+   "median": 0.029105499999999562,
+   "n": 100,
+   "p90": 0.1470669
+  },
+  "tilt_signed_mean": -0.009333250000000026,
+  "up_angle": {
+   "max": 0.9502851090644451,
+   "mean": 0.09078012317783335,
+   "median": 0.055615691178819676,
+   "n": 100,
+   "p90": 0.21449011446927405
+  }
+ },
+ "flips": [
+  {
+   "pano_id": "9209845839061175",
+   "port_from_threshold_deg": 0.07403399999999927,
+   "port_tilt_deg": 7.804034,
+   "study_from_threshold_deg": 0.0,
+   "study_tilt_deg": 7.73,
+   "verdict": "fine"
+  }
+ ],
+ "margins": {
+  "port": {
+   "fine_largest_deg": [
+    9.60169,
+    9.156434,
+    7.804034,
+    7.290062
+   ],
+   "tilted_min_deg": 8.86794
+  },
+  "study": {
+   "fine_largest_deg": [
+    9.982,
+    9.183,
+    7.73,
+    7.193
+   ],
+   "tilted_min_deg": 8.851
+  }
+ },
+ "near_threshold": [
+  {
+   "pano_id": "9209845839061175",
+   "port_tilt_deg": 7.804034,
+   "study_tilt_deg": 7.73,
+   "verdict": "fine"
+  },
+  {
+   "pano_id": "940326754416632",
+   "port_tilt_deg": 7.290062,
+   "study_tilt_deg": 7.193,
+   "verdict": "fine"
+  },
+  {
+   "pano_id": "386668255941263",
+   "port_tilt_deg": 6.761314,
+   "study_tilt_deg": 6.749,
+   "verdict": "fine"
+  }
+ ],
+ "no_estimate": [],
+ "port": {
+  "cant_tell_flagged": 3,
+  "cant_tell_n": 3,
+  "fine_left": 89,
+  "fine_n": 92,
+  "tilted_flagged": 5,
+  "tilted_n": 5,
+  "unrated": 0
+ },
+ "port_failures": [],
+ "port_matches_section_8": false,
+ "section_8": {
+  "fine_left": 90,
+  "fine_n": 92,
+  "tilted_flagged": 5,
+  "tilted_n": 5
+ },
+ "study": {
+  "cant_tell_flagged": 3,
+  "cant_tell_n": 3,
+  "fine_left": 90,
+  "fine_n": 92,
+  "tilted_flagged": 5,
+  "tilted_n": 5,
+  "unrated": 0
+ },
+ "study_matches_section_8": true,
+ "threshold_deg": 7.73
+}
