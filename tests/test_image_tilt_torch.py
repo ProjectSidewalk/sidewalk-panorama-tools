@@ -293,7 +293,7 @@ class TestCheckpoint:
 
     def test_a_cold_download_is_hashed_once(self, tmp_path, monkeypatch, stub):
         # Review 2 of PR 271, G4: the temporary file is verified before the rename, so hashing the renamed file again
-        # re-read 116 MB to learn nothing (TiltEstimator verifies once more on load in any case).
+        # re-read 116 MB to learn nothing. TiltEstimator does not hash it again: fetch_checkpoint's check is the one.
         data = b'stand-in weights'
         pin_file(tmp_path, monkeypatch, data, name='elsewhere')
         hashed, real = [], it._sha256

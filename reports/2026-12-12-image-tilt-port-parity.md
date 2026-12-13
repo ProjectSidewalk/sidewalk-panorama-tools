@@ -291,13 +291,16 @@ decode). `manifest.json` lists every committed fixture with its size and sha256.
   score; a frame whose call raises is dropped (`frame_raised`); a frame with no usable view, or whose views cancel
   (antipodal ups, no mean), is dropped (`frame_empty`). That last rule is my reading of the plan's "drops a frame",
   extended to the no-mean case; the plan did not name it. No frame left, or any failure in pass 2, raises
-  `TiltEstimationError`; since review 1 the first raised error (or, if no call raised, the first empty frame) is
-  chained to it and named in its message, so a systematic fault (a tensor on the wrong device, out of memory, outputs
+  `TiltEstimationError`. With no frame left, since review 1, pass 1's first raised error (or, if no call raised, the
+  first empty frame) is chained to it and named in its message (a pass-2 failure is chained to its own error), so a systematic fault (a tensor on the wrong device, out of memory, outputs
   of the wrong shape) is not read as "this pano has no estimate". Since review 2 the kept error's frames are cleared:
   keeping it whole kept the failed call's locals, so a 1 GiB CUDA tensor allocated in a failing call stayed allocated
   through the other nine calls and after the return (1, 2 and 3 GiB after three estimates in a row, review 2's script,
-  reproduced here on the GPU; 0 throughout after the fix). Because none of these fired on the golden cases, they cannot account for any difference
-  measured here.
+  reproduced here on the GPU; 0 throughout after the fix). After the closing check, the "no frame left" exit also
+  unbinds the kept errors in a `finally`: bound, the raised error's chain held the caller's pano through a cycle until
+  a collection (the closing check measured 37 of 40 failing 5760-wide panos alive at once, 1,841 MB, under Python 3.12; its probe
+  here under Python 3.11 gave 40 of 40, 1,991 MB, at cbad2b3, and 0 after the fix).
+  Because none of these fired on the golden cases, they cannot account for any difference measured here.
 - **One guard not carried over.** The study's `combine_ups` has a "nothing kept" fallback after the medoid test. Once
   non-finite ups are dropped, the medoid is always within its own tolerance, so that branch cannot run. The loop's own
   break (a re-centred mean that keeps nothing) is kept; it fires only when the views are opposite. 200,000 random trials

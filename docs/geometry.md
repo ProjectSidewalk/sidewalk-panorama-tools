@@ -604,11 +604,12 @@ then gave that view the most weight) or not finite counts as 90 degrees; a view 
 out of the combination, though its sigma still counts in the frame's score; a frame whose call raises, that has no
 usable view, or whose views cancel (opposite ups, no mean) is dropped. With exactly two views left their medoid is
 always a tie, and the start is the one with the lower sigma; three or four views are combined exactly as the study
-did. No surviving frame, or any failure in pass 2, raises `TiltEstimationError`, with the model's first raised error
-(or, if no call raised, the first empty frame) chained to it and named in the message, so a systematic fault (a tensor
-on the wrong device, out of memory) is not read as "no estimate". The kept error's frames are cleared, so a failed
-call's tensors are freed at once, not held through the remaining frames. These are departures from the study, which had no such handling; none fired on the
-parity inputs.
+did. No surviving frame raises `TiltEstimationError` with pass 1's first raised error (or, if no call raised, the
+first empty frame) chained to it and named in the message, so a systematic fault (a tensor on the wrong device, out of
+memory) is not read as "no estimate"; a failure in pass 2 raises it chained to pass 2's own error. The kept error's
+frames are cleared, so a failed call's tensors are freed at once, not held through the remaining frames, and neither
+exit keeps the caller's pano alive once the error is dropped. These are departures from the study, which had no such
+handling; none fired on the parity inputs.
 
 **Your own model.** `estimate_tilt(pano, calibrate)` is the numpy core, with the model as one function:
 `calibrate(views)` takes a (4, 512, 512, 3) uint8 RGB batch and returns up in GeoCalib's camera frame (right, down,
