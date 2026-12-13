@@ -891,6 +891,50 @@ class TestFailures:
             if was:
                 gc.enable()
 
+    def test_the_pano_is_freed_once_the_error_is_dropped_when_every_frame_fails(self):
+        # The closing check of PR 271: on the "no candidate frame" exit the kept errors stayed bound in estimate_tilt's
+        # frame, so error -> traceback -> frame -> error was a cycle that held the caller's pano until a collection
+        # (37 of 40 failing panos alive at once, 1,841 MB at 5760 wide). With the collector off, nothing may hold it
+        # once the caller drops the error.
+        calibrate, refs, _ = self.leaky_calibrate([None] * 9, fail_at=set(range(9)))
+        pano = small_pano()
+        ref = weakref.ref(pano)
+        was = gc.isenabled()
+        gc.disable()
+        try:
+            with pytest.raises(it.TiltEstimationError) as e:
+                it.estimate_tilt(pano, calibrate)
+            assert isinstance(e.value.__cause__, RuntimeError)      # still chained to the model's error
+            del pano, e
+            assert ref() is None
+        finally:
+            if was:
+                gc.enable()
+
+    def test_the_pano_is_freed_once_a_pass_2_error_is_dropped(self):
+        # The pass-2 exit raises from inside its handler, whose name Python unbinds on the way out: no cycle there.
+        # The model raises a fresh error, as a real one does: Scripted keeps the instances it raises, and an error
+        # kept by the calibrate (which estimate_tilt's frame holds) makes a cycle of its own.
+        inner = Scripted([level_call(2.0)] * 9)
+
+        def calibrate(views):
+            if inner.calls == 9:
+                raise RuntimeError('pass 2 fault')
+            return inner(views)
+
+        pano = small_pano()
+        ref = weakref.ref(pano)
+        was = gc.isenabled()
+        gc.disable()
+        try:
+            with pytest.raises(it.TiltEstimationError, match='pass 2') as e:
+                it.estimate_tilt(pano, calibrate)
+            del pano, e
+            assert ref() is None
+        finally:
+            if was:
+                gc.enable()
+
     def test_wrong_shapes_in_every_frame_are_named(self):
         bad = (np.zeros((3, 3)), np.ones(4), np.ones(4))
         with pytest.raises(it.TiltEstimationError, match='ValueError: calibrate returned shapes') as e:
