@@ -173,6 +173,29 @@ class TestCards:
 # The committed run
 # ---------------------------------------------------------------------------------------------------------------------
 
+def assert_close(got, want, path='summary'):
+    """Equal structure and values, floats to a relative 1e-9."""
+    if isinstance(want, dict):
+        assert isinstance(got, dict) and sorted(got) == sorted(want), path
+        for k in want:
+            assert_close(got[k], want[k], '%s.%s' % (path, k))
+    elif isinstance(want, list):
+        assert isinstance(got, list) and len(got) == len(want), path
+        for i, (g, w) in enumerate(zip(got, want)):
+            assert_close(g, w, '%s[%d]' % (path, i))
+    elif isinstance(want, float) and not isinstance(want, bool):
+        assert got == pytest.approx(want, rel=1e-9, abs=1e-12), path
+    else:
+        assert got == want, path
+
+
+def test_assert_close_sees_a_real_difference():
+    assert_close({'a': [1.0, {'b': 2}]}, {'a': [1.0 + 1e-13, {'b': 2}]})
+    for bad in ({'a': [1.001, {'b': 2}]}, {'a': [1.0, {'b': 3}]}, {'a': [1.0]}, {'c': 1}):
+        with pytest.raises(AssertionError):
+            assert_close(bad, {'a': [1.0, {'b': 2}]})
+
+
 @pytest.fixture(scope='module')
 def summary():
     with open(os.path.join(DATA, 'score.json'), encoding='utf-8') as f:
@@ -192,7 +215,9 @@ class TestTheCommittedRun:
             verdicts = json.load(f)['verdicts']
         again = j5.score(j5.read_port(os.path.join(DATA, 'port-estimates.csv')),
                          j5.read_study(os.path.join(DATA, 'estimates_2026-12-12.csv')), verdicts)
-        assert json.loads(json.dumps(again)) == summary
+        # Close, not equal: arccos and percentiles differ in the last bits between Windows and Linux numpy (the first CI
+        # run of this test failed on the up-vector p90 at the 12th significant digit).
+        assert_close(json.loads(json.dumps(again)), summary)
 
     def test_one_row_per_card_of_the_sheet(self):
         with open(os.path.join(DATA, 'port-estimates.csv'), newline='', encoding='utf-8') as f:
