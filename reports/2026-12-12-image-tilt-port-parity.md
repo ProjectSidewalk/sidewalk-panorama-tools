@@ -298,6 +298,16 @@ tests, no survivors.** The new ones are thin by design (one or two tests each, R
 are killed only by four four-view sets found by searching 200,000 random sets, since one or three rounds change the
 kept set in 82 and 1 of them.
 
+**Fix round 2 (after review 2).** Review 2's 16 mutants left five alive: two equivalent (the download's second hash,
+which this round removes, and the first error taken from frame 0 only), and three on the 1e-4 degree tie window (widened
+to 0.01 and 0.5 degrees, and restricted to two views). The window is gone: the rule now applies to exactly two views,
+so those three no longer exist as written. The pass was re-run at 61800d8 with the 40 above (F1, F2, F5 and F6
+rewritten for the new code) and ten for this round: G1 an empty frame named over a raised error, G1b a falsy first
+error replaced, G2a the kept error not cleared, G2b its chain not cleared, G2c the kept errors not dropped after pass 1,
+G2d the raised error kept whole, R22a the two-view rule at every view count, G3a a lost rename always raising, G3b a
+lost rename used unverified, G4 the download hashed twice. **50 mutants, 425 tests, no survivors.** Tests failing per new mutant: G1 1, G1b 1,
+G2a 3, G2b 1, G2c 1, G2d 3, R22a 18, G3a 2, G3b 1, G4 1; the rewritten F1 5, F2 2, F5 1, F6 1.
+
 The thin ones are the wrapper's (M16, M17, X2, X3, X7: one test each), which is what those tests are for: each pins one
 step of the study's tensor conversion or one refusal, and nothing else in the suite sees it.
 
