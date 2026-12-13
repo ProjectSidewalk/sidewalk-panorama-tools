@@ -39,9 +39,10 @@ highest weight) or not finite counts as 90 degrees; a view whose up is not finit
 combination, though its sigma still counts in the frame's score; a frame whose call raises, has no usable view, or
 whose views cancel (opposite ups, no mean) is dropped; with exactly two views left, whose summed angles always tie,
 the start is the one with the lower sigma (three or four views are the study's); no surviving frame, or any failure in
-pass 2, raises :class:`TiltEstimationError`, chained to the model's first raised error (or, if no call raised, the
-first empty frame) and naming it. A kept error's frames are cleared, so a failed call's locals (a GPU tensor, say) are
-freed at once rather than at the next garbage collection. ``TiltEstimate.failures`` counts each.
+pass 2, raises :class:`TiltEstimationError`, chained to the model's first raised error in pass 1 (or, if no call
+raised, the first empty frame), or to pass 2's own error, and naming it. A kept error's frames are cleared, so a
+failed call's locals (a GPU tensor, say) are freed at once rather than at the next garbage collection, and neither
+exit leaves a kept error bound where it would hold the caller's pano. ``TiltEstimate.failures`` counts each.
 
 There is no threshold here: whether 8 or 10 degrees is "tilted" waits for a larger tilted sample.
 
@@ -395,10 +396,16 @@ def estimate_tilt(pano, calibrate, *, model=None):
         # frame the same way: name the first one and chain it, so it is not read as "this pano has no estimate". A
         # raised error is the model's own and says more than an empty frame, so it wins (review 2 of PR 271, G1).
         first = first_raised if first_raised is not None else first_empty
-        raise TiltEstimationError('no candidate frame gave an estimate (failures: %r); the first: %s: %s'
-                                  % (failures, type(first).__name__, first)) from first
-    # Not needed past here, and each one's traceback runs through this frame, which holds it: a cycle that would keep
-    # this frame's locals (the pano among them) alive after the return until a garbage collection.
+        try:
+            raise TiltEstimationError('no candidate frame gave an estimate (failures: %r); the first: %s: %s'
+                                      % (failures, type(first).__name__, first)) from first
+        finally:
+            # The raised error chains `first`, whose traceback runs through this frame; left bound here, it would
+            # close a cycle that holds this frame's locals (the caller's pano among them) until a garbage
+            # collection (closing check of PR 271).
+            first = first_raised = first_empty = None
+    # Not needed past here, and each one's traceback runs through this frame, which holds it: the same cycle on the
+    # way out of a successful estimate.
     first_raised = first_empty = None
     _, up1, sigma1, used1, i1 = best
     G = rotation_taking(LEVEL_UP_RFU, up1)

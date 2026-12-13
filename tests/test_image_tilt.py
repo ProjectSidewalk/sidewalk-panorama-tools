@@ -911,6 +911,21 @@ class TestFailures:
             if was:
                 gc.enable()
 
+    def test_the_pano_is_freed_once_the_error_is_dropped_when_every_frame_is_empty(self):
+        nan = ([np.full(3, np.nan)] * 4, [0.01] * 4, [0.01] * 4)
+        pano = small_pano()
+        ref = weakref.ref(pano)
+        was = gc.isenabled()
+        gc.disable()
+        try:
+            with pytest.raises(it.TiltEstimationError, match='no view of this frame') as e:
+                it.estimate_tilt(pano, Scripted([nan] * 9))
+            del pano, e
+            assert ref() is None
+        finally:
+            if was:
+                gc.enable()
+
     def test_the_pano_is_freed_once_a_pass_2_error_is_dropped(self):
         # The pass-2 exit raises from inside its handler, whose name Python unbinds on the way out: no cycle there.
         # The model raises a fresh error, as a real one does: Scripted keeps the instances it raises, and an error
