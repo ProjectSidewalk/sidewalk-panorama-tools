@@ -395,6 +395,9 @@ step of the study's tensor conversion or one refusal, and nothing else in the su
 - **J5's first launch stopped before any card was used**: the guard that refuses to write inside the panorama
   directory compared a `C:` path with a `D:` one, and `os.path.commonpath` raises on two drives. It now treats another
   drive as outside (a test pins it). No model call had been made; the second launch is the only run.
+- **J5's committed-run test first compared the recomputed summary bit for bit**, and CI (Linux) failed it: the
+  up-vector p90 differs from Windows in the 12th significant digit. It now compares to a relative 1e-9, the same
+  lesson as the transcription test before review 1.
 - **The plan said an 8192-wide pano reduces by k = 4. It is 5**: `View(0, 0, 90, 512, 512).reduction_factor(8192)`
   returns 5 (2048 gives 1, 5760 3, 13312 8, 16384 10). Test 7 asserts the measured value; the plan's figure was a
   hand estimate.
