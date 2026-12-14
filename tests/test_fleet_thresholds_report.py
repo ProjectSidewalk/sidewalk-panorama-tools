@@ -66,6 +66,16 @@ class TestTheReducer:
         assert ft.raise_seconds(old) is None, 'a pre-#178 line has no duration, never 0'
         assert len(ft.split_image_runs([new, old, final(0, 0, 2, 0)])[0]['raise_ids']) == 2
 
+    def test_a_log_that_turns_stamped_partway_reads_as_an_unstamped_one(self):
+        """#267 stamps scrape.log's lines from its deploy on; a file appended across it holds both shapes."""
+        old = [raise_line('A'), FRAME, raise_line('CAoSx', 'cbk probe answered 400, not 200') + ' (after 12.3 s)',
+               final(0, 0, 3, 5)]
+        stamped = ['2026-12-08 01:30:04.277106-08:00 ' + line for line in old]
+        before, after = ft.split_image_runs(old + stamped)
+        for run in (before, after):
+            run['frame'] = [(f['pano_id'], f['kind']) for f in run['frame']]    # `line` is the raw text
+        assert before == after and after['raise_seconds'] == [None, 12.3]
+
     def test_a_runs_logged_durations_feed_the_budget_arm_and_unlogged_lines_are_counted(self):
         """#229 review: raise_seconds is the measurement, not decoration. A run whose every raise logged its
         duration is judged on the logged mean; one with a line from before the deploy keeps the upper bound."""
