@@ -166,7 +166,7 @@ Everything lives under the storage root, with two-char pano-id prefix sharding:
 | `pano_id_log.csv` | Per-pano image ledger: `pano_id,downloaded,fetched_at`; two-field rows predate #129 (committed 2026-09-10, on the production store from 2026-09-17) and are never backfilled, and a `skipped` verdict (file already on disk, source never contacted) writes a **blank** stamp rather than laundering an unknown fetch time into today's - blank and absent both mean unknown. `progress_check` accepts **both** widths - a bare `len(row) != 2` silently parses a timestamped ledger as EMPTY. The stamp is last so the verdict stays in column 2; an end-anchored `grep ',0$'` no longer matches a `0` row. Unparseable: the image phase sits out (#203) |
 | `depth_log.csv` | Per-pano depth ledger: `pano_id,saved\|unavailable`. An unparseable ledger (a field over `csv.field_size_limit()`) sits the depth phase out as `depth-ledger-unusable` and never costs the image phase; one bad byte or NUL costs one row (#189) |
 | `log.csv` | One 20-column row per run |
-| `scrape.log` | Rotating run log (10 MB × 3); each record opens with a `log.csv`-style stamp since #267, older lines have none (`docs/ops.md`, "Reading `scrape.log`") |
+| `scrape.log` | Rotating run log (10 MB × 3), stamped |
 
 At the store **root** (the queue's `--store-root`, one level above the per-city storage roots): `scrape_queue.log`, and **`.pano-store`**, the store marker the operator creates once on the remote store (#161). The queue refuses to run without it.
 
