@@ -724,6 +724,41 @@ class TestScrapeLogLinesCarryTheirOwnTime:
 
         assert line.endswith(' due to error at <redacted>')
 
+    def test_the_traceback_kept_on_the_record_is_the_redacted_one(self, monkeypatch):
+        """logging keeps the rendered traceback on the record for the next handler. A stack_info is redacted in
+        the line only: it is the caller's own string, which no formatter writes back."""
+        monkeypatch.setenv(downloaders.mapillary.TOKEN_ENV_VAR, 'test-token-xyz')
+        try:
+            try:
+                raise ValueError('cause: test-token-xyz')
+            except ValueError as e:
+                raise RuntimeError('gave up: test-token-xyz') from e
+        except RuntimeError:
+            record = logging.LogRecord('root', logging.ERROR, __file__, 1, 'Run failed', (), sys.exc_info(),
+                                       sinfo='Stack (most recent call last):\n  test-token-xyz')
+
+        text = DownloadRunner.ScrapeLogFormatter().format(record)
+
+        assert 'test-token-xyz' not in text and text.endswith('Stack (most recent call last):\n  <redacted>')
+        assert 'test-token-xyz' not in record.exc_text
+        assert 'ValueError: cause: <redacted>' in record.exc_text
+        assert 'RuntimeError: gave up: <redacted>' in record.exc_text
+
+    def test_the_stderr_fallback_is_stamped_and_redacted_too(self, tmp_path, monkeypatch, capsys):
+        """A scrape.log that cannot be opened (a directory, on every OS) sends the same lines to stderr."""
+        monkeypatch.setenv(downloaders.mapillary.TOKEN_ENV_VAR, 'test-token-xyz')
+        (tmp_path / 'scrape.log').mkdir()
+
+        DownloadRunner.configure_logging(str(tmp_path / 'scrape.log'))
+        logging.error('IMAGEDOWNLOAD: Failed to download pano %s due to error %s', 'pano-A',
+                      OSError('at test-token-xyz'))
+
+        opening, line = capsys.readouterr().err.splitlines()
+        assert 'logging to stderr for this run' in opening
+        for stamped in (opening, line):
+            assert datetime.fromisoformat(stamped[:32]).tzinfo is not None
+        assert line[32:] == ' ERROR:root:IMAGEDOWNLOAD: Failed to download pano pano-A due to error at <redacted>'
+
 
 def test_main_raises_the_decompression_bomb_ceiling(tmp_path, monkeypatch):
     """#115 put an Image.open on the Mapillary download path: it re-opens the panorama to cut the display

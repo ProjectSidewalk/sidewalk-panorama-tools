@@ -169,10 +169,10 @@ def build_parser():
 class ScrapeLogFormatter(logging.Formatter):
     """scrape.log's line: log_timestamp's wall-clock stamp, a space, then logging.BASIC_FORMAT as it was (#267).
 
-    The stamp is the record's own `created`, read as UTC first so that the hour a DST change repeats keeps its
-    two offsets apart. Only a record's first line is stamped: a traceback's lines belong to the stamp above them.
-    The token is taken out of the finished text because TokenRedactionFilter runs before a traceback, or an
-    exception passed as an argument, has been turned into text.
+    The stamp is the record's own `created`. That is an instant and not a wall reading, so the two passes through
+    the hour a DST change repeats get different offsets. Only a record's first line is stamped: a traceback's
+    lines belong to the stamp above them. The token is taken out of the finished text because
+    TokenRedactionFilter runs before a traceback, or an exception passed as an argument, has been turned into text.
     """
 
     def __init__(self):
@@ -180,6 +180,9 @@ class ScrapeLogFormatter(logging.Formatter):
 
     def formatTime(self, record, datefmt=None):
         return log_timestamp(datetime.fromtimestamp(record.created, timezone.utc))
+
+    def formatException(self, ei):
+        return mapillary.redact_token(super().formatException(ei))    # logging caches this one on the record
 
     def format(self, record):
         return mapillary.redact_token(super().format(record))

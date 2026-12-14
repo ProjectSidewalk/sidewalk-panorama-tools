@@ -70,17 +70,15 @@ class TokenRedactionFilter(logging.Filter):
     """
 
     def filter(self, record):
-        token = _token()
-        if not token:
+        if not is_token_set():
             return True
         if isinstance(record.msg, str):
-            record.msg = record.msg.replace(token, '<redacted>')
+            record.msg = redact_token(record.msg)
         args = record.args
         if isinstance(args, tuple):
-            record.args = tuple(a.replace(token, '<redacted>') if isinstance(a, str) else a for a in args)
+            record.args = tuple(redact_token(a) if isinstance(a, str) else a for a in args)
         elif isinstance(args, dict):
-            record.args = {k: (v.replace(token, '<redacted>') if isinstance(v, str) else v)
-                            for k, v in args.items()}
+            record.args = {k: (redact_token(v) if isinstance(v, str) else v) for k, v in args.items()}
         # A traceback (record.exc_info) and an argument that is not a string are NOT scrubbed here: the Formatter
         # turns them into text AFTER filters run. DownloadRunner.ScrapeLogFormatter redacts its finished text.
         return True
