@@ -11,7 +11,7 @@ import random
 import signal
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from os.path import exists
 
 import requests
@@ -166,6 +166,25 @@ def build_parser():
     return parser
 
 
+class ScrapeLogFormatter(logging.Formatter):
+    """scrape.log's line: log_timestamp's wall-clock stamp, a space, then logging.BASIC_FORMAT as it was (#267).
+
+    The stamp is the record's own `created`, read as UTC first so that the hour a DST change repeats keeps its
+    two offsets apart. Only a record's first line is stamped: a traceback's lines belong to the stamp above them.
+    The token is taken out of the finished text because TokenRedactionFilter runs before a traceback, or an
+    exception passed as an argument, has been turned into text.
+    """
+
+    def __init__(self):
+        super().__init__('%(asctime)s ' + logging.BASIC_FORMAT)
+
+    def formatTime(self, record, datefmt=None):
+        return log_timestamp(datetime.fromtimestamp(record.created, timezone.utc))
+
+    def format(self, record):
+        return mapillary.redact_token(super().format(record))
+
+
 def configure_logging(log_path):
     """Set up run-wide logging to log_path (scrape.log on the pano store).
 
@@ -186,7 +205,7 @@ def configure_logging(log_path):
     except OSError as e:
         handler = logging.StreamHandler()
         fallback_error = e
-    handler.setFormatter(logging.Formatter(logging.BASIC_FORMAT))
+    handler.setFormatter(ScrapeLogFormatter())
     handler.addFilter(mapillary.TokenRedactionFilter())
     root = logging.getLogger()
     root.setLevel(logging.DEBUG)
@@ -1447,7 +1466,8 @@ IMAGE_RAISED_FIELD = 20
 
 
 def log_timestamp(now=None):
-    """This run's start_time for log.csv: ISO-8601 local time carrying an explicit UTC offset.
+    """ISO-8601 local time carrying an explicit UTC offset: log.csv's column 1 (this run's start_time), the image
+    ledger's fetched_at and every scrape.log line (ScrapeLogFormatter).
 
     It was `str(datetime.now())` - host-local time with nothing to say which clock that is (#101). That was
     only harmless while every scraper host ran UTC. The moment the schedule is pinned to a real timezone, or

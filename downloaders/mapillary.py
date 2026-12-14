@@ -41,6 +41,12 @@ def is_token_set():
     return bool(_token())
 
 
+def redact_token(text):
+    """`text` with the live token replaced; unchanged when none is set (the blank case: TokenRedactionFilter)."""
+    token = _token()
+    return text.replace(token, '<redacted>') if token else text
+
+
 class TokenRedactionFilter(logging.Filter):
     """A logging.Filter that rewrites the live Mapillary token to '<redacted>' wherever it appears in a
     record. DownloadRunner.configure_logging wires this onto the run's one log handler - the chokepoint
@@ -75,12 +81,8 @@ class TokenRedactionFilter(logging.Filter):
         elif isinstance(args, dict):
             record.args = {k: (v.replace(token, '<redacted>') if isinstance(v, str) else v)
                             for k, v in args.items()}
-        # record.exc_info (and the record.exc_text the Formatter caches from it) are NOT scrubbed here: a
-        # traceback is rendered lazily by the Formatter AFTER filters run, so redacting it would mean
-        # reformatting the whole exception ourselves rather than mutating a string already on the record.
-        # Nothing in this module logs the token via exc_info - str(e) always travels as a %s argument
-        # (DownloadRunner.py:376) - so msg/args is where the invariant needs to hold today; a future
-        # logging.exception() call carrying the token in its traceback would not be covered by this filter.
+        # A traceback (record.exc_info) and an argument that is not a string are NOT scrubbed here: the Formatter
+        # turns them into text AFTER filters run. DownloadRunner.ScrapeLogFormatter redacts its finished text.
         return True
 
 

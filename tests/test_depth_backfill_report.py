@@ -177,7 +177,8 @@ class TestTheLogLineParser:
         city = tmp_path / 'somewhere'
         city.mkdir()
         earlier = self.LINE.replace('593 requests', '100 requests')
-        (city / 'scrape.log').write_text('noise\n' + earlier + '\n' + self.LINE + '\n')
+        # An unstamped line, then one written since #267.
+        (city / 'scrape.log').write_text('noise\n' + earlier + '\n2026-12-08 01:30:04.277106-08:00 ' + self.LINE + '\n')
         (tmp_path / 'no-log').mkdir()
 
         rows, census = dbp.scan_store(str(tmp_path))
@@ -201,8 +202,8 @@ class TestTheLogLineParser:
         assert census['cities_without_a_final_result'] == ['rotated-past-it']
 
     def test_a_city_with_fewer_runs_than_the_fleet_is_named_as_behind(self, tmp_path):
-        """The log line carries no timestamp (`logging.BASIC_FORMAT`), so the only staleness signal in the
-        file is how many runs it recorded: a city that ran two nights while the fleet ran three is
+        """The scan reads no timestamp (a line written before #267 has none), so the only staleness signal it
+        has is how many runs the file recorded: a city that ran two nights while the fleet ran three is
         contributing an older night's row to tonight's totals."""
         for city_id in ('ran-three', 'ran-two'):
             (tmp_path / city_id).mkdir()
