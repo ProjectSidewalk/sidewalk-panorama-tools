@@ -1,30 +1,34 @@
-"""J5 (#270 PR A): the image_tilt port re-run over the study's 100-card tilt sheet and scored against Jon's verdicts.
+"""J5 (#270 PR A): the image_tilt port re-run over the study's 100-card tilt sheet and scored against the rater's
+verdicts.
 
-The study (sidewalk-auto-labeler PR 226, ``docs/image-tilt-study.md`` sections 6.1 and 8) sealed one GeoCalib
-estimate per card before Jon rated the cards. At its best threshold, tilted when the tilt exceeds 7.73 degrees, it
-flagged 5 of the 5 cards Jon called tilted and left 90 of the 92 he called fine. The port passes J5 when it gives
-the same counts on the same cards. The per-card difference from the sealed estimates is reported but not gated on:
-the study's own code, re-run on the same GPU, moved by up to 0.23 degrees.
+The study (sidewalk-auto-labeler PR 226, ``docs/image-tilt-study.md`` sections 6.1 and 8) stored one GeoCalib
+estimate per card. They were computed after the cards were rated, by code frozen before the ratings were exported; the
+ratings were never an input to them (the report's J5 section has the times). At its best threshold, tilted when the
+tilt exceeds 7.73 degrees, the study flagged 5 of the 5 cards the rater called tilted and left 90 of the 92 called fine.
+The port passes J5 when it gives the same counts on the same cards. The per-card difference from the stored estimates is
+reported but not gated on: the study's own code, re-run on the same GPU, moved by up to 0.23 degrees.
 
 Two steps:
 
 ``estimate`` decodes each card (``pano/<pano_id>.js``, a base64 JPEG inside a JavaScript wrapper, read the way the
-study's ``load_equirect`` reads it). It checks every card against ``panos_sha256.csv`` (the ``.js`` file, the JPEG
-bytes and the size) before the model sees any of them, then runs :class:`TiltEstimator` on each one and writes one
-CSV row per card plus a run record (JSON). It needs the ``[tilt]`` extra and GeoCalib, and it never writes in the
-panorama directory::
+study's ``load_equirect`` reads it). It checks every card's ``.js`` file and JPEG bytes against ``panos_sha256.csv``
+before the model sees any of them, and each card's size as it is decoded, then runs :class:`TiltEstimator` on each one
+and writes one CSV row per card plus a run record (JSON; it does not name this repo's commit). It needs the ``[tilt]``
+extra, GeoCalib and the 100 cards, which are not published, and it never writes in the panorama directory::
 
     python reports/scripts/image_tilt_j5_rescore.py estimate --pano-dir <dir of <pano_id>.js> \\
-        --sha256 <panos_sha256.csv> --out reports/data/2026-12-13-image-tilt-j5-port-estimates.csv \\
-        --run-record reports/data/2026-12-13-image-tilt-j5-run.json --device cuda
+        --sha256 reports/data/2026-12-13-image-tilt-j5/panos_sha256.csv \\
+        --out reports/data/2026-12-13-image-tilt-j5/port-estimates.csv \\
+        --run-record reports/data/2026-12-13-image-tilt-j5/run.json --device cuda
 
 ``score`` needs numpy only. It joins the port's rows with the study's stored GeoCalib estimates and the verdicts
 (cards with no verdict, or ``cant_tell``, are listed but not counted) and writes the summary the report quotes::
 
     python reports/scripts/image_tilt_j5_rescore.py score \\
-        --port reports/data/2026-12-13-image-tilt-j5-port-estimates.csv \\
-        --study <estimates_2026-12-12.csv> --verdicts <verdicts_jonf_2026-12-12.json> \\
-        --out reports/data/2026-12-13-image-tilt-j5-score.json
+        --port reports/data/2026-12-13-image-tilt-j5/port-estimates.csv \\
+        --study reports/data/2026-12-13-image-tilt-j5/estimates_2026-12-12.csv \\
+        --verdicts reports/data/2026-12-13-image-tilt-j5/verdicts_jonf_2026-12-12.json \\
+        --out reports/data/2026-12-13-image-tilt-j5/score.json
 """
 
 import argparse
@@ -50,8 +54,8 @@ for p in (HERE, REPO_ROOT):
 from studyfmt import fmt, num  # noqa: E402
 
 THRESHOLD_DEG = 7.73        # the study's best threshold for GeoCalib (section 8): tilted when tilt > this
-STUDY_TOLERANCE_DEG = 0.102  # the parity report's replay tolerance, quoted for context only (not a gate)
-STUDY_REPEAT_DEG = 0.23     # the study's own re-run spread against its sealed values (section 6.1)
+STUDY_TOLERANCE_DEG = 0.102  # the opt-in real-model test's tolerance, for context only (not a gate)
+STUDY_REPEAT_DEG = 0.23     # the study's own re-run spread against its stored values (section 6.1)
 SECTION_8 = {'tilted_flagged': 5, 'tilted_n': 5, 'fine_left': 90, 'fine_n': 92}
 PORT_FIELDS = ['pano_id', 'tilt_deg', 'direction_deg', 'sigma_deg', 'views_used', 'search_frame_tilt',
                'search_frame_direction', 'pass1_tilt_deg', 'failures', 'seconds', 'rgb_sha256', 'error']
@@ -101,8 +105,8 @@ def decode_card(jpeg, expect):
 
 
 def check_cards(pano_dir, sha):
-    """Every card's JPEG bytes, keyed on pano_id, all checked before any is used; a missing or extra card, or any
-    mismatch, raises before the model runs."""
+    """Every card's JPEG bytes, keyed on pano_id, all checked before any is used; a missing or extra card, or a hash
+    that does not match, raises before the model runs. The size is checked later, by :func:`decode_card`."""
     present = sorted(n[:-3] for n in os.listdir(pano_dir) if n.endswith('.js'))
     if sorted(sha) != present:
         raise CardMismatch('the cards in %s are not the ones panos_sha256.csv lists (missing %s, extra %s)'
@@ -198,7 +202,7 @@ def read_port(path):
 
 
 def read_study(path, estimator='geocalib'):
-    """``{pano_id: {'tilt_deg', 'direction'}}`` of one estimator's rows in the study's sealed estimates."""
+    """``{pano_id: {'tilt_deg', 'direction'}}`` of one estimator's rows in the study's stored estimates."""
     out = {}
     with open(path, newline='', encoding='utf-8') as f:
         for row in csv.DictReader(f):
@@ -231,7 +235,7 @@ def _stats(values):
 
 
 def score(port, study, verdicts, threshold=THRESHOLD_DEG):
-    """The J5 summary: the section 8 counts for the port and, on the same cards, for the study's sealed estimates;
+    """The J5 summary: the section 8 counts for the port and, on the same cards, for the study's stored estimates;
     the per-card difference between the two; every card whose call at ``threshold`` differs; each side's lowest tilt
     on a card the rater called tilted and four highest on cards called fine (``margins``: where a threshold could
     fall); and the cards the port could not estimate. A card is called tilted when its tilt exceeds ``threshold``; a card with no estimate is

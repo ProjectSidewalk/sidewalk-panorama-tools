@@ -652,11 +652,17 @@ checked and used. A file that is not the pin raises
 **What is and is not validated.** The port reproduces the study: the study's own GeoCalib outputs, replayed call by
 call, give its estimates to 1e-9 (test 5, in CI); and with the real model, on the sample pano and four rotations of it
 (10, 45, 81 and 90 degrees), the port picks the study's frame every time and lands 0.007 to 0.045 degrees from its estimate over two GPU runs (the tolerance, twice the study's own spread, is 0.102). A near-level pano is a near tie in the frame search, so its estimate repeats to about 0.15 degrees, not 0.04 (13 runs at native width, [the report](../reports/2026-12-12-image-tilt-port-parity.md#the-native-width-and-past-90-degrees-recorded-not-asserted))
-([the report](../reports/2026-12-12-image-tilt-port-parity.md)). The study itself is the accuracy evidence: its
-synthetic set was one rig's panoramas (Laurens), and its rated sample 100 cards. Not validated: tilts past 90 degrees
-(on the one scene tried, an upside-down pano came back as the antipode of its true up, with an ordinary sigma;
-[the report](../reports/2026-12-12-image-tilt-port-parity.md#the-native-width-and-past-90-degrees-recorded-not-asserted)), other rigs' imagery, and any
-threshold. The study's line-lean estimator is not ported.
+([the report](../reports/2026-12-12-image-tilt-port-parity.md)). On the study's 100 rated cards (nine
+cities, one run at 2048 wide) the port is a median 0.029 and at most 0.516 degrees from the study's stored tilts. At the
+study's fixed threshold, tilted above 7.73 degrees, it flags 5 of the 5 cards rated tilted and leaves 89 of the 92 rated
+fine, against the study's 90, so it misses the fixed criterion by one card, whose stored tilt is that threshold
+([the report](../reports/2026-12-12-image-tilt-port-parity.md#j5-the-100-card-re-score-added-2026-12-13)).
+All of this is agreement with the study, which is itself the accuracy evidence: its synthetic set was one rig's
+panoramas (Laurens), and its 100 cards carry one rater's fine / tilted verdicts, not measured angles. Not validated:
+the angle error on other rigs' imagery; any threshold on new panoramas (7.73 was chosen on those same cards); and tilts
+past 90 degrees (on the one scene tried, an upside-down pano came back as the antipode of its true up, with an ordinary
+sigma; [the report](../reports/2026-12-12-image-tilt-port-parity.md#the-native-width-and-past-90-degrees-recorded-not-asserted)).
+The study's line-lean estimator is not ported.
 
 ## Provenance and releases
 

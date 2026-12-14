@@ -1,4 +1,4 @@
-# The image-tilt estimator, ported: replay parity with the study, and the real model on one scene
+# The image-tilt estimator, ported: replay parity with the study, the real model on one scene, and the study's 100 cards
 
 *2026-12-12, #270 PR A. Module: `sidewalk_panorama_tools.image_tilt` (docs/geometry.md, "Tilt from the image").
 Fixtures: `tests/fixtures/image_tilt/` (capture script, golden file, recorded extras, manifest). Tests:
@@ -160,21 +160,37 @@ in this port detects that; PR B's sweep should not read a confident small tilt a
 
 ### J5: the 100-card re-score (added 2026-12-13)
 
-**The question.** The study sealed one GeoCalib estimate per card of its 100-card sheet before Jon rated the cards
-(sidewalk-auto-labeler PR 226 at `26cdb2c806fb5f05768fbdf394b9c4a45fb9599b`, `docs/image-tilt-study.md` sections 6.1
-and 8). At its best threshold, tilted when the tilt exceeds 7.73 degrees, those estimates flag all 5 cards Jon called
-tilted and leave 90 of the 92 he called fine. J5's criterion is that the port, run on the same cards, gives the same
-counts. The per-card difference is reported but not gated on: the study's own code, re-run on the same GPU, moved five
-cards by up to 0.23 degrees from its sealed values.
+**The question.** The study stored one GeoCalib estimate per card of its 100-card sheet (sidewalk-auto-labeler PR 226
+at `26cdb2c806fb5f05768fbdf394b9c4a45fb9599b`, `docs/image-tilt-study.md` sections 6.1 and 8). At its best threshold,
+tilted when the tilt exceeds 7.73 degrees, those estimates flag all 5 cards the rater called tilted and leave 90 of the
+92 called fine. J5's criterion is that the port, run on the same cards, gives the same counts. The per-card difference
+is reported but not gated on: the study's own code, re-run on the same GPU, moved five cards by up to 0.23 degrees from
+its stored values.
+
+**When those estimates were made** (corrected 2026-12-13; this section first said they were sealed before the cards
+were rated, which is false). They were computed after the ratings, by code frozen before the ratings were exported.
+The study's estimator code last changed in its commit 54f960b, at 13:23 UTC on 2026-12-12; the rater's export is
+stamped 14:01:02 UTC (`exported_at` in the verdicts file); the estimation run started at 14:02:39 and wrote its file at
+14:51 (the study's build log, not committed). The ratings were never an input to the estimates. They were an input to
+the 7.73 threshold, which the study chose from both. "Sealed", in the tables and counts below, means only the estimates
+as that run stored them, unchanged since.
 
 **Method.** `reports/scripts/image_tilt_j5_rescore.py` ran the port at cbad2b3 (`TiltEstimator`, CUDA, the RTX 3070,
 GeoCalib at the pin, the pinned weights) on all 100 cards at the study's 2048 width, one run, in 1003 s for the 100
-cards. Every card was checked against the study's `panos_sha256.csv` (the `.js` file, the JPEG bytes and the size)
-before the model saw any of them, and decoded as the study's `load_equirect` decodes it. The cards themselves are not
-in this repo. Inputs and outputs are in `reports/data/2026-12-13-image-tilt-j5/`: the study's sealed estimates, Jon's
-verdicts and the card hashes, copied unchanged from that commit; the port's per-card estimates (`port-estimates.csv`,
-keyed on pano_id, with each decoded image's sha256); the run record (`run.json`); and the summary (`score.json`),
-which `tests/test_image_tilt_j5_study.py` recomputes from the committed inputs and checks against this section.
+cards. Every card's `.js` file and JPEG bytes were checked against the study's `panos_sha256.csv` before the model saw
+any of them, and its size as it was decoded, the way the study's `load_equirect` decodes it. Inputs and outputs are in
+`reports/data/2026-12-13-image-tilt-j5/`: the study's stored estimates, the rater's verdicts and the card hashes, copied
+unchanged from that commit; the port's per-card estimates (`port-estimates.csv`, keyed on pano_id, with each decoded
+image's sha256); the run record (`run.json`); and the summary (`score.json`), which
+`tests/test_image_tilt_j5_study.py` recomputes from the committed inputs; it also checks this section's main numbers
+(the ones the script's `report_numbers` lists, and the run time) against it.
+
+**What can be repeated from this repo.** The `score` step can: its inputs are all committed. **The `estimate` step
+cannot**: the 100 cards are not published, here or in the study's repo. The committed hashes let anyone who has the
+cards check that they are the same ones, and `port-estimates.csv` is the only record of what the port gave on them.
+**The port's commit was not recorded in `run.json`**, so that the run used cbad2b3 is this report's statement, not
+something the data shows. The only code change to `image_tilt.py` after cbad2b3 in this PR is the memory fix on the failure
+path, which changes no estimate.
 
 **Result: the port misses the criterion by one card.** Over the 100 cards the port flags 5 of 5 tilted cards and
 leaves 89 of 92 fine ones; the sealed estimates flag 5 of 5 and leave 90 of 92 (section 8's counts, reproduced
@@ -186,7 +202,7 @@ failure counter fired on any card. There are cards whose call flips: 1.
 | 9209845839061175 | fine | 7.730 | 7.804 |
 
 That card is the threshold. The study chose 7.73 by maximising balanced accuracy over thresholds taken from the
-estimates themselves (`best_threshold`, ties to the larger value), so 7.73 is this fine card's own sealed tilt, and a
+estimates themselves (`best_threshold`, ties to the larger value), so 7.73 is this fine card's own stored tilt, and a
 card exactly at a threshold is called fine. Any re-run that moves it up by any amount, the study's own included, flags
 it. The port moved it 0.074 degrees, inside the 0.23 degrees the study moved between its own runs. The cards nearest
 the threshold:
@@ -197,7 +213,7 @@ the threshold:
 | 940326754416632 | fine | 7.193 | 7.290 |
 | 386668255941263 | fine | 6.749 | 6.761 |
 
-Where a threshold could fall: each side's lowest tilt on a card Jon called tilted, and its four highest on cards he
+Where a threshold could fall: each side's lowest tilt on a card the rater called tilted, and its four highest on cards
 called fine.
 
 | estimates | lowest tilted | highest fine |
@@ -205,14 +221,18 @@ called fine.
 | port | 8.868 | 9.602, 9.156, 7.804, 7.290 |
 | study | 8.851 | 9.982, 9.183, 7.730, 7.193 |
 
-Both put the same 5 tilted cards above the same 90 fine cards: any threshold from 7.804 up to 8.868 gives the port the
-section 8 counts, as any from 7.730 up to 8.851 does for the sealed estimates. That is recorded, not used: the
-criterion is the fixed 7.73, and nothing here was re-run or tuned after the counts came out. Whether a criterion
-whose threshold is one card's own value is the right test is for Jon.
+Both put the same 5 tilted cards above the same 90 fine cards: any threshold from 7.804034 up to, but not including,
+8.86794 gives the port the section 8 counts, as any from 7.73 up to, but not including, 8.851 does for the stored
+estimates. **The study's own threshold rule, applied to the port's tilts, gives 7.804 degrees (7.804034), with the
+study's balanced accuracy (0.9891) and its counts** (5 of 5 flagged, 90 of 92 left; found in review, and repeated here
+with the study's `best_threshold` at 26cdb2c on the committed files). So the one changed card comes from the fixed
+threshold sitting on that card's own value, not from a loss of separation. That is recorded, not used: the criterion is
+the fixed 7.73, and nothing here was re-run or tuned after the counts came out. Whether a criterion whose threshold is
+one card's own value is the right test is for the maintainer.
 
 **Per-card difference** (|port tilt - sealed tilt|, all 100 cards): median 0.029, p90 0.147, max 0.516 degrees;
-signed mean -0.009 (no bias). 17 cards differ by more than 0.102 (the replay tolerance above, quoted for scale only),
-and 4 by more than 0.23. The angle between the two up vectors, which also sees a change of direction (up-vector angle: median 0.056,
+signed mean -0.009 (no bias). 17 cards differ by more than 0.102 (the opt-in real-model test's tolerance above, quoted
+for scale only), and 4 by more than 0.23. The angle between the two up vectors, which also sees a change of direction (up-vector angle: median 0.056,
 up-vector p90 0.214, up-vector max 0.950 degrees), is largest on the same near-level card. The largest tilt differences:
 
 | pano | verdict | sealed tilt | port tilt | difference |
@@ -229,8 +249,9 @@ second is one of the two fine cards both sides flag, and it stays flagged.
   the 17 and the 4 are within the study's own spread on their card is unknown.
 - The port's own repeat on the 100: one run, deliberately (a second run chosen after seeing the first would be
   choosing the outcome).
-- Which Pillow the study decoded with. Pillow 13.0.0 (this run) and 12.3.0 decode all 100 cards to identical pixels
-  (the `rgb_sha256` column), so the decoder is not a factor between those two.
+- Which Pillow the study decoded with. Pillow 13.0.0 (this run) and 12.3.0 decoded all 100 cards to identical pixels
+  when compared here, so the decoder is not a factor between those two. Only the 13.0.0 hashes are committed
+  (`rgb_sha256`), so the comparison cannot be checked from this repo.
 
 ### Cost
 
@@ -387,11 +408,20 @@ G2d the raised error kept whole, R22a the two-view rule at every view count, G3a
 lost rename used unverified, G4 the download hashed twice. **50 mutants, 425 tests, no survivors.** Tests failing per new mutant: G1 1, G1b 1,
 G2a 3, G2b 1, G2c 1, G2d 3, R22a 18, G3a 2, G3b 1, G4 1; the rewritten F1 5, F2 2, F5 1, F6 1.
 
+**After the closing check.** Seven mutants of the memory fix in 5b7708b (what its `finally` clears) were run against the
+two image_tilt test files: all killed, by one or two tests each. With that fix's three tests the four files collect 428.
+One mutant of the next review's survives: the failure counts in the "no candidate frame" message replaced by `{}`. No
+test pins those counts.
+
 The thin ones are the wrapper's (M16, M17, X2, X3, X7: one test each), which is what those tests are for: each pins one
 step of the study's tensor conversion or one refusal, and nothing else in the suite sees it.
 
 ## Wrong turns
 
+- **The J5 section first said the study sealed its estimates before the cards were rated.** The study calls them sealed
+  because they were set aside before being joined to the verdicts, not before the rating. They were computed after it,
+  by code frozen before the ratings were exported (the J5 section has the times). The counts are unchanged, but the
+  sentence claimed a stronger design than the study had.
 - **J5's first launch stopped before any card was used**: the guard that refuses to write inside the panorama
   directory compared a `C:` path with a `D:` one, and `os.path.commonpath` raises on two drives. It now treats another
   drive as outside (a test pins it). No model call had been made; the second launch is the only run.
@@ -450,7 +480,12 @@ contract test), the docs and the guidance: the commits on the PR for #270 PR A.
   from upstream's release page into its own cache, torch 2.6 or newer, the failure rules above, and the sample pano as
   the only fixture imagery, with only its 2048-wide base committed as PNG (all five PNGs, 11.8 MB, is the alternative).
 - **J5 (run 2026-12-13): the port misses the fixed criterion by one card**, 5 of 5 tilted and 89 of 92 fine against
-  section 8's 90 of 92. The one card is the study's threshold itself (its sealed tilt is 7.73), moved 0.074 degrees,
-  inside the study's own repeat spread; at any threshold from 7.804 to 8.868 the port's estimates give section 8's
-  counts. Whether that passes is Jon's call (the J5 section above).
-- One scene from one rig. Tilts past 90 degrees, other rigs and any threshold are not validated here.
+  section 8's 90 of 92. The one card is the study's threshold itself (its stored tilt is 7.73), moved 0.074 degrees,
+  inside the study's own repeat spread; the study's threshold rule on the port's tilts gives 7.804 and section 8's
+  counts. Whether that passes is the maintainer's call (the J5 section above).
+- **What is still not validated.** The parity cases are one scene from one rig. J5 adds the study's 100 cards, from nine
+  cities, at the study's 2048 width: there the port agrees with the study's stored estimates (median 0.029, max 0.516
+  degrees) and, at the fixed 7.73, with all but one of the study's calls. That is agreement with the study and with one
+  rater's fine / tilted verdicts, only five of them tilted, not a measured angle error on those rigs. 7.73 was chosen on
+  these same cards, so neither it nor any other threshold is validated on new ones. Tilts past 90 degrees are not
+  validated at all.

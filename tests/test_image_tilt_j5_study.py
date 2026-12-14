@@ -1,7 +1,8 @@
 """J5 (#270 PR A): the image_tilt port's re-score of the study's 100 cards, ``reports/scripts/image_tilt_j5_rescore.py``.
 
 Synthetic tests of the scoring and the card checks, then the committed run: the summary is recomputed from the
-committed inputs and must equal the committed summary, and every number the report quotes must be in the report.
+committed inputs and must equal the committed summary, and the numbers ``report_numbers`` lists, and the run time, must be
+in the report (not every number its J5 section quotes).
 """
 
 import base64
