@@ -655,7 +655,8 @@ call, give its estimates to 1e-9 (test 5, in CI); and with the real model, on th
 ([the report](../reports/2026-12-12-image-tilt-port-parity.md)). On the study's 100 rated cards (nine
 cities, one run at 2048 wide) the port is a median 0.029 and at most 0.516 degrees from the study's stored tilts. At the
 study's fixed threshold, tilted above 7.73 degrees, it flags 5 of the 5 cards rated tilted and leaves 89 of the 92 rated
-fine, against the study's 90, so it misses the fixed criterion by one card, whose stored tilt is that threshold
+fine, against the study's 90: one card, whose stored tilt is that threshold. The study's own code, run once more
+on the same cards, flips that same card and is no closer to its stored tilts than the port is, so J5 was judged a pass
 ([the report](../reports/2026-12-12-image-tilt-port-parity.md#j5-the-100-card-re-score-added-2026-12-13)).
 All of this is agreement with the study, which is itself the accuracy evidence: its synthetic set was one rig's
 panoramas (Laurens), and its 100 cards carry one rater's fine / tilted verdicts, not measured angles. Not validated:

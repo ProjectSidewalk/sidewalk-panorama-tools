@@ -17,3 +17,6 @@ reports/data/2026-11-22-crop-sizing-consolidation/** -text
 # Upstream's Depth Anything V2 metric subtree, vendored verbatim (#222 step 3): tests/test_mono_depth.py and the CI
 # wheel step hash every file against tests/fixtures/mono_depth/vendor_manifest.json, so git must never normalise them.
 sidewalk_panorama_tools/_vendor/depth_anything_v2/** -text
+# The study's own GeoCalib re-run for J5 (#270): study-rerun-run.json pins it by sha256 as the study's script wrote it
+# (CRLF, on Windows), and tests/test_image_tilt_j5_study.py checks that hash, so git must never normalise it.
+reports/data/2026-12-13-image-tilt-j5/study-rerun-estimates_2026-12-15.csv -text

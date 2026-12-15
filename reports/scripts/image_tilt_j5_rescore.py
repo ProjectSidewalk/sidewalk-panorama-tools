@@ -29,6 +29,17 @@ extra, GeoCalib and the 100 cards, which are not published, and it never writes 
         --study reports/data/2026-12-13-image-tilt-j5/estimates_2026-12-12.csv \\
         --verdicts reports/data/2026-12-13-image-tilt-j5/verdicts_jonf_2026-12-12.json \\
         --out reports/data/2026-12-13-image-tilt-j5/score.json
+
+``repeat`` (added 2026-12-15) also needs numpy only. It sets a fresh run of the study's own ``estimate`` command on
+the same cards beside the stored estimates and the port's, to see whether the port's difference from the stored
+estimates is larger than the study's difference from itself::
+
+    python reports/scripts/image_tilt_j5_rescore.py repeat \\
+        --port reports/data/2026-12-13-image-tilt-j5/port-estimates.csv \\
+        --study reports/data/2026-12-13-image-tilt-j5/estimates_2026-12-12.csv \\
+        --rerun reports/data/2026-12-13-image-tilt-j5/study-rerun-estimates_2026-12-15.csv \\
+        --verdicts reports/data/2026-12-13-image-tilt-j5/verdicts_jonf_2026-12-12.json \\
+        --out reports/data/2026-12-13-image-tilt-j5/study-rerun-score.json
 """
 
 import argparse
@@ -357,6 +368,98 @@ def report_numbers(summary):
     return out
 
 
+def read_study_as_port(path, estimator='geocalib'):
+    """One estimator's rows of a study estimates CSV (``pano_id,estimator,tilt_deg,direction,confidence``) in
+    :func:`read_port`'s shape, so :func:`score` can score a fresh run of the study's own code as the candidate."""
+    return {pid: {'tilt_deg': r['tilt_deg'], 'direction_deg': r['direction']}
+            for pid, r in read_study(path, estimator).items()}
+
+
+REPEAT_GAPS = (('rerun_vs_stored', 'study re-run vs stored'), ('port_vs_stored', 'port vs stored'),
+               ('port_vs_rerun', 'port vs study re-run'))
+
+
+def repeat(port, stored, rerun, verdicts, threshold=THRESHOLD_DEG):
+    """The study's own code, run once more on the same cards, against its stored estimates and against the port.
+
+    The question it answers: is the port's per-card difference from the stored estimates larger than the study's
+    difference from itself? ``port`` and ``rerun`` are in :func:`read_port`'s shape, ``stored`` in :func:`read_study`'s.
+    Returns the section 8 counts for the re-run at ``threshold``, the three pairwise tilt gaps (each with
+    ``over_study_repeat``, the cards past the 0.23 degrees the study quoted), and one row per card that is a flip for
+    either the re-run or the port, or one of the port's three largest differences from the stored estimates.
+
+    >>> s = repeat({'a': {'tilt_deg': 7.8, 'direction_deg': 0.0}}, {'a': {'tilt_deg': 7.73, 'direction': 0.0}},
+    ...            {'a': {'tilt_deg': 7.85, 'direction_deg': 0.0}}, {'a': 'fine'})
+    >>> s['rerun']['fine_left'], [r['pano_id'] for r in s['cards']]
+    (0, ['a'])
+    """
+    if not set(port) == set(stored) == set(rerun):
+        raise ValueError('the port, the stored estimates and the re-run cover different cards')
+    rerun_as_study = {pid: {'tilt_deg': r['tilt_deg'], 'direction': r['direction_deg']} for pid, r in rerun.items()}
+    runs = {'rerun_vs_stored': score(rerun, stored, verdicts, threshold),
+            'port_vs_stored': score(port, stored, verdicts, threshold),
+            'port_vs_rerun': score(port, rerun_as_study, verdicts, threshold)}
+    gaps = {k: {'tilt_abs': s['diff']['tilt_abs'], 'over_study_repeat': s['diff']['over_study_repeat']}
+            for k, s in runs.items()}
+    picked = ({f['pano_id'] for f in runs['rerun_vs_stored']['flips']}
+              | {f['pano_id'] for f in runs['port_vs_stored']['flips']}
+              | {r['pano_id'] for r in runs['port_vs_stored']['diff']['largest'][:3]})
+
+    def gap(pid):
+        p, s = port[pid]['tilt_deg'], stored[pid]['tilt_deg']
+        return abs(p - s) if p is not None and s is not None else -1.0
+
+    cards = [{'pano_id': pid, 'verdict': verdicts.get(pid), 'stored_tilt_deg': stored[pid]['tilt_deg'],
+              'rerun_tilt_deg': rerun[pid]['tilt_deg'], 'port_tilt_deg': port[pid]['tilt_deg']}
+             for pid in sorted(picked, key=lambda pid: (-gap(pid), pid))]
+    return {
+        'threshold_deg': threshold,
+        'cards_scored': len(port),
+        'section_8': dict(SECTION_8),
+        'rerun': runs['rerun_vs_stored']['port'],
+        'rerun_matches_section_8': runs['rerun_vs_stored']['port_matches_section_8'],
+        'gaps': gaps,
+        'cards': cards,
+    }
+
+
+def repeat_report_numbers(summary):
+    """The fragments of the parity report's "The study's own code, run again" part that come from ``summary``
+    (a :func:`repeat` result)."""
+    r = summary['rerun']
+    out = {
+        'rerun tilted': "re-run flags %d of %d" % (r['tilted_flagged'], r['tilted_n']),
+        'rerun fine': 'and leaves %d of %d' % (r['fine_left'], r['fine_n']),
+    }
+    for key, label in REPEAT_GAPS:
+        g = summary['gaps'][key]
+        out['gap ' + key] = '| %s | %s | %s | %s | %d |' % (
+            label, fmt(g['tilt_abs']['median'], '.3f'), fmt(g['tilt_abs']['p90'], '.3f'),
+            fmt(g['tilt_abs']['max'], '.3f'), g['over_study_repeat'])
+    for c in summary['cards']:
+        out['card ' + c['pano_id']] = '| %s | %s | %s | %s | %s |' % (
+            c['pano_id'], c['verdict'], fmt(c['stored_tilt_deg'], '.3f'), fmt(c['rerun_tilt_deg'], '.3f'),
+            fmt(c['port_tilt_deg'], '.3f'))
+    return out
+
+
+def run_repeat(port_path, study_path, rerun_path, verdicts_path, out):
+    with open(verdicts_path, encoding='utf-8') as f:
+        verdicts = json.load(f)['verdicts']
+    summary = repeat(read_port(port_path), read_study(study_path), read_study_as_port(rerun_path), verdicts)
+    with open(out, 'w', encoding='utf-8') as f:
+        json.dump(summary, f, indent=1, sort_keys=True, allow_nan=False)
+        f.write('\n')
+    r = summary['rerun']
+    print('study re-run: tilted %d of %d flagged, fine %d of %d left; matches section 8: %s'
+          % (r['tilted_flagged'], r['tilted_n'], r['fine_left'], r['fine_n'], summary['rerun_matches_section_8']))
+    for key, label in REPEAT_GAPS:
+        t = summary['gaps'][key]['tilt_abs']
+        print('%-24s median %s, p90 %s, max %s; over 0.23: %d'
+              % (label, fmt(t['median'], '.3f'), fmt(t['p90'], '.3f'), fmt(t['max'], '.3f'),
+                 summary['gaps'][key]['over_study_repeat']))
+
+
 def run_score(port_path, study_path, verdicts_path, out):
     with open(verdicts_path, encoding='utf-8') as f:
         verdicts = json.load(f)['verdicts']
@@ -386,9 +489,17 @@ def main(argv=None):
     s.add_argument('--study', required=True)
     s.add_argument('--verdicts', required=True)
     s.add_argument('--out', required=True)
+    r = sub.add_parser('repeat')
+    r.add_argument('--port', required=True)
+    r.add_argument('--study', required=True, help="the study's stored estimates")
+    r.add_argument('--rerun', required=True, help="a fresh run of the study's own estimate command")
+    r.add_argument('--verdicts', required=True)
+    r.add_argument('--out', required=True)
     a = ap.parse_args(argv)
     if a.cmd == 'estimate':
         run_estimates(a.pano_dir, a.sha256, a.out, a.run_record, a.device)
+    elif a.cmd == 'repeat':
+        run_repeat(a.port, a.study, a.rerun, a.verdicts, a.out)
     else:
         run_score(a.port, a.study, a.verdicts, a.out)
 

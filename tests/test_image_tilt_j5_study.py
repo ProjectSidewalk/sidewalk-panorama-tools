@@ -2,7 +2,9 @@
 
 Synthetic tests of the scoring and the card checks, then the committed run: the summary is recomputed from the
 committed inputs and must equal the committed summary, and the numbers ``report_numbers`` lists, and the run time, must be
-in the report (not every number its J5 section quotes).
+in the report (not every number its J5 section quotes). The ``repeat`` step (the study's own code run once more,
+2026-12-15) gets the same treatment: synthetic tests, its committed summary recomputed, and the numbers
+``repeat_report_numbers`` lists found in the report.
 """
 
 import base64
@@ -108,6 +110,46 @@ class TestScore:
         s = j5.score(port, {k: sealed(20 if k[0] == 't' else (9 if k in ('f0', 'f1') else 3)) for k in port},
                      verdicts)
         assert not s['port_matches_section_8'] and s['study_matches_section_8']
+
+
+class TestRepeat:
+    """``repeat``: the study's own code run once more, set beside the stored estimates and the port."""
+
+    def test_the_rerun_is_scored_and_the_three_gaps_name_their_pair(self):
+        stored = {'a': sealed(7.73), 'b': sealed(20.0), 'c': sealed(1.0)}
+        rerun = {'a': est(7.9), 'b': est(20.1), 'c': est(1.5)}
+        port = {'a': est(7.7), 'b': est(20.3), 'c': est(1.0)}         # the port leaves a; the re-run flags it
+        s = j5.repeat(port, stored, rerun, {'a': 'fine', 'b': 'tilted', 'c': 'fine'})
+        assert (s['rerun']['fine_left'], s['rerun']['fine_n'], s['rerun']['tilted_flagged']) == (1, 2, 1)
+        assert s['rerun_matches_section_8'] is False
+        g = s['gaps']
+        assert g['rerun_vs_stored']['tilt_abs']['max'] == pytest.approx(0.5)      # c: 1.5 vs 1.0
+        assert g['port_vs_stored']['tilt_abs']['max'] == pytest.approx(0.3)       # b: 20.3 vs 20.0
+        assert g['port_vs_rerun']['tilt_abs']['max'] == pytest.approx(0.5)        # c: 1.0 vs 1.5
+        assert g['rerun_vs_stored']['over_study_repeat'] == 1
+        assert g['port_vs_stored']['over_study_repeat'] == 1
+        assert g['port_vs_rerun']['over_study_repeat'] == 1
+
+    def test_the_cards_are_the_flips_and_the_ports_largest_gaps(self):
+        stored = {k: sealed(3.0) for k in 'abcdef'}
+        stored['f'] = sealed(7.7)
+        rerun = {k: est(3.0) for k in 'abcdef'}
+        rerun['f'] = est(7.75)                                  # a flip for the re-run only
+        port = {'a': est(3.4), 'b': est(3.3), 'c': est(3.2), 'd': est(3.1), 'e': est(3.0), 'f': est(7.7)}
+        s = j5.repeat(port, stored, rerun, {k: 'fine' for k in 'abcdef'})
+        assert [c['pano_id'] for c in s['cards']] == ['a', 'b', 'c', 'f']
+        f = s['cards'][-1]
+        assert (f['stored_tilt_deg'], f['rerun_tilt_deg'], f['port_tilt_deg']) == (7.7, 7.75, 7.7)
+
+    def test_mismatched_card_sets_are_refused(self):
+        with pytest.raises(ValueError, match='different cards'):
+            j5.repeat({'a': est(1)}, {'a': sealed(1)}, {'b': est(1)}, {})
+
+    def test_the_study_csv_reads_in_the_ports_shape(self, tmp_path):
+        p = tmp_path / 'e.csv'
+        p.write_text('pano_id,estimator,tilt_deg,direction,confidence\n1,geocalib,2.5,10.0,0.7\n1,lines,9,1,0.1\n',
+                     encoding='utf-8')
+        assert j5.read_study_as_port(str(p)) == {'1': {'tilt_deg': 2.5, 'direction_deg': 10.0}}
 
 
 def make_card(tmp_path, pid, size=(8, 4)):
@@ -235,6 +277,47 @@ class TestTheCommittedRun:
         with open(os.path.join(DATA, 'run.json'), encoding='utf-8') as f:
             run = json.load(f)
         assert 'in %.0f s for the 100' % run['estimate_seconds'] in report
+
+
+@pytest.fixture(scope='module')
+def rsummary():
+    with open(os.path.join(DATA, 'study-rerun-score.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+class TestTheCommittedRepeat:
+    """The study's own code run once more (2026-12-15): its committed summary and the report's part on it."""
+
+    def test_the_summary_is_what_the_committed_inputs_give(self, rsummary):
+        with open(os.path.join(DATA, 'verdicts_jonf_2026-12-12.json'), encoding='utf-8') as f:
+            verdicts = json.load(f)['verdicts']
+        again = j5.repeat(j5.read_port(os.path.join(DATA, 'port-estimates.csv')),
+                          j5.read_study(os.path.join(DATA, 'estimates_2026-12-12.csv')),
+                          j5.read_study_as_port(os.path.join(DATA, 'study-rerun-estimates_2026-12-15.csv')), verdicts)
+        assert_close(json.loads(json.dumps(again)), rsummary)
+
+    def test_the_rerun_is_the_file_its_record_names(self):
+        with open(os.path.join(DATA, 'study-rerun-run.json'), encoding='utf-8') as f:
+            run = json.load(f)
+        with open(os.path.join(DATA, run['output']), 'rb') as f:
+            assert hashlib.sha256(f.read()).hexdigest() == run['output_sha256']
+        assert run['cards'] == 100 and run['runs'] == 1 and run['study_commit'].startswith('26cdb2c')
+        ids = j5.read_study(os.path.join(DATA, run['output']))
+        assert sorted(ids) == sorted(j5.read_sha256(os.path.join(DATA, 'panos_sha256.csv')))
+
+    def test_every_quoted_number_is_in_the_markdown(self, rsummary, report):
+        missing = [(k, v) for k, v in j5.repeat_report_numbers(rsummary).items() if v not in report]
+        assert not missing, missing
+
+    def test_a_value_off_by_one_is_not_found(self, rsummary, report):
+        import re
+        survivors = []
+        for k, frag in j5.repeat_report_numbers(rsummary).items():
+            i = list(re.finditer(r'\d', frag))[-1].start()
+            bumped = frag[:i] + str((int(frag[i]) + 1) % 10) + frag[i + 1:]
+            if bumped in report:
+                survivors.append((k, bumped))
+        assert not survivors, survivors
 
 
 class TestReportMatchesTheArtifact:

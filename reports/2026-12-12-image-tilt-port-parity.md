@@ -244,9 +244,46 @@ up-vector p90 0.214, up-vector max 0.950 degrees), is largest on the same near-l
 The largest is a near-level card, where the direction is meaningless and the tilt is the length of a short vector; the
 second is one of the two fine cards both sides flag, and it stays flagged.
 
+**The study's own code, run again (added 2026-12-15).** The 0.23 degrees above was measured on 5 cards, so it could not
+say whether a 0.516 gap on one of the 100 is the port or GPU noise. To settle that, the study's own `estimate` command
+(sidewalk-auto-labeler at 26cdb2c, GeoCalib only, two passes, the same venv, the RTX 3070) was run once more over the
+same 100 cards, after the J5 counts above were known. It was one run, and the port was not re-run. The output is
+committed byte for byte (`study-rerun-estimates_2026-12-15.csv`, with its record in `study-rerun-run.json`); the
+script's `repeat` step writes `study-rerun-score.json`, which the test recomputes and checks against this part.
+
+At the fixed 7.73 the study's re-run flags 5 of 5 tilted cards and leaves 89 of 92 fine ones: **the study's own code
+misses its own criterion by the same card the port does**. The per-card tilt gaps (degrees, all 100 cards; the last
+column counts cards past the 0.23 the study quoted):
+
+| pair | median | p90 | max | over 0.23 |
+|---|---|---|---|---|
+| study re-run vs stored | 0.030 | 0.124 | 0.410 | 3 |
+| port vs stored | 0.029 | 0.147 | 0.516 | 4 |
+| port vs study re-run | 0.030 | 0.119 | 0.442 | 3 |
+
+The study's code is no closer to its own stored estimates than the port is: the median gaps are the same to the third
+decimal, and the port is as close to the study's re-run as the two study runs are to each other. The study's 0.23,
+from 5 cards, under-stated its GPU repeat spread on these 100: one more run of the same code moved 3 cards past it. The
+cards that matter:
+
+| pano | verdict | stored | study re-run | port |
+|---|---|---|---|---|
+| 1844421542956532 | fine | 0.814 | 0.493 | 0.298 |
+| 1213572269953123 | fine | 9.982 | 9.917 | 9.602 |
+| 1080980655645524 | fine | 4.914 | 4.885 | 4.656 |
+| 9209845839061175 | fine | 7.730 | 7.848 | 7.804 |
+
+The threshold card moved up in the study's own re-run, by more than the port moved it. The largest port difference is
+a near-level card on which the study's two runs also differ by more than 0.23 degrees.
+
+**Decision (2026-12-15, maintainer).** J5 passes. The criterion is recorded as **the study's counts at a threshold not
+fitted to the same estimates**: a threshold chosen from one set of estimates sits on one card's value, so any re-run,
+the study's own included, can flip that card. Both the port and the stored estimates give 5 of 5 and 90 of 92 at any
+threshold from 7.804034 up to, but not including, 8.851.
+
 **Not verified.**
-- How far the study itself repeats on these 100 cards: its spread was measured on 5 cards over 3 runs, so how many of
-  the 17 and the 4 are within the study's own spread on their card is unknown.
+- How far the study itself repeats on these 100 cards beyond one more run: the re-run above is a single sample of its
+  spread, not a distribution.
 - The port's own repeat on the 100: one run, deliberately (a second run chosen after seeing the first would be
   choosing the outcome).
 - Which Pillow the study decoded with. Pillow 13.0.0 (this run) and 12.3.0 decoded all 100 cards to identical pixels
@@ -479,10 +516,10 @@ contract test), the docs and the guidance: the commits on the PR for #270 PR A.
 - **J1 to J4 and J6 are provisional** (the PR body lists them): GeoCalib by `--no-deps` at a pinned commit, the weights
   from upstream's release page into its own cache, torch 2.6 or newer, the failure rules above, and the sample pano as
   the only fixture imagery, with only its 2048-wide base committed as PNG (all five PNGs, 11.8 MB, is the alternative).
-- **J5 (run 2026-12-13): the port misses the fixed criterion by one card**, 5 of 5 tilted and 89 of 92 fine against
-  section 8's 90 of 92. The one card is the study's threshold itself (its stored tilt is 7.73), moved 0.074 degrees,
-  inside the study's own repeat spread; the study's threshold rule on the port's tilts gives 7.804 and section 8's
-  counts. Whether that passes is the maintainer's call (the J5 section above).
+- **J5 (run 2026-12-13) passes, by the maintainer's decision of 2026-12-15.** At the fixed 7.73 the port gives 5 of 5
+  tilted and 89 of 92 fine against section 8's 90 of 92. The one card is the study's threshold itself (its stored tilt
+  is 7.73), and the study's own code, run once more on the same cards, flips the same card (the J5 section above). The
+  criterion is now the study's counts at a threshold not fitted to the same estimates.
 - **What is still not validated.** The parity cases are one scene from one rig. J5 adds the study's 100 cards, from nine
   cities, at the study's 2048 width: there the port agrees with the study's stored estimates (median 0.029, max 0.516
   degrees) and, at the fixed 7.73, with all but one of the study's calls. That is agreement with the study and with one
