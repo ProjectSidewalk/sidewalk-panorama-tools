@@ -37,9 +37,17 @@ jobs:
       - run: pip install --no-deps torchvision --index-url https://download.pytorch.org/whl/cpu
       - run: pip install opencv-python-headless huggingface_hub
       - run: python -c "import cv2, torchvision, huggingface_hub; print(cv2.__version__, torchvision.__version__, huggingface_hub.__version__)"
+      # image_tilt (#270): GeoCalib at the pinned commit, with --no-deps as docs/geometry.md installs it (its declared
+      # opencv-python and matplotlib would otherwise land beside the headless OpenCV above), and kornia, which its
+      # inference path imports. tests/test_geocalib_contract.py runs below with SIDEWALK_REQUIRE_GEOCALIB=1, so a
+      # GeoCalib that cannot import fails the job instead of skipping the contract.
+      - run: pip install kornia
+      - run: pip install --no-deps "geocalib @ git+https://github.com/cvg/GeoCalib@1dedb29f94fc11b896c5f572005978aeebccd67f"
+      - run: python -c "import geocalib, kornia; print(kornia.__version__)"
       # The resolved set, in the log, so a red run can be diffed against constraints.txt and constraints-ci.txt.
       - run: pip freeze
       # No --cov: the coverage floor is tests.yml's gate, and this job is about whether the suite passes.
       - run: python -m pytest tests -v --continue-on-collection-errors
         env:
           SIDEWALK_REQUIRE_STREETLEVEL: '1'
+          SIDEWALK_REQUIRE_GEOCALIB: '1'

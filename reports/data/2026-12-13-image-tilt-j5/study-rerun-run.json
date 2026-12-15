@@ -1,0 +1,20 @@
+{
+ "cards": 100,
+ "command": "python scripts/image_tilt_study.py estimate --panos <the 100 cards> --out <csv> --estimators geocalib",
+ "date": "2026-12-15",
+ "device": "cuda",
+ "estimators": "geocalib",
+ "geocalib_commit": "1dedb29f94fc11b896c5f572005978aeebccd67f",
+ "gpu": "NVIDIA GeForce RTX 3070",
+ "numpy": "2.5.4",
+ "output": "study-rerun-estimates_2026-12-15.csv",
+ "output_sha256": "9dde0ee35afd52913be451c29fffff88f618b95e5e2dbbcfe68db17c7031c69a",
+ "passes": 2,
+ "pillow": "13.0.0",
+ "python": "3.12.10",
+ "runs": 1,
+ "study_commit": "26cdb2c806fb5f05768fbdf394b9c4a45fb9599b",
+ "study_repo": "ProjectSidewalk/sidewalk-auto-labeler",
+ "torch": "2.14.1+cu126",
+ "why": "one run of the study's own code over the same 100 cards, to see whether the port's difference from the stored estimates is larger than the study's difference from itself"
+}

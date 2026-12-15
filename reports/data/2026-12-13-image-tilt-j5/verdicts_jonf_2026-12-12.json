@@ -1,0 +1,631 @@
+{
+ "sheet": "tilt_check_223",
+ "items_sha256_16": "a01e5165e144b009",
+ "exported_at": "2026-12-12T14:01:02.147Z",
+ "image_adjustments": {
+  "shadows": 0,
+  "brightness": 100,
+  "contrast": 100
+ },
+ "review_notes": {
+  "summary": ""
+ },
+ "verdicts": {
+  "1574568679862127": "fine",
+  "1002278715933154": "cant_tell",
+  "805838786775088": "fine",
+  "1008527608177707": "tilted",
+  "141055191348024": "fine",
+  "2967373183586129": "fine",
+  "863757507893699": "fine",
+  "1572956016917501": "fine",
+  "498712592882989": "fine",
+  "389710942264993": "fine",
+  "1080980655645524": "fine",
+  "1368538501380615": "fine",
+  "386375056020696": "fine",
+  "912225822655597": "fine",
+  "119123600242311": "fine",
+  "225042895763737": "tilted",
+  "1194660640973436": "tilted",
+  "1635775176992699": "fine",
+  "896804571962906": "fine",
+  "1055976425921333": "fine",
+  "1434949304260654": "fine",
+  "1207723683081257": "fine",
+  "780578827425733": "cant_tell",
+  "902222221305883": "fine",
+  "872841328907572": "fine",
+  "1201198201300695": "fine",
+  "689522420828055": "fine",
+  "918269308738941": "fine",
+  "940326754416632": "fine",
+  "1363369298395438": "fine",
+  "358200730062687": "fine",
+  "355829173963983": "fine",
+  "822545588366006": "fine",
+  "3690258471190051": "fine",
+  "1151428160452864": "fine",
+  "1448100435753196": "fine",
+  "315783980071064": "fine",
+  "1003827842477344": "fine",
+  "458660972099406": "fine",
+  "3186088861618484": "fine",
+  "8119255988154975": "fine",
+  "1213572269953123": "fine",
+  "3448577005362785": "fine",
+  "581283532834004": "fine",
+  "3089391297966819": "fine",
+  "379061050178824": "fine",
+  "3660796887475655": "fine",
+  "893851941194319": "fine",
+  "124742099657777": "fine",
+  "1094531972077918": "fine",
+  "386668255941263": "fine",
+  "1855666201974763": "fine",
+  "929912621645235": "fine",
+  "1790517308546949": "fine",
+  "148148417332433": "fine",
+  "371190231017363": "fine",
+  "1787724085507278": "fine",
+  "8985613181496719": "fine",
+  "482007043119085": "fine",
+  "2095979134472354": "tilted",
+  "1938617706903465": "fine",
+  "932550595311726": "fine",
+  "1518720625608998": "fine",
+  "3722532721382515": "fine",
+  "926411356632902": "fine",
+  "896083598810963": "fine",
+  "847308702804013": "fine",
+  "826686118232818": "fine",
+  "3750602321904495": "fine",
+  "1782128892491372": "fine",
+  "813136405987581": "fine",
+  "786676575334024": "fine",
+  "4255932028019922": "fine",
+  "793599736098012": "fine",
+  "4240431662655562": "fine",
+  "1215239446332931": "fine",
+  "1844421542956532": "fine",
+  "469289578865309": "fine",
+  "876807564682798": "fine",
+  "300705741528530": "fine",
+  "1487737625508231": "fine",
+  "903790995687886": "fine",
+  "880648846858599": "cant_tell",
+  "1254675326209552": "fine",
+  "782912347271771": "fine",
+  "1090594409446165": "fine",
+  "707117142028711": "fine",
+  "928293884671607": "fine",
+  "1369321811610808": "tilted",
+  "1822049238292309": "fine",
+  "1100004627649547": "fine",
+  "9209845839061175": "fine",
+  "180235957228051": "fine",
+  "1148168529814011": "fine",
+  "863377529463953": "fine",
+  "1044820070604717": "fine",
+  "751649725511872": "fine",
+  "1347411333085027": "fine",
+  "1122212822750822": "fine",
+  "1127076807789094": "fine"
+ },
+ "cards": {
+  "1574568679862127": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": true,
+   "verdict_was": "slight_tilt"
+  },
+  "1002278715933154": {
+   "verdict": "cant_tell",
+   "note": "It's a bit hard to tell frankly",
+   "looked_around": true
+  },
+  "805838786775088": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": true,
+   "verdict_was": "slight_tilt"
+  },
+  "1008527608177707": {
+   "verdict": "tilted",
+   "note": "",
+   "looked_around": true,
+   "verdict_was": "strong_tilt"
+  },
+  "141055191348024": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false,
+   "verdict_was": "slight_tilt"
+  },
+  "2967373183586129": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false,
+   "verdict_was": "level"
+  },
+  "863757507893699": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false,
+   "verdict_was": "slight_tilt"
+  },
+  "1572956016917501": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "498712592882989": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "389710942264993": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1080980655645524": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1368538501380615": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "386375056020696": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "912225822655597": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "119123600242311": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "225042895763737": {
+   "verdict": "tilted",
+   "note": "",
+   "looked_around": false
+  },
+  "1194660640973436": {
+   "verdict": "tilted",
+   "note": "",
+   "looked_around": false
+  },
+  "1635775176992699": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "896804571962906": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1055976425921333": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1434949304260654": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1207723683081257": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "780578827425733": {
+   "verdict": "cant_tell",
+   "note": "",
+   "looked_around": false
+  },
+  "902222221305883": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "872841328907572": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1201198201300695": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "689522420828055": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "918269308738941": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "940326754416632": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1363369298395438": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "358200730062687": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "355829173963983": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "822545588366006": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "3690258471190051": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1151428160452864": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1448100435753196": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "315783980071064": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1003827842477344": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "458660972099406": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "3186088861618484": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "8119255988154975": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1213572269953123": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "3448577005362785": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "581283532834004": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "3089391297966819": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "379061050178824": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "3660796887475655": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "893851941194319": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "124742099657777": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1094531972077918": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "386668255941263": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1855666201974763": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "929912621645235": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1790517308546949": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "148148417332433": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "371190231017363": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1787724085507278": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "8985613181496719": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "482007043119085": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "2095979134472354": {
+   "verdict": "tilted",
+   "note": "",
+   "looked_around": true,
+   "verdict_was": "strong_tilt"
+  },
+  "1938617706903465": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "932550595311726": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1518720625608998": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "3722532721382515": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "926411356632902": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "896083598810963": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "847308702804013": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "826686118232818": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "3750602321904495": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1782128892491372": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "813136405987581": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "786676575334024": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "4255932028019922": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "793599736098012": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "4240431662655562": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1215239446332931": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1844421542956532": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "469289578865309": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "876807564682798": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "300705741528530": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1487737625508231": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "903790995687886": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "880648846858599": {
+   "verdict": "cant_tell",
+   "note": "",
+   "looked_around": false
+  },
+  "1254675326209552": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "782912347271771": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1090594409446165": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "707117142028711": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "928293884671607": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1369321811610808": {
+   "verdict": "tilted",
+   "note": "",
+   "looked_around": false,
+   "verdict_was": "strong_tilt"
+  },
+  "1822049238292309": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1100004627649547": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "9209845839061175": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "180235957228051": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1148168529814011": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "863377529463953": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1044820070604717": {
+   "verdict": "fine",
+   "note": "Maybe a bit of a tilt?",
+   "looked_around": false
+  },
+  "751649725511872": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1347411333085027": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1122212822750822": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  },
+  "1127076807789094": {
+   "verdict": "fine",
+   "note": "",
+   "looked_around": false
+  }
+ },
+ "verdict_aliases": {
+  "level": "fine",
+  "slight_tilt": "fine",
+  "strong_tilt": "tilted",
+  "cant_tell": "cant_tell"
+ }
+}

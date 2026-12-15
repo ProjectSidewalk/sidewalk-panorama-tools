@@ -13,8 +13,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sidewalk-panorama-tools"
-version = "1.4.0"
-description = "Project Sidewalk panorama geometry: perspective views of a label from an equirectangular pano, with rig-tilt correction; the pano store layout, the front end's click math, label vote arithmetic, the GSV tile fetcher ([gsv] extra); Depth Anything V2 metric depth and the depth-sized crop rule ([depth] extra)."
+version = "1.5.0"
+description = "Project Sidewalk panorama geometry: perspective views of a label from an equirectangular pano, with rig-tilt correction; the pano store layout, the front end's click math, label vote arithmetic, the GSV tile fetcher ([gsv] extra); Depth Anything V2 metric depth and the depth-sized crop rule ([depth] extra); a pano's tilt from the image with GeoCalib ([tilt] extra)."
 readme = "docs/geometry.md"
 requires-python = ">=3.9"
 # Since 1.4.0 the wheel also carries upstream Depth Anything V2's model code, vendored verbatim in
@@ -35,6 +35,11 @@ gsv = ["requests>=2.31", "urllib3>=2.0", "aiohttp>=3.7.4", "backoff>=1.10.0"]
 # rule needs none of it. OpenCV is deliberately not here: both consumers pin their own opencv-python, and an extra
 # naming either build would put two in one environment. Bring one, opencv-python or opencv-python-headless.
 depth = ["torch", "torchvision", "huggingface_hub"]
+# sidewalk_panorama_tools.image_tilt.TiltEstimator (#270): what GeoCalib's inference path imports. torch 2.6 or newer,
+# where torch.load defaults to weights_only=True (GeoCalib's loader passes none). GeoCalib itself is installed
+# separately at the pinned commit with --no-deps (docs/geometry.md), so its declared opencv-python and matplotlib do not
+# come with it; OpenCV is the consumer's to bring, as for [depth].
+tilt = ["torch>=2.6", "torchvision", "kornia"]
 
 [project.urls]
 Source = "https://github.com/ProjectSidewalk/sidewalk-panorama-tools"
