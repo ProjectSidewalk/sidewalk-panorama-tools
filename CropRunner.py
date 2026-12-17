@@ -405,10 +405,12 @@ SYSTEMIC_FAILURE_BANNER = 'SYSTEMIC FAILURE'
 # tests/test_crop_runner.py asserts the dict holds nothing else. black_content is disjoint, not an
 # annotation: a withheld label is not a success, and like dims_mismatch it is something the run refused
 # to trust rather than an error it made. no_pose (#191) is disjoint for the same reason: under
-# --tilt-correction a pano with no pose beside it is skipped, like missing_pano, not guessed.
+# --tilt-correction a pano with no pose beside it is skipped, like missing_pano, not guessed. dims_unverified
+# (#274) annotates every label that reached the dims check with no recorded dims, whatever happened to it
+# next (skipped_existing included, so a re-run counts the same): its pano's frame was not checked.
 DISJOINT_OUTCOMES = ('success', 'skipped_existing', 'missing_pano', 'dims_mismatch', 'out_of_frame',
                      'black_content', 'no_pose', 'errors')
-COUNT_ANNOTATIONS = ('shifted_vertically', 'recut', 'stale_kept')
+COUNT_ANNOTATIONS = ('shifted_vertically', 'recut', 'stale_kept', 'dims_unverified')
 # Under --sizing-rule v3-depth (#180), which distance each SUCCESS was sized from: distance_depth, or the
 # blend fallback under its reason. A third group, outside both sums above, and in the counts dict only under
 # v3-depth (every other rule returns the dict it always did). They partition success:
@@ -2774,6 +2776,7 @@ def bulk_extract_crops(labels_to_crop, path_to_gsv_scrapes, destination_dir, mar
                 # about to be cut. load_depth_grid never raises; it turns any file into a grid or a reason.
                 depth_looked_up = False
                 depth_grid = depth_reason = None
+                unverified_labels = 0
                 for pano_x, pano_y, label_type, label_id, meta_dims, provenance in labels:
                     processed += 1
                     print("Cropping label %d of %d (pano %s)" % (processed, counts['total'], pano_id))
@@ -2794,6 +2797,13 @@ def bulk_extract_crops(labels_to_crop, path_to_gsv_scrapes, destination_dir, mar
                     # NOT catch is a label whose pano_x/pano_y were recorded in a frame other than the pano's
                     # true one: the dims field is a per-pano join, so such a row presents perfectly
                     # consistent dims. Separating those rows needs the POV replay, not a dims comparison (#54).
+                    #
+                    # With no recorded dims the check cannot run at all (#274): a truncated 13312x6656 file of
+                    # a 16384x8192 pano is then cropped in the wrong frame unseen. Counted, and warned once
+                    # per pano below - every label of a third-party photosphere has null dims.
+                    if meta_dims is None:
+                        counts['dims_unverified'] += 1
+                        unverified_labels += 1
                     if meta_dims is not None and meta_dims != pano.size:
                         counts['dims_mismatch'] += 1
                         if force and os.path.exists(crop_destination):
@@ -2981,6 +2991,10 @@ def bulk_extract_crops(labels_to_crop, path_to_gsv_scrapes, destination_dir, mar
                         logging.info('%s.jpg %s distance %.3f m from %s', label_id, pano_id, estimate.distance_m,
                                      estimate.source if estimate.reason is None
                                      else '%s (%s)' % (estimate.source, estimate.reason))
+                if unverified_labels:
+                    budget.warning('dims_unverified', "%d labels on pano %s carry no recorded pano dims, so the "
+                                   "metadata/image dims check could not run against its %dx%d image "
+                                   "(dims_unverified)", unverified_labels, pano_id, pano.size[0], pano.size[1])
                 if no_pose_labels:
                     budget.warning('no_pose', "Skipped %d labels on pano %s: no pose for the tilt correction (%s)",
                                    no_pose_labels, pano_id, pose_reason)
@@ -3092,6 +3106,15 @@ def bulk_extract_crops(labels_to_crop, path_to_gsv_scrapes, destination_dir, mar
             message += (" %d of them were on a pano with no pose for the tilt correction (no_pose); crop.log's "
                         "no_pose lines (up to %d, one per pano) include them."
                         % (stale_no_pose, LOG_WARNINGS_PER_KIND))
+        logging.warning('%s', message)
+        print(message)
+    if counts['dims_unverified']:
+        # Both channels (#274): not an error and not a skip - the crops were cut - but nothing checked that
+        # their pano's frame is the one the labels were placed in.
+        message = ("%d labels had no recorded pano dimensions, so the metadata/image dims check could not "
+                   "verify their pano's frame (dims_unverified); a stored file in the wrong frame (#274) "
+                   "would be cropped without a warning. crop.log names up to %d of their panos."
+                   % (counts['dims_unverified'], LOG_WARNINGS_PER_KIND))
         logging.warning('%s', message)
         print(message)
     if counts['black_content']:

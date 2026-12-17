@@ -538,6 +538,14 @@ Dimensions are read from `pano_width`/`pano_height`, or from `width`/`height` fo
 `width`/`height` mean something else, a canvas or a bounding box, **every row is skipped as a dimension
 mismatch**. The skip is loud and counted, so this surfaces as a number rather than as bad crops.
 
+**No recorded dimensions (`dims_unverified`).** A label with no pano dimensions — null for a third-party
+photosphere, absent from a `labeldata.csv` — cannot be checked, so a stored file in the wrong frame (a
+truncated 13312×6656 file of a 16384×8192 pano,
+[#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)) is cropped without a word. Such
+a label is still cropped, and counted `dims_unverified`: an annotation, not a bucket, counted for every label
+that reaches the check (a `skipped_existing` one included, so a re-run reports the same number). `crop.log`
+gets one `dims_unverified` line per pano, and the summary one line on both channels.
+
 **Label position (`out_of_frame`).** A `pano_y` outside the image is skipped, because there is no way to
 recover it: the poles are not adjacent, so clamping produces clean imagery of a place the label is not in.
 `pano_x` is deliberately **not** checked — column 0 and column `pano_width` are the same place in the world,
@@ -651,8 +659,9 @@ path, including re-runs:
 success + skipped_existing + missing_pano + dims_mismatch + out_of_frame + black_content + no_pose + errors == total
 ```
 
-(`shifted_vertically` and `recut` annotate a success, and `stale_kept` annotates a label `--force` did not
-write — see below — so they are deliberately not in that sum.)
+(`shifted_vertically` and `recut` annotate a success, `stale_kept` annotates a label `--force` did not
+write — see below — and `dims_unverified` a label whose pano had no recorded dimensions to check, so they are
+deliberately not in that sum.)
 
 The run writes a rotating `crop.log` into the city's store, prints a per-outcome summary, and **exits 1 if
 any label errored** — a corrupt pano, a malformed metadata row, a failed write — so a cron wrapper can alert.
@@ -706,7 +715,8 @@ flood's own lines with it. Two bounds now apply, and both are needed:
   `crop_failed` (a failed write: a full or read-only store), `cannot_open` (a pano that exists but will not
   open: a dead mount that still answers a stat; or whose body cannot be decoded — a truncated file behind a
   good header — one line per pano), `dims_mismatch` (a stored file whose frame is not the pano's),
-  `out_of_frame`, `black_content` (a window withheld by the content check), and `provenance_unrecorded` (a crop whose manifest row could not be written). Each has its
+  `out_of_frame`, `black_content` (a window withheld by the content check), `dims_unverified` (labels with no
+  recorded dimensions, one line per pano), and `provenance_unrecorded` (a crop whose manifest row could not be written). Each has its
   own budget, so a flood of one cannot hide the first lines of another, which may be the actual cause.
 
 **Suppression drops lines, never counts.** Every label is still counted in its bucket, so the summary, the
