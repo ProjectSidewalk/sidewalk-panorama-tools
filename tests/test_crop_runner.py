@@ -272,7 +272,7 @@ class TestMetadataIntake:
         counts = crop_runner.bulk_extract_crops(labels, str(store), str(out))
         assert counts == {'total': 2, 'success': 1, 'skipped_existing': 0, 'missing_pano': 0,
                           'dims_mismatch': 0, 'out_of_frame': 0, 'shifted_vertically': 0,
-                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'errors': 1}
+                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 1, 'errors': 1}
         assert os.path.exists(crop_path(out, 1, 1))
 
     def test_csv_missing_required_column_fails_loudly(self, crop_runner, tmp_path):
@@ -601,7 +601,7 @@ class TestBulkExtractCrops:
         counts = crop_runner.bulk_extract_crops(labels, str(store), str(out))
         assert counts == {'total': 3, 'success': 2, 'skipped_existing': 0, 'missing_pano': 1,
                           'dims_mismatch': 0, 'out_of_frame': 0, 'shifted_vertically': 0,
-                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0,
+                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 2,
                           'errors': 0}
 
     def test_rerun_skips_existing_and_still_reconciles(self, crop_runner, tmp_path):
@@ -612,7 +612,7 @@ class TestBulkExtractCrops:
         counts = crop_runner.bulk_extract_crops(labels, str(store), str(out))
         assert counts == {'total': 2, 'success': 0, 'skipped_existing': 2, 'missing_pano': 0,
                           'dims_mismatch': 0, 'out_of_frame': 0, 'shifted_vertically': 0,
-                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0,
+                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 2,
                           'errors': 0}
 
     def test_every_outcome_is_accounted_for_exactly_once(self, crop_runner, tmp_path):
@@ -646,7 +646,7 @@ class TestBulkExtractCrops:
         assert crop_runner.COUNT_ANNOTATIONS == ANNOTATIONS
         assert counts == {'total': 7, 'success': 2, 'skipped_existing': 1, 'missing_pano': 1,
                           'dims_mismatch': 1, 'out_of_frame': 1, 'shifted_vertically': 1,
-                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0,
+                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 4,
                           'errors': 1}
 
     def test_a_corrupt_pano_does_not_kill_the_run(self, crop_runner, tmp_path, caplog):
@@ -751,7 +751,7 @@ class TestBulkExtractCrops:
         counts = crop_runner.bulk_extract_crops(labels, str(store), str(out))
         assert counts == {'total': 6, 'success': 1, 'skipped_existing': 0, 'missing_pano': 3,
                           'dims_mismatch': 0, 'out_of_frame': 0, 'shifted_vertically': 0,
-                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'errors': 2}
+                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 1, 'errors': 2}
         assert reconciles(counts)
 
     def test_a_truncated_pano_is_one_error_per_label(self, crop_runner, tmp_path, caplog):
@@ -769,7 +769,7 @@ class TestBulkExtractCrops:
             counts = crop_runner.bulk_extract_crops(labels, str(store), str(out))
         assert counts == {'total': 3, 'success': 1, 'skipped_existing': 0, 'missing_pano': 0,
                           'dims_mismatch': 0, 'out_of_frame': 0, 'shifted_vertically': 0,
-                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'errors': 2}
+                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 3, 'errors': 2}
         # One decode attempt and one line for the pano (#164), not a crop_failed line per label.
         assert 'cannot decode' in caplog.text
         assert 'Failed to crop label' not in caplog.text
@@ -801,7 +801,7 @@ class TestBulkExtractCrops:
             [label_row(pano_id='', label_id=1), label_row(pano_id='   ', label_id=2)], str(store), str(out))
         assert counts == {'total': 2, 'success': 0, 'skipped_existing': 0, 'missing_pano': 0,
                           'dims_mismatch': 0, 'out_of_frame': 0, 'shifted_vertically': 0,
-                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'errors': 2}
+                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 0, 'errors': 2}
 
     @pytest.mark.parametrize('bad', ['../testpano0001', '/etc/x', 'ab/cd', 'a b'])
     def test_a_pano_id_that_is_not_a_provider_id_is_an_error(self, crop_runner, tmp_path, bad):
@@ -824,7 +824,7 @@ class TestBulkExtractCrops:
         counts = crop_runner.bulk_extract_crops(labels, str(store), str(out))
         assert counts == {'total': 2, 'success': 1, 'skipped_existing': 0, 'missing_pano': 0,
                           'dims_mismatch': 0, 'out_of_frame': 0, 'shifted_vertically': 0,
-                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'errors': 1}
+                          'recut': 0, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 2, 'errors': 1}
         assert os.path.exists(crop_path(out, 2, 2))
 
     def test_the_label_type_directory_is_made_once_per_type(self, crop_runner, tmp_path, monkeypatch):
@@ -2194,12 +2194,14 @@ class TestTheLabelTypeMapMatchesTheDocumentedTable:
 # ---------------------------------------------------------------------------
 
 def counts_dict(total, errors=0, success=0, skipped_existing=0, missing_pano=0, dims_mismatch=0,
-                out_of_frame=0, shifted_vertically=0, recut=0, stale_kept=0, black_content=0, no_pose=0):
+                out_of_frame=0, shifted_vertically=0, recut=0, stale_kept=0, black_content=0, no_pose=0,
+                dims_unverified=0):
     """A counts dict shaped exactly like bulk_extract_crops', for unit-testing the alarm alone."""
     return {'total': total, 'success': success, 'skipped_existing': skipped_existing,
             'missing_pano': missing_pano, 'dims_mismatch': dims_mismatch,
             'out_of_frame': out_of_frame, 'shifted_vertically': shifted_vertically, 'recut': recut,
-            'stale_kept': stale_kept, 'black_content': black_content, 'no_pose': no_pose, 'errors': errors}
+            'stale_kept': stale_kept, 'black_content': black_content, 'no_pose': no_pose, 'errors': errors,
+            'dims_unverified': dims_unverified}
 
 
 def unparseable_rows(n, first_label_id=1):
@@ -2445,7 +2447,7 @@ class TestTheSystemicFailureAlarm:
             + unparseable_rows(4, first_label_id=10),
             str(store), str(out))
         assert reconciles(mixed)
-        assert mixed == counts_dict(6, success=2, errors=4)
+        assert mixed == counts_dict(6, success=2, errors=4, dims_unverified=2)
 
     def test_it_changes_neither_the_exit_code_nor_the_summary(self, crop_runner, tmp_path, capsys):
         """Driven through main() so the durable channel is the real rotating crop.log rather than
@@ -3453,7 +3455,7 @@ class TestForceRecut:
 
         assert counts == {'total': 1, 'success': 1, 'skipped_existing': 0, 'missing_pano': 0,
                           'dims_mismatch': 0, 'out_of_frame': 0, 'shifted_vertically': 0,
-                          'recut': 1, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0,
+                          'recut': 1, 'stale_kept': 0, 'black_content': 0, 'no_pose': 0, 'dims_unverified': 1,
                           'errors': 0}
         with open(crop_path(out, 1, 1), 'rb') as f:
             recut = f.read()
