@@ -113,7 +113,7 @@ def city_store(out_dir, city='seattle-wa'):
 # annotates a dims_mismatch or out_of_frame skip under --force that left an old crop in place.
 DISJOINT_OUTCOMES = ('success', 'skipped_existing', 'missing_pano', 'dims_mismatch',
                      'out_of_frame', 'black_content', 'no_pose', 'errors')
-ANNOTATIONS = ('shifted_vertically', 'recut', 'stale_kept')
+ANNOTATIONS = ('shifted_vertically', 'recut', 'stale_kept', 'dims_unverified')
 
 
 def reconciles(counts):
@@ -1286,6 +1286,51 @@ class TestDimsReconciliation:
         row.update(pano_width=None, pano_height=None)
         counts = crop_runner.bulk_extract_crops([row], str(store), str(out))
         assert counts['out_of_frame'] == 1 and counts['success'] == 0
+
+    def test_labels_with_no_recorded_dims_are_counted_dims_unverified(self, crop_runner, tmp_path, caplog,
+                                                                     capsys):
+        """#274: the dims check cannot run without recorded dims, so a truncated 13312x6656 file of a
+        16384x8192 pano is cropped in the wrong frame unseen. Counted (an annotation, not a bucket), one
+        warning per PANO - every label of a third-party photosphere has null dims - and a summary line on
+        both channels."""
+        store, out = tmp_path / 'store', tmp_path / 'crops'
+        put_pano(store, 'testpano0001')
+        put_pano(store, 'testpano0002')
+        rows = [label_row(label_id=1), label_row(label_id=2),
+                label_row(pano_id='testpano0002', label_id=3)]
+        verified = label_row(pano_id='testpano0002', label_id=4)
+        verified.update(pano_width=2048, pano_height=1024)
+        with caplog.at_level(logging.WARNING):
+            counts = crop_runner.bulk_extract_crops(rows + [verified], str(store), str(out))
+
+        assert counts['success'] == 4
+        assert counts['dims_unverified'] == 3
+        assert reconciles(counts)
+        per_pano = [r.getMessage() for r in caplog.records if 'dims_unverified' in r.getMessage()
+                    and 'testpano000' in r.getMessage()]
+        assert len(per_pano) == 2
+        assert any('testpano0001' in m and '2 labels' in m for m in per_pano)
+        out_text = capsys.readouterr().out
+        assert '3 labels' in out_text and 'dims_unverified' in out_text
+
+    def test_dims_unverified_is_the_same_on_a_re_run(self, crop_runner, tmp_path):
+        """Counted at the dims check, before the exists check, so skipped_existing labels count too."""
+        store, out = tmp_path / 'store', tmp_path / 'crops'
+        put_pano(store, 'testpano0001')
+        rows = [label_row(label_id=1), label_row(label_id=2)]
+        crop_runner.bulk_extract_crops(rows, str(store), str(out))
+
+        counts = crop_runner.bulk_extract_crops(rows, str(store), str(out))
+
+        assert counts['skipped_existing'] == 2
+        assert counts['dims_unverified'] == 2
+
+    def test_labels_that_never_reach_the_dims_check_are_not_dims_unverified(self, crop_runner, tmp_path):
+        store, out = tmp_path / 'store', tmp_path / 'crops'
+        counts = crop_runner.bulk_extract_crops([label_row()], str(store), str(out))
+
+        assert counts['missing_pano'] == 1
+        assert counts['dims_unverified'] == 0
 
     def test_nan_dims_metadata_proceeds(self, crop_runner, tmp_path):
         """cvMetadata serves null dims for third-party photospheres; a NaN is absent, not mismatched."""
