@@ -745,7 +745,14 @@ even at 16384×8192 (served larger still) has no terminal state in this mode: ea
 probe requests on it again, takes a `--max-panos` slot, and counts in the dry run's `would_fetch`. Accepted in
 the plan, since no pano is known to be served wider than 16384. The stored file is decoded once before any
 request, so one whose header and end marker are whole but whose body will not decode is `unreadable` at zero
-requests, not a failure after the fan-out.
+requests, not a failure after the fan-out. That `unreadable` still goes through the fetch's bookkeeping: it takes
+a `--max-panos` slot and the `--min-pano-interval` wait, counts in the dry run's `would_fetch` (the dry run does
+not decode), and resets the consecutive-failure count. An OS error reading the file (`EIO`, a permission, the
+file gone) is not `unreadable` but a transient failure, retried next run. The decode costs every candidate a
+full-file decode (a fraction of a second at 13312×6656) before its first request, `gone` panos included, so a
+`--min-pano-interval` paces requests a little more loosely than its value says. The file's size and mtime are
+taken with the decode and checked again before the gate judges and before the swap; a file that changed during
+the fetch is a transient failure, neither judged nor replaced.
 
 **The gate.** After `gone`, `frame_shrank`, `frame_grew`, `upscaled`, `undersized` and `too_black`, and before
 any write, the fresh stitch's top-left 13312×6656 is compared with the stored file on luma over rows
@@ -783,10 +790,12 @@ no recorded frame and is an error with this flag, as is `--allow-dims-change`.
 **Afterwards.** The display copy, if there is one, is rewritten from the new raster as after any swap, and
 must be: `downscaled_size` gives 8192×4096 for both frames, so a stale copy would read as current for ever.
 Crops already cut near the seam of a truncated file wrapped at x = 13311, so they stay wrong after `recovered`
-until they are re-cut. **Peak memory is about 1.0 GB a pano** (962–1,032 MB measured at 13312×6656 →
-16384×8192, up to 1,044 MB with `--measure`; a default-mode `replaced` at 16384×8192 is 709 MB in the same
+until they are re-cut. **Peak memory is about 1.0 GB a pano** (953–1,032 MB measured at 13312×6656 →
+16384×8192, up to 1,052 MB with `--measure`; a default-mode `replaced` at 16384×8192 is 709 MB in the same
 harness): the fresh 16384×8192 raster is 403 MB, and the gate adds the stored file's luma (89 MB, uint8) and one
-512-row strip at a time. The first draft held float32 copies and peaked at about 2.1 GB
+512-row strip at a time. A pano with a display copy peaks higher, at **about 1.2 GB** (1,182–1,242 MB,
+1,254–1,261 MB with `--measure`; a default-mode `replaced` with one is 966 MB): the refresh downscales the new
+raster after the swap. The first draft held float32 copies and peaked at about 2.1 GB
 ([#275](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/pull/275) review).
 
 **Rollout, each step on Jon's OK.** `--dry-run` on one city's list: it prints the candidates' stored-mtime

@@ -13,6 +13,7 @@ The one place real bytes are used is the recovery measurement, which is pinned a
 """
 
 import csv
+import errno
 import gzip
 import io
 import json
@@ -2070,6 +2071,20 @@ class TestMatchTruncated:
 
         assert set(result) == {'match', 'band_mae', 'worst_tile_mae'}
 
+    @pytest.mark.parametrize('detail, diffs_per_strip', [(False, 1), (True, 2)])
+    def test_the_raw_diff_is_skipped_unless_asked(self, monkeypatch, detail, diffs_per_strip):
+        """#275 review 2: the key check above passes with the loop's `if detail:` removed, since the result
+        keys are added by a second branch. Counting _abs_diff calls kills that mutant."""
+        truth = noise()
+        stored = self.stored_luma(truth)
+        calls = []
+        real = rp._abs_diff
+        monkeypatch.setattr(rp, '_abs_diff', lambda a, b: calls.append(1) or real(a, b))
+
+        rp.match_truncated(stored, truth, SMALL_BAND, SMALL_TILE, detail=detail)
+
+        assert len(calls) == diffs_per_strip * (SMALL_BAND[1] - SMALL_BAND[0]) // SMALL_TILE
+
     @pytest.mark.parametrize('band, tile', [
         ((160, 360), SMALL_TILE),     # the band's height: 200 rows, so 8 would be dropped silently
         (SMALL_BAND, 48),             # the stored width: 832 is not a multiple of 48
@@ -2080,11 +2095,29 @@ class TestMatchTruncated:
         with pytest.raises(ValueError, match='does not divide'):
             rp.match_truncated(self.stored_luma(truth), truth, band, tile)
 
+    @pytest.mark.parametrize('band, tile', [
+        (SMALL_BAND, 0),                                # tile 0 would be a ZeroDivisionError
+        (SMALL_BAND, -32),
+        ((SMALL_STORED[1] - 64, SMALL_STORED[1] + 32), SMALL_TILE),   # runs past the stored file
+        ((-32, 64), SMALL_TILE),
+        ((SMALL_BAND[0], SMALL_BAND[0]), SMALL_TILE),   # empty
+    ])
+    def test_a_band_or_tile_that_does_not_fit_the_file_is_refused(self, band, tile):
+        """#275 review 2: before, a band past the file's last row made numpy return a short strip, and the
+        error was a reshape's, not one naming the band."""
+        truth = noise()
+        with pytest.raises(ValueError, match='do not fit'):
+            rp.match_truncated(self.stored_luma(truth), truth, band, tile)
+
     def test_every_table_row_divides_into_whole_tiles(self):
         for (stored, _recorded), geometry in rp.TRUNCATED_FRAMES.items():
             top, bottom = geometry.band_rows
+            assert geometry.tile > 0
             assert stored[0] % geometry.tile == 0 and (bottom - top) % geometry.tile == 0
             assert 0 <= top < bottom <= stored[1]
+            # Strip edges on 16-px MCU boundaries (4:2:0 is 16x16), so each strip encodes alone as it does
+            # inside the whole band; that is what the strip-at-a-time gate rests on (#275 review 2).
+            assert geometry.tile % 16 == 0 and top % 16 == 0
 
     def test_it_reports_a_per_tile_grid_over_the_band(self):
         truth = noise()
@@ -2213,13 +2246,18 @@ class TestRecoverTruncatedSwap:
 
         assert recover(tmp_path, [recorded()])['recovered'] == 1
 
+    # #275 review 2: the first and last tile rows and the last column are where the strip loop's bounds
+    # live; range(rows - 1) and range(1, rows) each pass every interior position.
+    @pytest.mark.parametrize('column, row', [(3, 2), (0, 0), (SMALL_STORED[0] // SMALL_TILE - 1,
+                                                          (SMALL_BAND[1] - SMALL_BAND[0]) // SMALL_TILE - 1)],
+                             ids=['interior', 'first-row', 'last-row-last-column'])
     def test_one_changed_tile_is_a_mismatch_even_when_the_band_mean_passes(self, tmp_path, monkeypatch,
-                                                                         small_truncation):
+                                                                         small_truncation, column, row):
         truth = noise()
         path = store_truncated(tmp_path, truth)
         before = open(path, 'rb').read()
         fresh = truth.copy()
-        fresh.paste(noise(9, (SMALL_TILE, SMALL_TILE)), (SMALL_TILE * 3, SMALL_BAND[0] + SMALL_TILE * 2))
+        fresh.paste(noise(9, (SMALL_TILE, SMALL_TILE)), (SMALL_TILE * column, SMALL_BAND[0] + SMALL_TILE * row))
         serve(monkeypatch, fresh)
         measurements = []
 
@@ -2270,6 +2308,68 @@ class TestRecoverTruncatedSwap:
         counts = recover(tmp_path, [recorded()])
 
         assert counts['unreadable'] == 1 and not counts['transient_failures']
+
+    @pytest.mark.parametrize('error', [PermissionError(errno.EACCES, 'denied'), OSError(errno.EIO, 'I/O error'),
+                                       FileNotFoundError(errno.ENOENT, 'gone')])
+    def test_an_os_error_reading_the_stored_file_is_transient_not_unreadable(self, tmp_path, monkeypatch,
+                                                                             small_truncation, error):
+        """#275 review 2: `unreadable` is a statement about the file's bytes. An OS error (a flaky mount, a
+        permission) says nothing about them, so it is a transient failure, retried next run."""
+        store_truncated(tmp_path, noise())
+        no_seams(monkeypatch)
+
+        def fail(fp):
+            raise error
+        monkeypatch.setattr(rp, '_luma_of_file', fail)
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['transient_failures'] == 1 and not counts['unreadable']
+        assert ledger_rows(tmp_path)[1:] == []
+
+    @pytest.mark.parametrize('outcome_if_unchanged, fresh_seed', [('recovered', None), ('mismatch', 9)])
+    def test_a_stored_file_that_changes_during_the_fetch_is_neither_judged_nor_swapped(
+            self, tmp_path, monkeypatch, small_truncation, outcome_if_unchanged, fresh_seed):
+        """#275 review 2: the luma is decoded before the fetch; a file rewritten while the fan-out ran (another
+        writer, a restore) must not be judged on that stale decode, nor overwritten. Transient, unledgered."""
+        truth = noise()
+        path = store_truncated(tmp_path, truth)
+        fresh = truth if fresh_seed is None else noise(fresh_seed, SMALL_RECORDED)
+
+        def fetch_while_someone_writes(pano_id, w, h, z):
+            stat = os.stat(path)
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10 ** 9))
+            return gsv.StitchedPano(fresh.copy(), 0, False)
+        stub_seams(monkeypatch, fetch=fetch_while_someone_writes)
+        changed = open(path, 'rb').read()
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['transient_failures'] == 1 and not counts[outcome_if_unchanged]
+        assert open(path, 'rb').read() == changed
+        assert ledger_rows(tmp_path)[1:] == []
+
+    def test_a_stored_file_that_changes_while_the_gate_runs_is_not_swapped(self, tmp_path, monkeypatch,
+                                                                         small_truncation):
+        """The second check, just before the swap: the gate takes seconds at the shipped size. Kills its
+        removal, which the test above cannot see (the first check fires there)."""
+        truth = noise()
+        path = store_truncated(tmp_path, truth)
+        serve(monkeypatch, truth)
+        real = rp.match_truncated
+
+        def match_while_someone_writes(*args, **kwargs):
+            stat = os.stat(path)
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10 ** 9))
+            return real(*args, **kwargs)
+        monkeypatch.setattr(rp, 'match_truncated', match_while_someone_writes)
+        before = open(path, 'rb').read()
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['transient_failures'] == 1 and not counts['recovered']
+        assert open(path, 'rb').read() == before
+        assert ledger_rows(tmp_path)[1:] == []
 
     def test_the_gate_runs_before_any_write(self, tmp_path, monkeypatch, small_truncation):
         store_truncated(tmp_path, noise(1))
@@ -2498,7 +2598,7 @@ class TestRecoverTruncatedMeasure:
         (record,) = self.records(tmp_path)
         grid = record['tile_frac_over_8']
         # Two independent uniform noises differ by more than 8 on ~94% of pixels, and by more than 80 on ~40%.
-        assert grid[changed[1]][changed[0]] > 0.9
+        assert grid[changed[1]][changed[0]] == pytest.approx(0.94, abs=0.03)
         assert sum(v for row in grid for v in row) == pytest.approx(grid[changed[1]][changed[0]])
         # Independent uniform noise: the expected |difference| is ~85 luma levels before JPEG; well above 40.
         assert record['below_band_mae'] > 40
@@ -2638,8 +2738,9 @@ class TestRecoverTruncatedCommandLine:
 
 class TestRecoverTruncatedAtTheShippedGeometry:
     """One end-to-end run at 13312x6656 -> 16384x8192, unpatched: the table, the band rows and the tile size
-    are the shipped ones. About 1.0 GB peak RSS per pano at this geometry (962-1,032 MB measured after the #275
-    review, from ~2.1 GB; a default-mode swap is 709 MB) and some seconds; smooth content keeps the JPEGs small."""
+    are the shipped ones. About 1.0 GB peak RSS per pano at this geometry (953-1,032 MB measured after the #275
+    reviews, from ~2.1 GB; ~1.2 GB with a display copy; a default-mode swap is 709 MB) and some seconds;
+    smooth content keeps the JPEGs small."""
 
     def test_a_real_size_truncated_file_is_recovered(self, tmp_path, monkeypatch):
         small = noise(274, (256, 128))
