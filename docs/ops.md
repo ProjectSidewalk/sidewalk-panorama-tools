@@ -212,7 +212,8 @@ Three properties of the sidecar hold for as long as any copy is on a store:
 
 ##### A repaired panorama's copy is refreshed, never created
 
-`refetch_panos.py` swaps the native bytes only under an unchanged frame, so a sidecar left behind keeps the
+`refetch_panos.py` swaps the native bytes only under an unchanged frame — or, under `--recover-truncated`,
+from 13312x6656 to 16384x8192, two frames whose copies are both 8192x4096 — so a sidecar left behind keeps the
 width its name promises and reads as current to the sweep for ever: the viewer would go on serving a copy of
 exactly the imagery the repair replaced. So `_refresh_display_copy` is the one thing the switch does **not**
 fully turn off. It writes where a copy is already on the store and nowhere else — the switch says stop making
@@ -225,7 +226,8 @@ work that has landed. Crops are the artifact that is still *not* refreshed — s
 Leaving it would be the one
 outcome nothing could ever repair: the write is atomic, so a failed rewrite leaves the *old* copy intact, and
 `sidecar_is_current` judges from dimensions alone (a decode per panorama is the whole cost the sweep exists
-to avoid) while every gate in `refetch_panos` refuses a swap that changes the frame — so that old copy would
+to avoid) while every swap `refetch_panos` makes leaves the copy's frame unchanged (`--recover-truncated`'s
+13312x6656 to 16384x8192 included: both copy to 8192x4096) — so that old copy would
 have *exactly* the expected dimensions, and every later sweep would report it `current` and write nothing. A
 *missing* copy is what the sweep fills: the next `downscale_panos.py` run sees it absent and cuts a fresh one
 from the repaired panorama, and until then the web app serves the native file, which is correct, just larger.
