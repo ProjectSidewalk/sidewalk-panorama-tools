@@ -1312,6 +1312,8 @@ class TestDimsReconciliation:
         assert any('testpano0001' in m and '2 labels' in m for m in per_pano)
         out_text = capsys.readouterr().out
         assert '3 labels' in out_text and 'dims_unverified' in out_text
+        # Both channels: the summary line is in the log as well (#275 review).
+        assert any(m.startswith('3 labels had no recorded pano dimensions') for m in caplog.messages)
 
     def test_dims_unverified_is_the_same_on_a_re_run(self, crop_runner, tmp_path):
         """Counted at the dims check, before the exists check, so skipped_existing labels count too."""

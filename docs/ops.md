@@ -580,7 +580,8 @@ depth stays valid for a different reason: the artifact holds nothing derived fro
 
 **It replaces a stored panorama only when the replacement is strictly better** — this tool is the second tier
 of [the archive rule](#the-store-is-an-archive-not-a-cache), which is where the reasoning lives and which also
-records the one case these gates do not cover. Every outcome but `replaced` leaves the stored bytes untouched,
+records the one case these gates do not cover. Every outcome but `replaced` (and `--recover-truncated`'s
+`recovered`) leaves the stored bytes untouched,
 and the swap itself goes through the same `.part`-and-rename as a download.
 
 The subtlest of the refusals is `frame_grew`, and it is the reason the tool probes before it fetches. The
@@ -629,7 +630,8 @@ The outcomes that cost requests — every one except `undersized` and `frame_shr
 permanent.** Anything transient — a failed tile, a mostly-black stitch, a full store — is counted, logged, and
 left unledgered, so it retries on the next run.
 
-The five zero-request outcomes are **not** ledgered, on purpose. Each is recomputed from the store in
+The five zero-request outcomes (six under `--recover-truncated`, with `not_truncated`) are **not** ledgered, on
+purpose. Each is recomputed from the store in
 microseconds, so a row would buy nothing — and two of them are properties of the flags rather than of the
 pano: `already_clean` moves with `--fixed-after`, `dims_changed` with `--allow-dims-change` and whichever
 work-list was passed. Ledgering them would lock one run's flag values in. Not ledgering them is also what makes
@@ -724,7 +726,7 @@ as the fresh one, so it roughly doubles peak memory and is meant for a pilot.
 
 Some stored files are **13312×6656 while the pano's recorded frame is 16384×8192**, and Google serves it at
 that size ([#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)). Each is the top-left
-26×13 tiles of the 32×16 zoom-5 grid, about 81% of the pano, and its seam does not close. Before the #74/#181
+26×13 tiles of the 32×16 zoom-5 grid — 81% of each axis, 66% of the pano's area — and its seam does not close. Before the #74/#181
 frame checks the downloader sized its grid from `/adminapi/panos`, and a stale 13312 there fetched the corner.
 A pano's frame does not change ([#217](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/217)),
 so the record is right and the file is wrong. The default mode cannot repair these: it fetches at the stored
@@ -738,7 +740,12 @@ python3 refetch_panos.py <storage-dir> --worklist <census.csv> --worklist-city <
 16384×8192 — at the recorded frame. Every other row is `not_truncated`, at zero requests, and so is a row with
 no frame in the work-list. A pair whose stored file is cut short is `unreadable`, also at zero requests.
 `--fixed-after` does not apply. A ledgered `frame_grew` does not block a pano in this mode; every other
-ledgered status does, and a second `frame_grew` is not written twice.
+ledgered status does, and a second `frame_grew` is not written twice. So a pano that answers `frame_grew`
+even at 16384×8192 (served larger still) has no terminal state in this mode: each pass spends its two or three
+probe requests on it again, takes a `--max-panos` slot, and counts in the dry run's `would_fetch`. Accepted in
+the plan, since no pano is known to be served wider than 16384. The stored file is decoded once before any
+request, so one whose header and end marker are whole but whose body will not decode is `unreadable` at zero
+requests, not a failure after the fan-out.
 
 **The gate.** After `gone`, `frame_shrank`, `frame_grew`, `upscaled`, `undersized` and `too_black`, and before
 any write, the fresh stitch's top-left 13312×6656 is compared with the stored file on luma over rows
@@ -758,7 +765,10 @@ midpoint of the probe's two populations) **and** no 512-px tile's MAE is above `
 `mismatch` is a neutral word on purpose: the gate cannot tell a Google re-render from a stored file the 2022
 code resized from a zoom-3 grid, a stored tile left black, or encoder drift. The numbers on the line, and the
 `--measure` record (written for both outcomes; for `recovered` only once the swap lands), are what separate
-them. `frame_shrank` panos (Google serves 13312) keep their file, and their log lines are the list for a
+them. Those records go to their own file, `refetch_truncated_measurements.jsonl`: their schema is not the
+`fover` records', and `reports/scripts/refetch_pilot.py` reads `refetch_measurements.jsonl`. The raw-stitch MAE,
+the per-tile share of pixels off by more than 8 and the MAE of rows 5632–6656 are computed only for that
+record. `frame_shrank` panos (Google serves 13312) keep their file, and their log lines are the list for a
 SidewalkWebpage record fix.
 
 **What the gate does not see.** A local change under about 1.5 MAE over a tile — a 200×200 blur of 10 luma is
@@ -773,7 +783,11 @@ no recorded frame and is an error with this flag, as is `--allow-dims-change`.
 **Afterwards.** The display copy, if there is one, is rewritten from the new raster as after any swap, and
 must be: `downscaled_size` gives 8192×4096 for both frames, so a stale copy would read as current for ever.
 Crops already cut near the seam of a truncated file wrapped at x = 13311, so they stay wrong after `recovered`
-until they are re-cut. Peak memory is about 0.75 GB a pano.
+until they are re-cut. **Peak memory is about 1.0 GB a pano** (962–1,032 MB measured at 13312×6656 →
+16384×8192, up to 1,044 MB with `--measure`; a default-mode `replaced` at 16384×8192 is 709 MB in the same
+harness): the fresh 16384×8192 raster is 403 MB, and the gate adds the stored file's luma (89 MB, uint8) and one
+512-row strip at a time. The first draft held float32 copies and peaked at about 2.1 GB
+([#275](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/pull/275) review).
 
 **Rollout, each step on Jon's OK.** `--dry-run` on one city's list: it prints the candidates' stored-mtime
 range and a count per month, to read against the date the frame checks reached the scraper box; a truncated

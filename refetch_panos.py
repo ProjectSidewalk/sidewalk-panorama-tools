@@ -103,6 +103,9 @@ MAX_CONSECUTIVE_FAILURES = 5
 
 LEDGER_FILENAME = 'refetch_log.csv'
 MEASUREMENTS_FILENAME = 'refetch_measurements.jsonl'
+# --recover-truncated's records have another schema (#275 review), so they never share the fover file that
+# reports/scripts/refetch_pilot.py reads.
+TRUNCATED_MEASUREMENTS_FILENAME = 'refetch_truncated_measurements.jsonl'
 LOG_FILENAME = 'refetch.log'
 
 # Every outcome the pass can reach, in the order the summary prints them. Everything else that can happen is
@@ -112,7 +115,7 @@ OUTCOMES = ('absent', 'unreadable', 'not_affected', 'already_clean', 'dims_chang
             'recovered', 'mismatch')
 
 # The outcomes the ledger remembers, so a later run never re-attempts them: the ones that cost requests to
-# reach, and whose answer is a property of the panorama or of Google. The five zero-request outcomes are
+# reach, and whose answer is a property of the panorama or of Google. The zero-request outcomes are
 # deliberately NOT here. Each is recomputed from the store in microseconds, so remembering one buys nothing -
 # and two of them are properties of the FLAGS rather than the panorama: `already_clean` moves with
 # --fixed-after, `dims_changed` with --allow-dims-change and whichever work-list was passed. Ledgering them
@@ -218,8 +221,9 @@ def build_parser():
     parser = argparse.ArgumentParser(
         description='Re-fetch panoramas downloaded while the CBK URL carried `fover`, recovering the polar-'
                     'band resolution it cost (#73). Idempotent: a panorama with a permanent outcome in '
-                    'refetch_log.csv is never re-attempted, and every outcome but `replaced` and `recovered` '
-                    'leaves the stored file byte-for-byte untouched.')
+                    'refetch_log.csv is never re-attempted (--recover-truncated looks past `frame_grew`), and '
+                    'every outcome but `replaced` and `recovered` leaves the stored file byte-for-byte '
+                    'untouched.')
     parser.add_argument('storage_path',
                         help='Root of the pano store - the directory holding the 2-char shard dirs.')
     source = parser.add_mutually_exclusive_group(required=True)
@@ -260,7 +264,8 @@ def build_parser():
                         help='Record what each swap actually recovered to %s, one line per swapped '
                              'panorama, written as the swap lands. Decodes the stored frame as well as the '
                              'fresh one, so it roughly doubles peak memory - meant for a pilot, not a bulk '
-                             'pass.' % MEASUREMENTS_FILENAME)
+                             'pass. Under --recover-truncated, one line per recovered OR mismatch panorama, to '
+                             '%s.' % (MEASUREMENTS_FILENAME, TRUNCATED_MEASUREMENTS_FILENAME))
     parser.add_argument('--recover-truncated', action='store_true',
                         help='Recover stored 13312x6656 files of panos recorded at 16384x8192 (#274): fetch '
                              'at the work-list\'s recorded frame and swap only if the fresh stitch\'s top-left '
@@ -481,14 +486,28 @@ def _save_pano(image, fp):
 
 
 def _luma_of_file(fp):
-    """A JPEG's luma as a float32 array, decoded luma-only (`draft('L')`): no chroma upsampling, so a band
+    """A JPEG's luma as a uint8 array, decoded luma-only (`draft('L')`): no chroma upsampling, so a band
     re-encoded alone decodes to exactly the luma it has inside a whole-frame encode when its edges are
-    MCU-aligned."""
+    MCU-aligned. uint8, not float: a 13312x6656 file is 89 MB this way and 354 MB as float32 (#275 review)."""
     import numpy as np
     from PIL import Image
     with Image.open(fp) as image:
         image.draft('L', image.size)
-        return np.asarray(image.convert('L'), dtype=np.float32)
+        luma = image.convert('L')
+        size = luma.size
+        # frombuffer over tobytes(), not asarray(): asarray copies the bytes into a second array, one more
+        # 89 MB raster at peak. The result is read-only, which every caller is.
+        data = luma.tobytes()
+        del luma
+        return np.frombuffer(data, dtype=np.uint8).reshape(size[1], size[0])
+
+
+def _abs_diff(a, b):
+    """|a - b| of two uint8 arrays, as uint8 (it is at most 255): one int16 temporary, never a float copy."""
+    import numpy as np
+    out = np.subtract(a, b, dtype=np.int16)
+    np.abs(out, out=out)
+    return out.astype(np.uint8)
 
 
 def _recompressed_luma(image, box):
@@ -499,17 +518,21 @@ def _recompressed_luma(image, box):
     return _luma_of_file(buf)
 
 
-def match_truncated(stored_luma, fresh_image, band_rows, tile, max_band_mae=None, max_tile_mae=None):
+def match_truncated(stored_luma, fresh_image, band_rows, tile, max_band_mae=None, max_tile_mae=None,
+                    detail=False):
     """Is the stored file the top-left corner of `fresh_image`? The --recover-truncated gate (#274). Pure.
 
-    Compares rows `band_rows` of the stored luma (the whole stored file, H x W) with the same rows of the
+    Compares rows `band_rows` of the stored luma (the whole stored file, H x W, uint8) with the same rows of the
     fresh stitch's top-left W columns, re-encoded through _save_pano and decoded luma-only, so both sides are
     saved files. A match needs both the band's mean absolute difference <= max_band_mae and its worst
     `tile` x `tile` block <= max_tile_mae.
 
-    @return dict: match (bool), band_mae (recompressed, the gated number), band_mae_raw (stored against the
-            unsaved stitch, for the record), worst_tile_mae, and tile_frac_over_8 (per tile, the fraction of
-            pixels differing by more than MATCH_PIXEL_DIFF), a list of rows.
+    @return dict: match (bool), band_mae (recompressed, the gated number) and worst_tile_mae; with `detail`
+            (--measure) also band_mae_raw (stored against the unsaved stitch) and tile_frac_over_8 (per tile,
+            the fraction of pixels differing by more than MATCH_PIXEL_DIFF, a list of rows), which nothing
+            else reads and which cost a raster each.
+    @raise  ValueError when `tile` does not divide both the band's height and the stored width: a partial
+            strip would be dropped from the tile check. Every TRUNCATED_FRAMES row is tested to divide.
 
     What it does not see: a local change under about max_tile_mae over a tile, and anything outside the band
     (54% of a 13312x6656 file, the near ground included). docs/ops.md says so too.
@@ -519,22 +542,35 @@ def match_truncated(stored_luma, fresh_image, band_rows, tile, max_band_mae=None
     max_tile_mae = MATCH_MAX_TILE_MAE if max_tile_mae is None else max_tile_mae
     top, bottom = band_rows
     width = stored_luma.shape[1]
-    stored_band = stored_luma[top:bottom]
-    diff = np.abs(stored_band - _recompressed_luma(fresh_image, (0, top, width, bottom)))
-    raw = np.asarray(fresh_image.crop((0, top, width, bottom)).convert('L'), dtype=np.float32)
+    if (bottom - top) % tile or width % tile or bottom <= top:
+        raise ValueError('tile %d does not divide the %dx%d band' % (tile, width, bottom - top))
     rows, cols = (bottom - top) // tile, width // tile
-    tiles = diff[:rows * tile, :cols * tile].reshape(rows, tile, cols, tile)
-    tile_mae = tiles.mean(axis=(1, 3))
-    tile_frac = (tiles > MATCH_PIXEL_DIFF).mean(axis=(1, 3))
-    band_mae = float(diff.mean())
-    worst_tile = float(tile_mae.max())
-    return {
+    # One tile row at a time (#275 review, memory): each strip is MCU-aligned, so re-encoding it alone gives
+    # the same luma as re-encoding the whole band, and the RGB crop, its encode and its diff are 1/rows the size.
+    tile_sums = np.zeros((rows, cols), dtype=np.float64)
+    tile_over = np.zeros((rows, cols), dtype=np.float64)
+    raw_sum = 0.0
+    for r in range(rows):
+        y0, y1 = top + r * tile, top + (r + 1) * tile
+        stored_strip = stored_luma[y0:y1]
+        diff = _abs_diff(stored_strip, _recompressed_luma(fresh_image, (0, y0, width, y1)))
+        tile_sums[r] = diff.reshape(tile, cols, tile).sum(axis=(0, 2), dtype=np.float64)
+        if detail:
+            tile_over[r] = (diff > MATCH_PIXEL_DIFF).reshape(tile, cols, tile).sum(axis=(0, 2))
+            raw = np.asarray(fresh_image.crop((0, y0, width, y1)).convert('L'), dtype=np.uint8)
+            raw_sum += float(_abs_diff(stored_strip, raw).sum(dtype=np.float64))
+    pixels_per_tile = float(tile * tile)
+    band_mae = float(tile_sums.sum() / (pixels_per_tile * rows * cols))
+    worst_tile = float((tile_sums / pixels_per_tile).max())
+    result = {
         'match': band_mae <= max_band_mae and worst_tile <= max_tile_mae,
         'band_mae': band_mae,
-        'band_mae_raw': float(np.abs(stored_band - raw).mean()),
         'worst_tile_mae': worst_tile,
-        'tile_frac_over_8': [[round(float(v), 6) for v in row] for row in tile_frac],
     }
+    if detail:
+        result['band_mae_raw'] = raw_sum / (pixels_per_tile * rows * cols)
+        result['tile_frac_over_8'] = [[round(float(v) / pixels_per_tile, 6) for v in row] for row in tile_over]
+    return result
 
 
 def _stored_path(storage_path, pano_id):
@@ -544,8 +580,8 @@ def _stored_path(storage_path, pano_id):
 def decide_without_fetching(storage_path, record, fixed_after, allow_dims_change, recover_truncated=False):
     """Everything knowable from the store alone: (outcome, fetch_dims).
 
-    outcome is one of the five zero-request statuses when the panorama needs no request at all, and None
-    when it does; in that case fetch_dims is the (width, height) frame to fetch at. None of the five is
+    outcome is one of the zero-request statuses when the panorama needs no request at all, and None
+    when it does; in that case fetch_dims is the (width, height) frame to fetch at. None of them is
     ledgered - see LEDGERED_OUTCOMES - so this runs again, for free, on every pass.
 
     The default frame is the STORED file's, not the work-list's. That is what keeps this pass to the thing
@@ -706,6 +742,17 @@ def refetch_pano(storage_path, record, fetch_dims, max_black, measure, measureme
     pano_id = record['pano_id']
     width, height = fetch_dims
 
+    stored_luma = None
+    if recover_truncated:
+        # Decoded BEFORE any request (#275 review): a stored file whose header and end marker are whole but
+        # whose body will not decode would otherwise fail after the ~512-tile fan-out, on every run. Here it
+        # is `unreadable` at zero requests, as decide_without_fetching's whole-file check would have made it.
+        try:
+            stored_luma = _luma_of_file(_stored_path(storage_path, pano_id))
+        except (OSError, SyntaxError, ValueError) as e:
+            logging.warning("REFETCH: pano %s: stored file will not decode (%s); unreadable", pano_id, e)
+            return 'unreadable'
+
     # The zoom from the two-tile probe alone, never photometa (#74 review item 2): see gsv.resolve_zoom_and_dims.
     resolved = gsv.resolve_zoom_and_dims({'pano_id': pano_id, 'width': width, 'height': height})
     if resolved is None:
@@ -757,7 +804,7 @@ def refetch_pano(storage_path, record, fetch_dims, max_black, measure, measureme
 
     if recover_truncated:
         return _recover_truncated(storage_path, pano_id, stitched.image, (width, height), zoom, measure,
-                                  measurements)
+                                  measurements, stored_luma)
 
     recovery = None
     if measure:
@@ -780,23 +827,24 @@ def refetch_pano(storage_path, record, fetch_dims, max_black, measure, measureme
     return 'replaced'
 
 
-def _recover_truncated(storage_path, pano_id, image, recorded_dims, zoom, measure, measurements):
+def _recover_truncated(storage_path, pano_id, image, recorded_dims, zoom, measure, measurements, stored_luma):
     """The match gate, then the swap: `recovered` or `mismatch` (#274).
 
     Runs after every older refusal and before any write. On a mismatch the stored bytes and the display copy
     are untouched, and the numbers go to both channels: `mismatch` cannot tell a Google re-render from a
     stored file the 2022 code resized from a zoom-3 grid, a stored tile left black, or encoder drift, and the
     band MAE and the worst tile are what separate them. With `measure`, a record is appended for both outcomes
-    - for `recovered` only after the swap lands, as in refetch_pano.
+    - for `recovered` only after the swap lands, as in refetch_pano. `stored_luma` is the stored file's luma
+    (uint8), decoded by refetch_pano before the fetch.
     """
+    import numpy as np
     path = _stored_path(storage_path, pano_id)
     stored_dims = jpeg_dimensions(path)
     geometry = TRUNCATED_FRAMES.get((stored_dims, tuple(recorded_dims)))
     if geometry is None:
         # The stored file changed between the decision and the fetch. Transient: re-decided next run.
         raise RuntimeError('stored frame %r is no longer the truncated pair for %r' % (stored_dims, recorded_dims))
-    stored_luma = _luma_of_file(path)
-    result = match_truncated(stored_luma, image, geometry.band_rows, geometry.tile)
+    result = match_truncated(stored_luma, image, geometry.band_rows, geometry.tile, detail=measure)
 
     record = None
     if measure:
@@ -804,7 +852,7 @@ def _recover_truncated(storage_path, pano_id, image, recorded_dims, zoom, measur
         below_mae = None
         if stored_height > below_top:
             below = _recompressed_luma(image, (0, below_top, stored_width, stored_height))
-            below_mae = float(abs(stored_luma[below_top:] - below).mean())
+            below_mae = float(_abs_diff(stored_luma[below_top:], below).mean(dtype=np.float64))
         stat = os.stat(path)
         record = {'mode': 'recover_truncated', 'pano_id': pano_id, 'zoom': zoom,
                   'band_mae': result['band_mae'], 'band_mae_raw': result['band_mae_raw'],
@@ -813,7 +861,6 @@ def _recover_truncated(storage_path, pano_id, image, recorded_dims, zoom, measur
                   'max_band_mae': MATCH_MAX_BAND_MAE, 'max_tile_mae': MATCH_MAX_TILE_MAE,
                   'stored_dims': list(stored_dims), 'recorded_dims': list(recorded_dims),
                   'old_bytes': stat.st_size, 'stored_mtime': stat.st_mtime}
-    del stored_luma
 
     if not result['match']:
         message = ("pano %s: mismatch - band MAE %.4f (limit %g), worst tile MAE %.4f (limit %g); the fresh "
@@ -857,7 +904,8 @@ def refetch_store(storage_path, records, dry_run=False, fixed_after=None, allow_
         fixed_after = _parse_fixed_after(DEFAULT_FIXED_AFTER)
 
     ledger_path = os.path.join(storage_path, LEDGER_FILENAME)
-    measurements_path = os.path.join(storage_path, MEASUREMENTS_FILENAME)
+    measurements_path = os.path.join(storage_path, TRUNCATED_MEASUREMENTS_FILENAME if recover_truncated
+                                     else MEASUREMENTS_FILENAME)
     ledgered = load_ledger_statuses(ledger_path)
     candidates = [r for r in records if not blocks(ledgered.get(r['pano_id']), recover_truncated)]
     counts = Counter({'skipped_ledgered': len(records) - len(candidates)})
@@ -1038,8 +1086,13 @@ def main(argv=None):
     if args.recover_truncated:
         # The gate decodes a stored 13312x6656 file (89 MP), at the edge of Pillow's default ceiling.
         common.raise_decompression_bomb_ceiling()
-    records = (walk_store(args.storage_path) if args.from_store
-               else read_worklist(args.worklist, city=args.worklist_city))
+    try:
+        records = (walk_store(args.storage_path) if args.from_store
+                   else read_worklist(args.worklist, city=args.worklist_city))
+    except ValueError as e:
+        # A work-list the reader refuses (no pano_id column, both dims spellings, a --worklist-city typo) is
+        # a usage error: argparse's exit 2 and one line, not a traceback.
+        parser.error(str(e))
     print("Considering %d panorama(s) from %s"
           % (len(records), 'the store' if args.from_store else args.worklist))
 

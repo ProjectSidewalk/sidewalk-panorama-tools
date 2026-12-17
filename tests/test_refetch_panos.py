@@ -2050,7 +2050,7 @@ class TestMatchTruncated:
         """Recompression is the point: stored-against-raw reads well above 0.5 on the same picture, so a
         gate that skipped the re-encode would refuse every truncated file."""
         truth = noise()
-        result = rp.match_truncated(self.stored_luma(truth), truth, SMALL_BAND, SMALL_TILE)
+        result = rp.match_truncated(self.stored_luma(truth), truth, SMALL_BAND, SMALL_TILE, detail=True)
 
         assert result['match'] is True
         assert result['band_mae'] < 0.01
@@ -2063,9 +2063,32 @@ class TestMatchTruncated:
         assert result['match'] is False
         assert result['band_mae'] > rp.MATCH_MAX_BAND_MAE
 
-    def test_it_reports_a_per_tile_grid_over_the_band(self):
+    def test_the_raw_figures_are_computed_only_for_the_record(self):
+        """#275 review S1: band_mae_raw and tile_frac_over_8 each cost a raster, and only --measure reads them."""
         truth = noise()
         result = rp.match_truncated(self.stored_luma(truth), truth, SMALL_BAND, SMALL_TILE)
+
+        assert set(result) == {'match', 'band_mae', 'worst_tile_mae'}
+
+    @pytest.mark.parametrize('band, tile', [
+        ((160, 360), SMALL_TILE),     # the band's height: 200 rows, so 8 would be dropped silently
+        (SMALL_BAND, 48),             # the stored width: 832 is not a multiple of 48
+    ])
+    def test_a_tile_that_does_not_divide_the_band_is_refused(self, band, tile):
+        """A partial strip would silently leave the tile check (second review, finding 3)."""
+        truth = noise()
+        with pytest.raises(ValueError, match='does not divide'):
+            rp.match_truncated(self.stored_luma(truth), truth, band, tile)
+
+    def test_every_table_row_divides_into_whole_tiles(self):
+        for (stored, _recorded), geometry in rp.TRUNCATED_FRAMES.items():
+            top, bottom = geometry.band_rows
+            assert stored[0] % geometry.tile == 0 and (bottom - top) % geometry.tile == 0
+            assert 0 <= top < bottom <= stored[1]
+
+    def test_it_reports_a_per_tile_grid_over_the_band(self):
+        truth = noise()
+        result = rp.match_truncated(self.stored_luma(truth), truth, SMALL_BAND, SMALL_TILE, detail=True)
 
         grid = result['tile_frac_over_8']
         assert len(grid) == (SMALL_BAND[1] - SMALL_BAND[0]) // SMALL_TILE == 6
@@ -2208,6 +2231,46 @@ class TestRecoverTruncatedSwap:
         (record,) = measurements
         assert record['band_mae'] < rp.MATCH_MAX_BAND_MAE < rp.MATCH_MAX_TILE_MAE < record['worst_tile_mae']
 
+    def test_a_one_level_shift_fails_the_band_check_alone(self, tmp_path, monkeypatch, small_truncation):
+        """#275 review S3: the band threshold as a gate. +1 on every channel moves luma by one level,
+        on the first 24 of every 32 rows, so the band reads 0.83 and the worst tile 1.25 - under
+        MATCH_MAX_TILE_MAE - and only the band check (0.5) refuses it. Kills `'match': worst_tile <= max_tile_mae`."""
+        truth = noise()
+        path = store_truncated(tmp_path, truth)
+        before = open(path, 'rb').read()
+        pixels = np.asarray(truth, dtype=np.int16).copy()
+        for y in range(0, pixels.shape[0], 32):
+            pixels[y:y + 24] += 1
+        shifted = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8))
+        serve(monkeypatch, shifted)
+        measurements = []
+
+        outcome = rp.refetch_pano(str(tmp_path), recorded(), SMALL_RECORDED, rp.MAX_BLACK_FRACTION, True,
+                                  measurements, recover_truncated=True)
+
+        assert outcome == 'mismatch'
+        assert open(path, 'rb').read() == before
+        (record,) = measurements
+        assert rp.MATCH_MAX_BAND_MAE < record['band_mae'] < rp.MATCH_MAX_TILE_MAE
+        assert record['worst_tile_mae'] <= rp.MATCH_MAX_TILE_MAE
+
+    def test_a_stored_file_that_will_not_decode_is_unreadable_before_any_request(self, tmp_path, monkeypatch,
+                                                                                 small_truncation):
+        """Header and end marker whole, so stored_jpeg_verdict's cheap check passes it; but its scan names a
+        component the frame does not have, so libjpeg refuses the body. Before the #275 review this failed only
+        after the fan-out, on every run. (A forged-SOF file is no use here: libjpeg pads a premature end with
+        grey and decodes it.)"""
+        path = store_truncated(tmp_path, noise())
+        data = bytearray(open(path, 'rb').read())
+        data[data.index(b'\xff\xda') + 5] = 9          # SOS component selector: no component 9 exists
+        open(path, 'wb').write(bytes(data))
+        assert common.stored_jpeg_verdict(path) == common.STORED_JPEG_COMPLETE
+        no_seams(monkeypatch)
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['unreadable'] == 1 and not counts['transient_failures']
+
     def test_the_gate_runs_before_any_write(self, tmp_path, monkeypatch, small_truncation):
         store_truncated(tmp_path, noise(1))
         serve(monkeypatch, noise(2))
@@ -2224,6 +2287,9 @@ class TestRecoverTruncatedSwap:
         ('upscaled', dict(fetch=lambda p, w, h, z: gsv.StitchedPano(noise(3, (w, h)), 0, True))),
         ('undersized', dict(fetch=lambda p, w, h, z: gsv.StitchedPano(noise(3, (w, h)), 7, False))),
         ('too_black', dict(fetch=lambda p, w, h, z: gsv.StitchedPano(Image.new('RGB', (w, h)), 0, False))),
+        # The mode's own refusal (#275 review S2): a copy rewritten from a re-rendered stitch beside the kept
+        # pano would read as current for ever.
+        ('mismatch', dict(fetch=lambda p, w, h, z: gsv.StitchedPano(noise(2, (w, h)), 0, False))),
     ])
     def test_every_older_refusal_still_leaves_the_file_and_its_copy_alone(self, tmp_path, monkeypatch,
                                                                           small_truncation, outcome, seams):
@@ -2366,7 +2432,7 @@ class TestRecoverTruncatedMeasure:
 
     def records(self, tmp_path):
         return [json.loads(line) for line in
-                (tmp_path / rp.MEASUREMENTS_FILENAME).read_text().splitlines()]
+                (tmp_path / rp.TRUNCATED_MEASUREMENTS_FILENAME).read_text().splitlines()]
 
     @pytest.mark.parametrize('outcome', ['recovered', 'mismatch'])
     def test_both_outcomes_write_a_record(self, tmp_path, monkeypatch, small_truncation, outcome):
@@ -2400,7 +2466,54 @@ class TestRecoverTruncatedMeasure:
         counts = recover(tmp_path, [recorded()], measure=True)
 
         assert counts['transient_failures'] == 1
+        assert not (tmp_path / rp.TRUNCATED_MEASUREMENTS_FILENAME).exists()
+
+    def test_the_mode_writes_its_own_file_not_the_fover_one(self, tmp_path, monkeypatch, small_truncation):
+        """The two record schemas differ, and reports/scripts/refetch_pilot.py reads the fover file (#275 review)."""
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        serve(monkeypatch, truth)
+
+        recover(tmp_path, [recorded()], measure=True)
+
+        assert rp.TRUNCATED_MEASUREMENTS_FILENAME != rp.MEASUREMENTS_FILENAME
         assert not (tmp_path / rp.MEASUREMENTS_FILENAME).exists()
+        assert len(self.records(tmp_path)) == 1
+
+    def test_the_numbers_the_pilot_reads_are_pinned_by_value(self, tmp_path, monkeypatch, small_truncation):
+        """#275 review S4: below_band_mae and tile_frac_over_8 are what the pilot sets MATCH_MAX_TILE_MAE and
+        the near-ground question from. One tile in the band and every row below it are replaced with other
+        noise; everything else is the stored picture. Kills `below_mae = 0.0` and a MATCH_PIXEL_DIFF of 80."""
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        fresh = truth.copy()
+        changed = (3, 2)                                   # (column, row) of the changed tile in the band
+        fresh.paste(noise(9, (SMALL_TILE, SMALL_TILE)),
+                    (SMALL_TILE * changed[0], SMALL_BAND[0] + SMALL_TILE * changed[1]))
+        fresh.paste(noise(10, (SMALL_RECORDED[0], SMALL_RECORDED[1] - SMALL_BAND[1])), (0, SMALL_BAND[1]))
+        serve(monkeypatch, fresh)
+
+        assert recover(tmp_path, [recorded()], measure=True)['mismatch'] == 1
+
+        (record,) = self.records(tmp_path)
+        grid = record['tile_frac_over_8']
+        # Two independent uniform noises differ by more than 8 on ~94% of pixels, and by more than 80 on ~40%.
+        assert grid[changed[1]][changed[0]] > 0.9
+        assert sum(v for row in grid for v in row) == pytest.approx(grid[changed[1]][changed[0]])
+        # Independent uniform noise: the expected |difference| is ~85 luma levels before JPEG; well above 40.
+        assert record['below_band_mae'] > 40
+        assert record['band_mae_raw'] > rp.MATCH_MAX_BAND_MAE
+
+    def test_an_unchanged_ground_reads_zero(self, tmp_path, monkeypatch, small_truncation):
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        serve(monkeypatch, truth)
+
+        recover(tmp_path, [recorded()], measure=True)
+
+        (record,) = self.records(tmp_path)
+        assert record['below_band_mae'] < 0.01
+        assert all(v == 0 for row in record['tile_frac_over_8'] for v in row)
 
 
 class TestRecoverTruncatedSideEffects:
@@ -2476,6 +2589,34 @@ class TestRecoverTruncatedCommandLine:
             rp.read_worklist(path, city='columbus-oh')
         assert 'columbus-oh' in str(exc.value)
 
+    def test_worklist_city_reaches_the_reader_through_main(self, tmp_path, monkeypatch, capsys):
+        """Kills dropping `city=args.worklist_city` from main (#275 review)."""
+        no_seams(monkeypatch)
+        store_with_pano(tmp_path, dims=REAL_STORED)
+        path = self.worklist(tmp_path, 'city,pano_id,recorded_w,recorded_h\n'
+                                       'columbus,%s,16384,8192\nseattle,zzYYxxWWvvUUttSSrrQQ,16384,8192\n' % PANO)
+
+        assert rp.main([str(tmp_path), '--worklist', path, '--worklist-city', 'columbus', '--recover-truncated',
+                        '--dry-run']) == 0
+        assert 'Considering 1 panorama(s)' in capsys.readouterr().out
+
+    @pytest.mark.parametrize('header, city, says', [
+        ('city,pano_id,recorded_w,recorded_h', 'columbus-oh', 'matches no row'),
+        ('pano_id,recorded_w,recorded_h', 'columbus', "no 'city' column"),
+    ])
+    def test_a_city_mistake_is_a_usage_error_not_a_traceback(self, tmp_path, monkeypatch, capsys, header, city,
+                                                             says):
+        no_seams(monkeypatch)
+        row = ('columbus,%s,16384,8192' if header.startswith('city') else '%s,16384,8192') % PANO
+        path = self.worklist(tmp_path, header + '\n' + row + '\n')
+
+        with pytest.raises(SystemExit) as excinfo:
+            rp.main([str(tmp_path), '--worklist', path, '--worklist-city', city, '--recover-truncated', '--dry-run'])
+
+        assert excinfo.value.code == 2
+        err = capsys.readouterr().err
+        assert city in err and says in err
+
     def test_the_dry_run_prints_the_candidates_mtime_range_and_months(self, tmp_path, monkeypatch, capsys):
         """D3: no mtime gate. A person reads this against the date the frame checks reached the box."""
         no_seams(monkeypatch)
@@ -2497,7 +2638,8 @@ class TestRecoverTruncatedCommandLine:
 
 class TestRecoverTruncatedAtTheShippedGeometry:
     """One end-to-end run at 13312x6656 -> 16384x8192, unpatched: the table, the band rows and the tile size
-    are the shipped ones. About 0.75 GB peak and some seconds; smooth content keeps the JPEGs small."""
+    are the shipped ones. About 1.0 GB peak RSS per pano at this geometry (962-1,032 MB measured after the #275
+    review, from ~2.1 GB; a default-mode swap is 709 MB) and some seconds; smooth content keeps the JPEGs small."""
 
     def test_a_real_size_truncated_file_is_recovered(self, tmp_path, monkeypatch):
         small = noise(274, (256, 128))
