@@ -9,7 +9,7 @@ import json
 import re
 
 # Config keys added since 43debb8, each with the commit of #276 that added it.
-ADDED_CONFIG_KEYS = ()
+ADDED_CONFIG_KEYS = ('exportFields',)   # commit 3: the ground-truth export's rubric, bind hash, count, builder
 # Deliberate changes outside the module script since 43debb8, as (old, new) replacements on the golden page.
 EDITS = ()
 

@@ -507,7 +507,10 @@ def test_reference_section_and_template_attributes():
     assert '<details class="rs-panel rs-reference" open>' in ref and '<summary>What tilt &lt;looks&gt;</summary>' in ref
     assert '<details class="rs-panel rs-reference"' not in plain
     cfg = lambda h: h.split('rsMount(')[-1]                                     # noqa: E731
-    assert cfg(plain) == cfg(ref)                                              # same items, same key
+    # same items, same key; only the export's rubric records the reference section (#276 in panorama-tools)
+    nofields = lambda h: {k: v for k, v in json.loads(cfg(h).rsplit(');', 1)[0]).items() if k != 'exportFields'}  # noqa: E731
+    assert nofields(plain) == nofields(ref)
+    assert json.loads(cfg(plain).rsplit(');', 1)[0])['exportFields'] != json.loads(cfg(ref).rsplit(');', 1)[0])['exportFields']
     grid = sheet(level_grid=True, card_min_px=1280)
     assert '"levelGrid": false' in plain and '"levelGrid": true' in grid
     assert 'minmax(min(460px, 100%), 1fr)' in plain and 'minmax(min(1280px, 100%), 1fr)' in grid

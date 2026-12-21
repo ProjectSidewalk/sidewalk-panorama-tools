@@ -36,6 +36,8 @@ import re
 from importlib import resources
 from pathlib import Path
 
+from . import __version__
+
 
 def _asset(*parts):
     """The text of a file in the package's ``_review_sheet/`` data directory, e.g. ``_asset('vendor',
@@ -45,6 +47,91 @@ def _asset(*parts):
     for part in parts:
         p = p / part
     return p.read_text(encoding='utf-8')
+
+
+EXPORT_VERSION = 2      # 2 (#276): the export adds rubric, bind_sha256_16, n_items and builder; 1 had none of them
+# The files builder.code_sha256_16 covers, in this order: the module and the three assets it inlines into a page.
+BUILDER_FILES = ('review_sheet.py', 'review_sheet.js', 'review_sheet_page.html', 'vendor/PanoImageAdjustments.js')
+
+
+def _builder_files():
+    """{name: bytes} of BUILDER_FILES, as installed (the module beside its ``_review_sheet/`` data)."""
+    root = resources.files('sidewalk_panorama_tools')
+    out = {}
+    for name in BUILDER_FILES:
+        p = root / 'review_sheet.py' if name == 'review_sheet.py' else root / '_review_sheet'
+        if name != 'review_sheet.py':
+            for part in name.split('/'):
+                p = p / part
+        out[name] = p.read_bytes()
+    return out
+
+
+def _code_sha(files):
+    """First 16 hex of one sha256 over the builder's files in BUILDER_FILES order, each fed as its name, its
+    length and its bytes (so bytes moved from one file to the next change the hash)."""
+    if list(files) != list(BUILDER_FILES):
+        raise ValueError(f'the builder hash needs exactly {BUILDER_FILES}, in that order')
+    h = hashlib.sha256()
+    for name, data in files.items():
+        h.update(f'{name}\0{len(data)}\0'.encode('utf-8'))
+        h.update(data)
+    return h.hexdigest()[:16]
+
+
+def code_sha256_16():
+    """The export's builder.code_sha256_16: which code built the page, whatever the version number says.
+
+        >>> len(code_sha256_16())
+        16
+    """
+    return _code_sha(_builder_files())
+
+
+def _rubric(question, verdicts, hints, intro_html, reference_title, reference_html, version):
+    """The export's ``rubric``: {version, sha256, text}. text is canonical JSON (sorted keys, compact, UTF-8) of what
+    the rater was shown as the task: the question, the answers with their hints, the intro and the reference
+    section. reference_html carrying an inline ``data:`` image is embedded by its sha256 (reference_sha256) instead,
+    to keep the page and the export small. sha256 is the full sha256 of text's UTF-8 bytes, so a reader recomputes
+    it from the export alone (verify_export)."""
+    vs = []
+    for v, label in verdicts:
+        d = {'value': v, 'label': label}
+        if hints.get(v):
+            d['hint'] = hints[v]
+        vs.append(d)
+    body = {'question': str(question), 'verdicts': vs, 'intro_html': str(intro_html),
+            'reference_title': str(reference_title)}
+    if reference_html is not None and 'data:' in str(reference_html):
+        body['reference_sha256'] = hashlib.sha256(str(reference_html).encode('utf-8')).hexdigest()
+    else:
+        body['reference_html'] = None if reference_html is None else str(reference_html)
+    text = json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    return {'version': version, 'sha256': hashlib.sha256(text.encode('utf-8')).hexdigest(), 'text': text}
+
+
+def verify_export(obj, ids=None, bind=None):
+    """Checks a version-2 export against what can be recomputed, raising ValueError on the first mismatch.
+
+    Always: rubric.sha256 is the sha256 of rubric.text. With ``ids`` (the card ids the caller kept; the export
+    does not list cards never touched): items_sha256_16 is items_sha(ids, bind) and n_items is len(ids). With
+    ``bind``: bind_sha256_16 is bind_sha(bind).
+
+        >>> verify_export({'rubric': {'text': '{}', 'sha256': hashlib.sha256(b'{}').hexdigest()}})
+    """
+    rubric = obj.get('rubric') if isinstance(obj, dict) else None
+    if not isinstance(rubric, dict) or not isinstance(rubric.get('text'), str):
+        raise ValueError('not a version-2 review-sheet export: no rubric text')
+    if hashlib.sha256(rubric['text'].encode('utf-8')).hexdigest() != rubric.get('sha256'):
+        raise ValueError('rubric.sha256 is not the sha256 of rubric.text')
+    if ids is not None:
+        ids = list(ids)
+        if items_sha(ids, bind) != obj.get('items_sha256_16'):
+            raise ValueError('items_sha256_16 does not match these ids' + ('' if bind is not None else ' (no bind given)'))
+        if obj.get('n_items') != len(ids):
+            raise ValueError(f"n_items is {obj.get('n_items')!r}, not {len(ids)}")
+    if bind is not None and obj.get('bind_sha256_16') != bind_sha(bind):
+        raise ValueError('bind_sha256_16 does not match this bind')
 
 
 SHEET_RE = re.compile(r'[a-z0-9_-]+\Z')
@@ -307,7 +394,7 @@ def _card_html(c, question, verdicts, hints=None):
 def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name=None, export_label=None,
                      reference_html=None, reference_title='Reference examples', level_grid=False, card_min_px=460,
                      verdict_aliases=None, bind=None, export_meta=None, look_on_demand=False, carry_over=True,
-                     legacy_import=None, input_lock_ms=INPUT_LOCK_MS):
+                     legacy_import=None, input_lock_ms=INPUT_LOCK_MS, rubric_version=None):
     """One self-contained review page, as a string.
 
     Args:
@@ -341,7 +428,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
             2026-12-15, Chrome 158); other browsers were not checked.
         reference_html: optional trusted HTML (like intro_html, not escaped) shown under the intro in a
             collapsible section, open by default: calibration examples, say. It is not part of the item
-            list, so it never changes the storage key or the export.
+            list, so it never changes the storage key; the export's rubric records it (#276).
         reference_title: that section's summary text (escaped).
         level_grid: draw cyan vertical lines and a red mid-height horizon over the zoom view's
             look-around, with a toggle (on by default) beside Next undecided. Off by default.
@@ -363,6 +450,9 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
             loaded), so a double-click or a held key cannot rate the next card too; a repeated verdict
             key never counts. Default 400 (the DC G2 stage-2 rule, #246); 0 turns the lockout off. An
             int, recorded in the page config as ``inputLockMs``.
+        rubric_version: optional str or int, recorded as the export's rubric.version. The export's ``rubric`` is
+            built from the question, the verdicts, intro_html and the reference section whatever is passed here
+            (see verify_export); this only names the wording.
 
     A card gives ``img`` and ``alt`` (one image, as before) or ``views``: a list of photos, each a dict
     with img, alt, caption, and optional pano_id, yaw, pitch (where its look-around opens), zoom_img,
@@ -441,6 +531,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     if export_label is None and export_name is not None:
         name = Path(str(export_name)).name
         export_label = name[:-len('.json')] if name.endswith('.json') else name
+    if rubric_version is not None and (isinstance(rubric_version, bool) or not isinstance(rubric_version, (str, int))):
+        raise ValueError(f'rubric_version must be a str or an int, not {rubric_version!r}')
     if isinstance(input_lock_ms, bool) or not isinstance(input_lock_ms, int) or input_lock_ms < 0:
         raise ValueError(f'input_lock_ms must be an int >= 0 (milliseconds), not {input_lock_ms!r}')
     if legacy_import is not None:
@@ -476,6 +568,12 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         config['lookOnDemand'] = True
     if export_meta is not None:
         config['exportMeta'] = export_meta
+    # What the export carries as it is (#276): the rubric's wording, the bind hash, the item count, the builder.
+    config['exportFields'] = {
+        'export_version': EXPORT_VERSION,
+        'rubric': _rubric(question, verdicts, hints, intro_html, reference_title, reference_html, rubric_version),
+        'bind_sha256_16': bind_sha(bind), 'n_items': len(norm),
+        'builder': {'package_version': __version__, 'code_sha256_16': code_sha256_16()}}
     extra_keys = ''
     if has_views:
         extra_keys += ' In the zoom view <kbd>[</kbd> and <kbd>]</kbd> step through the card\'s photos.'

@@ -144,6 +144,8 @@ def test_ci_installs_node_and_builds_the_golden_pages_from_the_wheel():
     for path, job in ((GATED_WORKFLOW, 'pytest'), (GATED_WORKFLOW, 'package'), (LATEST_WORKFLOW, 'pytest-latest')):
         assert any(line.strip() == '- uses: actions/setup-node@v4' for line in _job_lines(path, job)), job
     package = [line for line in _job_lines(GATED_WORKFLOW, 'package') if not line.lstrip().startswith('#')]
-    assert any('python -m pytest' in line and 'tests/test_review_sheet_package.py' in line for line in package)
+    runs = [line for line in package if 'python -m pytest' in line]
+    for test in sorted(p.name for p in (REPO / 'tests').glob('test_review_sheet*.py')):
+        assert any(f'tests/{test}' in line for line in runs), f'the package job does not run {test}'
     assert any('tests/fixtures/review_sheet/golden' in line for line in package)
     assert any(line.strip() == 'problems = golden_compare.check(page, want)' for line in package)

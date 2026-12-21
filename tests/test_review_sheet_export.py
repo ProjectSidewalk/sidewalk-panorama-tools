@@ -1,0 +1,114 @@
+"""The ground-truth export (#276, commit 3): the rubric's wording, the bind hash, the item count and the builder.
+
+An export read months later must say what the rater was asked, of how many items, built by which code: the page
+builds `rubric` itself ({version, sha256, text}: the wording embedded whole, its hash recomputable from the export
+alone), so no caller changes; verify_export recomputes what can be recomputed.
+"""
+import hashlib
+import json
+
+import pytest
+
+import sidewalk_panorama_tools
+from sidewalk_panorama_tools import review_sheet as rs
+from test_review_sheet import run_node, sheet
+
+DATA_IMG = 'data:image/png;base64,iVBORw0KGgo='
+
+
+def _cfg(page):
+    return json.loads(page.split('rsMount(')[-1].rsplit(');', 1)[0])
+
+
+def _export(tmp_path, page, ratings=(('p:1.x', 'level'),)):
+    """The page's export, made by the module's own rsExport from the page's own config."""
+    cfg = _cfg(page)
+    body = f'''
+const cfg = {json.dumps(cfg)};
+let s = rs.rsEmptyState();
+for (const [id, v] of {json.dumps(list(ratings))}) s = rs.rsApply(s, {{type: 'rate', id, verdict: v, at: '2026-12-21T00:00:00.000Z'}});
+console.log(JSON.stringify(rs.rsExport(s, {{sheet: cfg.sheet, itemsSha: cfg.itemsSha, order: cfg.cards.map((c) => c.id),
+  adjustments: {{}}, now: 'T', exportFields: cfg.exportFields, exportMeta: cfg.exportMeta}})));
+'''
+    return json.loads(run_node(tmp_path, body))
+
+
+def test_export_carries_the_rubric_text_and_builder(tmp_path):
+    """rubric.text is canonical JSON of the question, the answers (with hints), the intro and the reference;
+    rubric.sha256 is its full sha256; the export also has bind_sha256_16, n_items, builder and export_version 2,
+    after the existing keys and before meta. Kills: the hash over something other than the text, a hint or the
+    intro left out, a missing builder or count."""
+    verdicts = [('level', 'level', 'the horizon is flat'), ('slight_tilt', 'slight tilt'), ('cant_tell', "can't tell")]
+    page = sheet(verdicts=verdicts, bind='rater=rater1', rubric_version='v3', export_meta={'r': 1},
+                 reference_html='<p>Example <img src="ref/a.jpg" alt="a level pano"></p>', reference_title='Examples')
+    e = _export(tmp_path, page)
+    assert list(e)[:7] == ['sheet', 'items_sha256_16', 'exported_at', 'image_adjustments', 'review_notes', 'verdicts',
+                           'cards']
+    assert list(e)[7:] == ['export_version', 'rubric', 'bind_sha256_16', 'n_items', 'builder', 'meta']
+    assert e['export_version'] == 2
+    rubric = e['rubric']
+    assert list(rubric) == ['version', 'sha256', 'text'] and rubric['version'] == 'v3'
+    assert rubric['sha256'] == hashlib.sha256(rubric['text'].encode('utf-8')).hexdigest()
+    text = json.loads(rubric['text'])
+    assert rubric['text'] == json.dumps(text, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    assert text == {'question': 'is it level?', 'intro_html': '<p>Rubric</p>', 'reference_title': 'Examples',
+                    'reference_html': '<p>Example <img src="ref/a.jpg" alt="a level pano"></p>',
+                    'verdicts': [{'value': 'level', 'label': 'level', 'hint': 'the horizon is flat'},
+                                 {'value': 'slight_tilt', 'label': 'slight tilt'},
+                                 {'value': 'cant_tell', 'label': "can't tell"}]}
+    assert e['bind_sha256_16'] == rs.bind_sha('rater=rater1') and e['n_items'] == 2
+    assert e['builder'] == {'package_version': sidewalk_panorama_tools.__version__,
+                            'code_sha256_16': rs.code_sha256_16()}
+    rs.verify_export(e, ids=['p:1.x', 7], bind='rater=rater1')
+    # decision 18: reference examples with an inline image are embedded by hash, not whole
+    inline = '<p>Example <img src="' + DATA_IMG + '" alt="x"></p>'
+    t2 = json.loads(_cfg(sheet(reference_html=inline))['exportFields']['rubric']['text'])
+    assert 'reference_html' not in t2 and t2['reference_sha256'] == hashlib.sha256(inline.encode('utf-8')).hexdigest()
+    t3 = json.loads(_cfg(sheet())['exportFields']['rubric']['text'])
+    assert t3['reference_html'] is None and t3['reference_title'] == 'Reference examples'
+
+
+def test_code_sha_covers_all_four_files():
+    """builder.code_sha256_16 is one hash over review_sheet.py and its three assets, in a fixed order, each as
+    its name, length and bytes: changing any one file's bytes changes it, and moving bytes between files does too."""
+    files = rs._builder_files()
+    assert list(files) == ['review_sheet.py', 'review_sheet.js', 'review_sheet_page.html', 'vendor/PanoImageAdjustments.js']
+    base = rs._code_sha(files)
+    assert base == rs.code_sha256_16() and len(base) == 16
+    for name in files:
+        changed = dict(files, **{name: files[name] + b' '})
+        assert rs._code_sha(changed) != base, name
+    js = files['review_sheet.js']
+    moved = dict(files, **{'review_sheet.py': files['review_sheet.py'] + js[:1], 'review_sheet.js': js[1:]})
+    assert rs._code_sha(moved) != base
+    with pytest.raises(ValueError):
+        rs._code_sha(dict(list(files.items())[:3]))
+
+
+def test_verify_export_rejects_a_changed_rubric_or_item_list(tmp_path):
+    """verify_export recomputes rubric.sha256 from rubric.text and, given the ids (and bind), items_sha256_16,
+    n_items and bind_sha256_16; any mismatch is a ValueError. Kills: a check that trusts the stored hash."""
+    page = sheet(bind='b')
+    e = _export(tmp_path, page)
+    ids = ['p:1.x', 7]
+    rs.verify_export(e)
+    rs.verify_export(e, ids=ids, bind='b')
+    bad_text = dict(e, rubric=dict(e['rubric'], text=e['rubric']['text'].replace('level', 'flat')))
+    bad_sha = dict(e, rubric=dict(e['rubric'], sha256='0' * 64))
+    for bad, kw in ((bad_text, {}), (bad_sha, {}), (e, {'ids': ids + ['extra'], 'bind': 'b'}),
+                    (e, {'ids': ids, 'bind': 'other'}), (e, {'ids': ids}), (dict(e, n_items=3), {'ids': ids, 'bind': 'b'}),
+                    ({k: v for k, v in e.items() if k != 'rubric'}, {})):
+        with pytest.raises(ValueError):
+            rs.verify_export(bad, **kw)
+
+
+def test_rubric_is_built_without_caller_changes():
+    """A caller passing today's arguments gets the rubric, the count and the builder in its page: nothing new is
+    required, and rubric_version defaults to null. A bad rubric_version is refused."""
+    cfg = _cfg(sheet())
+    f = cfg['exportFields']
+    assert list(f) == ['export_version', 'rubric', 'bind_sha256_16', 'n_items', 'builder']
+    assert f['rubric']['version'] is None and f['n_items'] == 2 and f['bind_sha256_16'] is None
+    assert f['bind_sha256_16'] == cfg['bindSha']
+    with pytest.raises(ValueError):
+        sheet(rubric_version=['not', 'a', 'version'])

@@ -40,7 +40,8 @@
  *             Only states carrying this page's bind_sha are carried over (an old blob without it is not).
  * Later versions may only add fields.
  *
- * Config (rsMount): sheet, itemsSha, exportLabel (null or a string, e.g. the rater; rsExportName),
+ * Config (rsMount): sheet, itemsSha, exportLabel (null or a string, e.g. the rater; rsExportName), exportFields
+ * (copied into the export: export_version, rubric, bind_sha256_16, n_items, builder),
  * question, verdicts, panoDir, levelGrid, verdictAliases, bindSha, carryOver, inputLockMs? (ms; absent:
  * RS_INPUT_LOCK_MS), legacyImport?
  * ({key, shape}), views?, marks?, clean? (some photo has zoom_img_clean), lookOnDemand?, exportMeta?,
@@ -568,6 +569,8 @@ function rsVerdictInputIgnored(t, lockedUntil, repeat) {
  *          verdictAliases?: object, exportMeta?: object}} meta  With aliases, the export adds
  *          `verdict_aliases` (the map), and a card read under an old value carries `verdict_was`.
  *          With timing (rsTimingExport), the export adds it as `timing`, after cards and verdict_aliases.
+ *          With exportFields (the page config's, #276), the export adds export_version, rubric,
+ *          bind_sha256_16, n_items and builder, in that order, after timing.
  *          With exportMeta, the export adds it as `meta` (last).
  * @returns {object}
  */
@@ -596,6 +599,9 @@ function rsExport(state, meta) {
   }, meta.verdictAliases && Object.keys(meta.verdictAliases).length
     ? {verdict_aliases: Object.assign({}, meta.verdictAliases)} : {},
   rsIsObject(meta.timing) ? {timing: JSON.parse(JSON.stringify(meta.timing))} : {},
+  rsIsObject(meta.exportFields) ? Object.fromEntries(['export_version', 'rubric', 'bind_sha256_16', 'n_items', 'builder']
+    .filter((k) => meta.exportFields[k] !== undefined)
+    .map((k) => [k, JSON.parse(JSON.stringify(meta.exportFields[k]))])) : {},
   rsIsObject(meta.exportMeta) ? {meta: JSON.parse(JSON.stringify(meta.exportMeta))} : {});
 }
 
@@ -2032,7 +2038,7 @@ function rsMount(cfg) {
     const timing = time((t) => rsTimingExport(t.flush(), order, -new Date().getTimezoneOffset()));
     const out = rsExport(state, {sheet: cfg.sheet, itemsSha: cfg.itemsSha, order,
                                  adjustments: adjust.values(), now: now(), verdictAliases: aliases,
-                                 exportMeta: cfg.exportMeta, timing});
+                                 exportMeta: cfg.exportMeta, exportFields: cfg.exportFields, timing});
     const name = rsExportName(cfg.sheet, cfg.exportLabel, new Date());
     download(out, name);
     dirty = false;

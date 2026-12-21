@@ -84,7 +84,23 @@ latest in a folder. Its keys, in order: `sheet`, `items_sha256_16` (`items_sha` 
 `verdict_aliases` and `meta` when the sheet has them. A card has `verdict`, `note` and `looked_around`, plus
 `adjust` (rated with an adjustment off default), `verdict_was` (read under an old answer), `rated_at` (ISO UTC) and
 `carried` (came from an earlier version of the page) when they apply. Only cards the rater touched appear.
-Since 1.5.0 the export also has `timing`, after `cards` and `verdict_aliases` and before `meta`.
+Since 1.5.0 (`export_version: 2`) the export also has, after those and before `meta`:
+
+- `timing`: below.
+- `export_version`: `2`. An export without it is version 1.
+- `rubric`: `{version, sha256, text}`, what the rater was asked. `text` is canonical JSON (sorted keys, compact,
+  UTF-8) of the question, the answers (`{value, label, hint?}`), `intro_html`, `reference_title` and
+  `reference_html`; reference examples carrying an inline `data:` image are recorded by their sha256
+  (`reference_sha256`) instead. `sha256` is the full sha256 of `text`, so it can be recomputed from the export
+  alone. `version` is `build_card_sheet`'s optional `rubric_version` (else `null`). The page builds all of it: a
+  caller passes nothing new.
+- `bind_sha256_16` (`bind_sha(bind)`, or `null`), `n_items` (the number of cards on the page) and `builder`:
+  `{package_version, code_sha256_16}`, one hash over `review_sheet.py` and its three assets, so an export names
+  the code that built its page whatever the version says.
+
+`verify_export(obj, ids=None, bind=None)` checks one: the rubric hash always; with the card ids (keep them: the
+export lists only cards the rater touched) `items_sha256_16` and `n_items`; with the bind, `bind_sha256_16`. It
+raises `ValueError` on the first mismatch.
 
 ## Timing
 

@@ -566,7 +566,10 @@ that they match), tag it, and say in the release what a consumer will see change
 * **1.5.0** (#276): adds `review_sheet`, the rating-page builder (`build_card_sheet`, `pano_script`, `items_sha`,
   `bind_sha`, `newest_export`), moved from sidewalk-auto-labeler's `scripts/review_sheet.py` at `43debb8` with its
   page template and scripts as package data in `_review_sheet/`; standard library only, and never imported by
-  `__init__`. A page built with it equals, byte for byte, the page the source module built from the same inputs.
+  `__init__`. Outside its own script, a page built with it equals the page the source module built from the same
+  inputs, byte for byte. New since the move: per-card timing in its own storage key, and a version-2 export that
+  adds `timing`, `export_version`, the `rubric`'s wording and hash, `bind_sha256_16`, `n_items` and `builder`
+  (with `verify_export` and `code_sha256_16`; the first seven keys are unchanged).
   What a consumer replacing its copy sees change: the import is `sidewalk_panorama_tools.review_sheet`, and the
   `vendor` command and `main()` are gone. The base dependencies are unchanged, and nothing in `geometry`, `pose`,
   `torch_geometry`, `store`, `ps_math`, `labels`, `gsv_tiles` or `mono_depth` changed.
