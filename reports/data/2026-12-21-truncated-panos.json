@@ -1,0 +1,519 @@
+{
+ "what": "refetch_panos.py --recover-truncated --dry-run (zero requests) over every city in /etc/sidewalk/cities.csv on the production host, 2026-12-17 to 2026-12-19, against a work-list of each city's /adminapi/panos GSV records (pano_id, recorded width, height). would_fetch = a stored 13312x6656 file of a pano recorded at 16384x8192 (#274). pittsburgh-pa had already been run live on 2026-12-17, so its candidates read skipped_ledgered here; its live outcomes are below.",
+ "source": "production host ~/recover-274/*.dry.out and fleet_dry.tsv; refetch_log.csv on the store",
+ "cities": {
+  "amsterdam": {
+   "outcomes": {
+    "absent": 409,
+    "not_truncated": 14527
+   },
+   "candidate_mtime_months": {},
+   "considered": 14936
+  },
+  "auckland": {
+   "outcomes": {
+    "absent": 20,
+    "not_truncated": 2384
+   },
+   "candidate_mtime_months": {},
+   "considered": 2404
+  },
+  "bayonne-fr": {
+   "outcomes": {},
+   "candidate_mtime_months": {},
+   "considered": 0
+  },
+  "beringen-be": {
+   "outcomes": {
+    "not_truncated": 101
+   },
+   "candidate_mtime_months": {},
+   "considered": 101
+  },
+  "blackhawk-hills-il": {
+   "outcomes": {
+    "absent": 12,
+    "not_truncated": 609
+   },
+   "candidate_mtime_months": {},
+   "considered": 621
+  },
+  "burnaby": {
+   "outcomes": {
+    "absent": 1727,
+    "not_truncated": 16096
+   },
+   "candidate_mtime_months": {},
+   "considered": 17823
+  },
+  "cdmx": {
+   "outcomes": {
+    "absent": 1186,
+    "not_truncated": 41586,
+    "would_fetch": 6187
+   },
+   "candidate_mtime_months": {
+    "2020-10": 1,
+    "2020-11": 3,
+    "2021-05": 4,
+    "2021-06": 16,
+    "2021-07": 34,
+    "2021-08": 6129
+   },
+   "considered": 48959
+  },
+  "chandigarh-india": {
+   "outcomes": {
+    "absent": 104,
+    "not_truncated": 4254
+   },
+   "candidate_mtime_months": {},
+   "considered": 4358
+  },
+  "chicago-il": {
+   "outcomes": {
+    "absent": 23493,
+    "not_truncated": 286076
+   },
+   "candidate_mtime_months": {},
+   "considered": 309569
+  },
+  "cliffside-park-nj": {
+   "outcomes": {
+    "absent": 48,
+    "not_truncated": 1314
+   },
+   "candidate_mtime_months": {},
+   "considered": 1362
+  },
+  "clifton-nj": {
+   "outcomes": {
+    "absent": 9,
+    "not_truncated": 588
+   },
+   "candidate_mtime_months": {},
+   "considered": 597
+  },
+  "columbia-sc": {
+   "outcomes": {
+    "absent": 5102,
+    "not_truncated": 146246
+   },
+   "candidate_mtime_months": {},
+   "considered": 151348
+  },
+  "columbus-oh": {
+   "outcomes": {
+    "absent": 711,
+    "not_truncated": 18206,
+    "would_fetch": 3052
+   },
+   "candidate_mtime_months": {
+    "2020-07": 34,
+    "2020-11": 107,
+    "2020-12": 604,
+    "2021-01": 446,
+    "2021-02": 684,
+    "2021-03": 149,
+    "2021-04": 366,
+    "2021-05": 58,
+    "2021-06": 102,
+    "2021-08": 501,
+    "2021-10": 1
+   },
+   "considered": 21969
+  },
+  "cuenca": {
+   "outcomes": {
+    "absent": 612,
+    "not_truncated": 5159
+   },
+   "candidate_mtime_months": {},
+   "considered": 5771
+  },
+  "danville-il": {
+   "outcomes": {
+    "absent": 1703,
+    "not_truncated": 11947
+   },
+   "candidate_mtime_months": {},
+   "considered": 13650
+  },
+  "detroit-mi": {
+   "outcomes": {
+    "absent": 30,
+    "not_truncated": 2241
+   },
+   "candidate_mtime_months": {},
+   "considered": 2271
+  },
+  "evansdale-ia": {
+   "outcomes": {},
+   "candidate_mtime_months": {},
+   "considered": 0
+  },
+  "fort-wayne-in": {
+   "outcomes": {
+    "absent": 12,
+    "not_truncated": 726
+   },
+   "candidate_mtime_months": {},
+   "considered": 738
+  },
+  "gainesville-fl": {
+   "outcomes": {
+    "absent": 367,
+    "not_truncated": 31827
+   },
+   "candidate_mtime_months": {},
+   "considered": 32194
+  },
+  "goiania-br": {
+   "outcomes": {
+    "not_truncated": 19
+   },
+   "candidate_mtime_months": {},
+   "considered": 19
+  },
+  "hackensack-nj": {
+   "outcomes": {
+    "not_truncated": 759
+   },
+   "candidate_mtime_months": {},
+   "considered": 759
+  },
+  "houston-tx": {
+   "outcomes": {
+    "absent": 4,
+    "not_truncated": 2569
+   },
+   "candidate_mtime_months": {},
+   "considered": 2573
+  },
+  "juneau-ak": {
+   "outcomes": {},
+   "candidate_mtime_months": {},
+   "considered": 0
+  },
+  "kaohsiung-tw": {
+   "outcomes": {
+    "absent": 5879,
+    "not_truncated": 204030
+   },
+   "candidate_mtime_months": {},
+   "considered": 209909
+  },
+  "keelung-tw": {
+   "outcomes": {
+    "absent": 196,
+    "not_truncated": 2009
+   },
+   "candidate_mtime_months": {},
+   "considered": 2205
+  },
+  "knox-oh": {
+   "outcomes": {
+    "absent": 397,
+    "not_truncated": 17391
+   },
+   "candidate_mtime_months": {},
+   "considered": 17788
+  },
+  "la-ca": {
+   "outcomes": {
+    "absent": 14,
+    "not_truncated": 2336
+   },
+   "candidate_mtime_months": {},
+   "considered": 2350
+  },
+  "la-piedad": {
+   "outcomes": {
+    "absent": 4,
+    "not_truncated": 511
+   },
+   "candidate_mtime_months": {},
+   "considered": 515
+  },
+  "la-piedad-old": {
+   "outcomes": {
+    "absent": 755,
+    "not_truncated": 619
+   },
+   "candidate_mtime_months": {},
+   "considered": 1374
+  },
+  "laurens-ia": {
+   "outcomes": {},
+   "candidate_mtime_months": {},
+   "considered": 0
+  },
+  "madison-wi": {
+   "outcomes": {
+    "absent": 86,
+    "not_truncated": 3390
+   },
+   "candidate_mtime_months": {},
+   "considered": 3476
+  },
+  "maywood-nj": {
+   "outcomes": {
+    "absent": 281,
+    "not_truncated": 4623
+   },
+   "candidate_mtime_months": {},
+   "considered": 4904
+  },
+  "mendota-il": {
+   "outcomes": {
+    "absent": 103,
+    "not_truncated": 8690
+   },
+   "candidate_mtime_months": {},
+   "considered": 8793
+  },
+  "new-taipei-tw": {
+   "outcomes": {
+    "absent": 364,
+    "not_truncated": 2569
+   },
+   "candidate_mtime_months": {},
+   "considered": 2933
+  },
+  "newberg-or": {
+   "outcomes": {
+    "absent": 112,
+    "not_truncated": 7544
+   },
+   "candidate_mtime_months": {},
+   "considered": 7656
+  },
+  "newport-ky": {
+   "outcomes": {
+    "absent": 9,
+    "not_truncated": 257
+   },
+   "candidate_mtime_months": {},
+   "considered": 266
+  },
+  "niagara-falls-ny": {
+   "outcomes": {
+    "absent": 27,
+    "not_truncated": 2970
+   },
+   "candidate_mtime_months": {},
+   "considered": 2997
+  },
+  "niteroi-br": {
+   "outcomes": {},
+   "candidate_mtime_months": {},
+   "considered": 0
+  },
+  "oradell-nj": {
+   "outcomes": {
+    "absent": 291,
+    "not_truncated": 5374
+   },
+   "candidate_mtime_months": {},
+   "considered": 5665
+  },
+  "paterson-nj": {
+   "outcomes": {
+    "absent": 1052,
+    "not_truncated": 32117
+   },
+   "candidate_mtime_months": {},
+   "considered": 33169
+  },
+  "pittsburgh-pa": {
+   "outcomes": {
+    "absent": 1472,
+    "not_truncated": 17925,
+    "skipped_ledgered": 396
+   },
+   "candidate_mtime_months": {},
+   "considered": 19793
+  },
+  "rancagua-chile": {
+   "outcomes": {
+    "absent": 246,
+    "not_truncated": 1737
+   },
+   "candidate_mtime_months": {},
+   "considered": 1983
+  },
+  "richmond-va": {
+   "outcomes": {},
+   "candidate_mtime_months": {},
+   "considered": 0
+  },
+  "rio-linda-ca": {
+   "outcomes": {},
+   "candidate_mtime_months": {},
+   "considered": 0
+  },
+  "santiago-chile": {
+   "outcomes": {
+    "absent": 107,
+    "not_truncated": 1096
+   },
+   "candidate_mtime_months": {},
+   "considered": 1203
+  },
+  "sao-paulo-brazil": {
+   "outcomes": {
+    "absent": 6,
+    "not_truncated": 1974
+   },
+   "candidate_mtime_months": {},
+   "considered": 1980
+  },
+  "seattle-wa": {
+   "outcomes": {
+    "absent": 14494,
+    "not_truncated": 171205
+   },
+   "candidate_mtime_months": {},
+   "considered": 185699
+  },
+  "spgg": {
+   "outcomes": {
+    "absent": 124,
+    "not_truncated": 34415,
+    "would_fetch": 168
+   },
+   "candidate_mtime_months": {
+    "2020-08": 1,
+    "2020-10": 8,
+    "2020-11": 32,
+    "2020-12": 40,
+    "2021-02": 41,
+    "2021-03": 46
+   },
+   "considered": 34707
+  },
+  "st-louis-mo": {
+   "outcomes": {
+    "absent": 8222,
+    "not_truncated": 129281
+   },
+   "candidate_mtime_months": {},
+   "considered": 137503
+  },
+  "taichung-tw": {
+   "outcomes": {
+    "absent": 668,
+    "not_truncated": 6063
+   },
+   "candidate_mtime_months": {},
+   "considered": 6731
+  },
+  "tainan-tw": {
+   "outcomes": {
+    "absent": 11,
+    "not_truncated": 961
+   },
+   "candidate_mtime_months": {},
+   "considered": 972
+  },
+  "taipei": {
+   "outcomes": {
+    "absent": 3461,
+    "not_truncated": 20036
+   },
+   "candidate_mtime_months": {},
+   "considered": 23497
+  },
+  "teaneck-nj": {
+   "outcomes": {
+    "absent": 3442,
+    "not_truncated": 21124
+   },
+   "candidate_mtime_months": {},
+   "considered": 24566
+  },
+  "tucson-az": {
+   "outcomes": {
+    "absent": 757,
+    "not_truncated": 4944
+   },
+   "candidate_mtime_months": {},
+   "considered": 5701
+  },
+  "validation-study": {
+   "outcomes": {
+    "absent": 837,
+    "not_truncated": 5865
+   },
+   "candidate_mtime_months": {},
+   "considered": 6702
+  },
+  "vancouver-wa": {
+   "outcomes": {
+    "absent": 3345,
+    "not_truncated": 139283
+   },
+   "candidate_mtime_months": {},
+   "considered": 142628
+  },
+  "virden-il": {
+   "outcomes": {
+    "absent": 26,
+    "not_truncated": 1666
+   },
+   "candidate_mtime_months": {},
+   "considered": 1692
+  },
+  "walla-walla-wa": {
+   "outcomes": {
+    "absent": 352,
+    "not_truncated": 34131
+   },
+   "candidate_mtime_months": {},
+   "considered": 34483
+  },
+  "waltham-ma": {
+   "outcomes": {
+    "absent": 167,
+    "not_truncated": 6852
+   },
+   "candidate_mtime_months": {},
+   "considered": 7019
+  },
+  "washington-dc": {
+   "outcomes": {
+    "absent": 1349,
+    "not_truncated": 77281
+   },
+   "candidate_mtime_months": {},
+   "considered": 78630
+  },
+  "west-chester-pa": {
+   "outcomes": {
+    "absent": 106,
+    "not_truncated": 2640
+   },
+   "candidate_mtime_months": {},
+   "considered": 2746
+  },
+  "zurich": {
+   "outcomes": {
+    "absent": 290,
+    "not_truncated": 2862
+   },
+   "candidate_mtime_months": {},
+   "considered": 3152
+  }
+ },
+ "live": {
+  "pittsburgh-pa": {
+   "as_of": "2026-12-21",
+   "note": "refetch_log.csv on the store, the 2026-12-17 pilot and run combined",
+   "outcomes": {
+    "recovered": 70,
+    "gone": 277,
+    "mismatch": 49
+   }
+  }
+ }
+}

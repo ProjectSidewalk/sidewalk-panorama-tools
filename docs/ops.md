@@ -1070,9 +1070,14 @@ dispatches the unmodified tool over it under a read-rate cap; see
 **It reads, and writes only its own two files.** No panorama is written, moved or deleted. The files are:
 
 - `<storage-dir>/black_bands.csv` (`--ledger`), one row per pano scanned: `pano_id, size, mtime_ns, width,
-  height, bottom_band, right_band, near_bottom_band, near_right_band`, with the depths as fractions of the
-  frame, whatever they are — the `bottom`/`right` pair is exact black, the `near_` pair is luma ≤
-  `EDGE_BAND_NEAR_BLACK_LUMA` (above). Each row is on disk as soon as its verdict lands, so a killed run
+  height, bottom_band, right_band, near_bottom_band, near_right_band, seam_mae`, with the depths as fractions
+  of the frame, whatever they are — the `bottom`/`right` pair is exact black, the `near_` pair is luma ≤
+  `EDGE_BAND_NEAR_BLACK_LUMA` (above). `seam_mae` (`common.seam_mae`, from the same decode) is the mean luma
+  difference between the pano's first and last columns at 1/8 scale: a whole 360° pano wraps, so it reads
+  like two neighbouring columns, while a file cut short on the right does not (the #274 13312×6656 corners;
+  [the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). It is recorded, never cut on: no
+  threshold exists until a calibration sets one. A ledger written before the column existed has nine fields
+  and is kept aside as another version's, so the first sweep after the upgrade decodes every pano again. Each row is on disk as soon as its verdict lands, so a killed run
   keeps its progress. A row that does not parse (a torn last row, a repeated header) is skipped, counted on
   stdout, and its pano scanned again (a last row torn without its newline is closed before the next run
   appends, so it costs one row, not two); a ledger whose header is another version's (it starts

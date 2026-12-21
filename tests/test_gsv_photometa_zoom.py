@@ -828,6 +828,34 @@ class TestTheProbeArmChecksTheFrame:
         errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
         assert len(errors) == 1 and 'frame disagreement' in errors[0] and PANO in errors[0]
 
+    @pytest.mark.parametrize('why', ['photometa', 'failure', 'latch', 'not_found'])
+    def test_the_274_record_through_the_image_phase_leaves_no_corner_on_the_store(self, tmp_path, monkeypatch,
+                                                                                   caplog, why):
+        """The #274 regression, end to end: a stale 13312x6656 record of a pano Google serves at 16384x8192,
+        driven through the image phase on every arm. From 2020 to 2021 this saved the top-left 26x13 tiles as a
+        whole, valid JPEG and ledgered it downloaded=1 - 9,803 files in four cities, ~80% of them now
+        unrecoverable (reports/2026-12-21-truncated-panos-postmortem.md). The invariant: no JPEG at all, no
+        ledger row (so it is asked again), one ERROR naming the pano, and no fan-out."""
+        import DownloadRunner
+        if why == 'latch':
+            fresh_latch()
+        if why == 'photometa':
+            stub_photometa(monkeypatch, SERIES_16384)
+            deny_probe(monkeypatch)
+        else:
+            stub_photometa(monkeypatch, SERIES_16384, gone=(why == 'not_found'),
+                           error=gsv.DepthPayloadError('photometa down') if why == 'failure' else None)
+            serve_pyramid(monkeypatch, SERIES_16384)
+        stub_tiles(monkeypatch, lambda tile: pytest.fail('a refused frame must not fan out'))
+
+        with caplog.at_level(logging.WARNING):
+            DownloadRunner.download_panorama_images(str(tmp_path), [dict(pano_info(13312, 6656), source='gsv')])
+
+        assert list(tmp_path.rglob('*.jpg')) == [], 'the corner must never reach the store'
+        assert ledger_ids(tmp_path) == []
+        errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
+        assert len(errors) == 1 and 'frame disagreement' in errors[0] and PANO in errors[0]
+
     @pytest.mark.parametrize('why', ['failure', 'latch', 'not_found'])
     def test_a_retired_pano_is_the_permanent_verdict_not_a_frame_refusal(self, tmp_path, monkeypatch, why):
         """The order #181's check depends on. CBK answers a retired pano with a black 200 at every tile, which

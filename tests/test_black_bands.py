@@ -918,3 +918,92 @@ def test_the_limit_is_the_committed_calibrations_decision():
               encoding='utf-8') as f:
         decision = json.load(f)['decision']
     assert common.EDGE_BAND_MAX_FRACTION == decision['limit']
+
+
+# --- The seam measurement (#274 post-mortem) -------------------------------------------------------------------
+
+SAMPLE_PANO = os.path.normpath(os.path.join(FIXTURES, '..', '..', '..', 'samples', 'sample_pano.jpg'))
+
+
+def wrapping_pano(width=1024, height=512):
+    """A frame whose luma is periodic in x with period `width`, so its left and right edges are neighbours -
+    what a whole 360-degree equirectangular pano is - with a vertical ramp so no row is uniform."""
+    import math
+    image = Image.new('L', (width, height))
+    image.putdata([int(64 + 60 * math.sin(2 * math.pi * x / width) + 100 * y / height)
+                   for y in range(height) for x in range(width)])
+    return image.convert('RGB')
+
+
+class TestTheSeamMeasurement:
+    """#274: a 13312x6656 file of a 16384x8192 pano is a valid, whole JPEG of the top-left 81% of the pano. Every
+    check at the time judged the record or the container, never the picture, and it went unnoticed from 2020 to
+    2026. A whole pano wraps - its first and last columns are neighbours on the sphere - and a corner does not,
+    so seam_mae sees the corruption from the pixels alone, whatever stale field or code path caused it."""
+
+    def test_a_whole_pano_closes_and_its_corner_does_not(self):
+        whole = wrapping_pano()
+        corner = whole.crop((0, 0, int(1024 * 0.8125), int(512 * 0.8125)))   # 26/32 of each axis
+
+        # Not 0: the first and last reduced columns average eight stored columns each, on opposite slopes of
+        # the sine, so they differ as any two neighbouring reduced columns do (~3 here).
+        assert common.seam_mae(whole) < 5.0
+        assert common.seam_mae(corner) > 30.0
+
+    def test_the_real_sample_pano_closes_and_its_cut_corner_does_not(self, tmp_path):
+        """samples/sample_pano.jpg is a real 13312x6656 GSV stitch, through the file path the sweep uses.
+        Measured 2026-12-21: 4.96 whole, 33.3 for the 81% corner, and no cut position anywhere under 16.2."""
+        common.raise_decompression_bomb_ceiling()
+        with Image.open(SAMPLE_PANO) as image:
+            corner = image.crop((0, 0, 10816, 5408))
+            corner.save(str(tmp_path / 'corner.jpg'), quality=90)
+
+        whole_seam = common.edge_band_report_from_file(SAMPLE_PANO).seam
+        corner_seam = common.edge_band_report_from_file(str(tmp_path / 'corner.jpg')).seam
+
+        assert whole_seam < 8.0 and corner_seam > 3 * whole_seam
+
+    def test_the_in_memory_and_file_paths_agree(self, tmp_path):
+        frame = wrapping_pano()
+        frame.save(str(tmp_path / 'p.jpg'), quality=95)
+
+        from_file = common.edge_band_report_from_file(str(tmp_path / 'p.jpg')).seam
+
+        assert from_file == pytest.approx(common.seam_mae(frame), abs=1.0)
+
+    def test_the_right_strip_is_mirrored_to_meet_the_left_across_the_seam(self, monkeypatch):
+        """With two columns a side, column 0 must meet W-1 and column 1 meet W-2: the order they sit in
+        across the seam. An unmirrored strip compares 0 with W-2 and 1 with W-1."""
+        monkeypatch.setattr(common, 'SEAM_COLUMNS', 2)
+        luma = Image.new('L', (8, 4))
+        for y in range(4):
+            for x, value in zip(range(8), (10, 200, 0, 0, 0, 0, 200, 10)):
+                luma.putpixel((x, y), value)
+
+        assert common._seam_mae_of_luma(luma) == 0.0
+
+    def test_a_frame_with_no_two_sides_is_refused(self):
+        with pytest.raises(ValueError):
+            common._seam_mae_of_luma(Image.new('L', (1, 4)))
+
+    def test_the_sweep_ledgers_it_and_reads_it_back(self, tmp_path):
+        store = build_store(tmp_path)
+        scan_black_bands.scan_store(str(store))
+
+        rows = read_rows(store / scan_black_bands.LEDGER_FILENAME)
+        assert rows and all(float(r['seam_mae']) >= 0 for r in rows)
+        loaded, skipped = scan_black_bands.load_ledger(str(store / scan_black_bands.LEDGER_FILENAME))
+        assert skipped == 0 and len(loaded) == len(STORE_PANOS)
+
+    def test_a_ledger_from_before_the_seam_column_is_kept_aside(self, tmp_path):
+        """The production ledgers on the store were written with nine columns. Appending ten-column rows under
+        that header would put every seam under None and make each row unsound, so the file is set aside."""
+        store = build_store(tmp_path)
+        ledger = store / scan_black_bands.LEDGER_FILENAME
+        nine = [f for f in scan_black_bands.LEDGER_FIELDS if f != 'seam_mae']
+        ledger.write_text(','.join(nine) + '\n')
+
+        summary = scan_black_bands.scan_store(str(store))
+
+        assert (store / (scan_black_bands.LEDGER_FILENAME + '.stale-1')).is_file()
+        assert summary.scanned == len(STORE_PANOS) and summary.current == 0
