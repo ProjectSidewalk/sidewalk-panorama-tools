@@ -587,10 +587,11 @@ records the one case these gates do not cover. Every outcome but `replaced` (and
 and the swap itself goes through the same `.part`-and-rename as a download.
 
 The subtlest of the refusals is `frame_grew`, and it is the reason the tool probes before it fetches. Until
-2022-03-22 the scraper never took the frame from the app: it stitched every non-Seattle pano at its own
-13312×6656 default (hardcoded from 2021-03-19; before that, the size in Google's XML metadata, or the same
-default when that read failed; [the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). Only
-from then did it size its grid from the app's `width`/`height`. So a grid sized from a stored 13312×6656 file
+2022-03-22 the scraper's frame for a non-Seattle pano was, apart from two weeks in 2021-03 when it read a
+hand-exported app CSV, never the app's: from 2021-03-19 it was a hardcoded 13312×6656 default, and before that
+the size in Google's XML metadata, or the same default when that read failed
+([the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). Only from 2022-03-22 did it size its
+grid from the app's `width`/`height`. So a grid sized from a stored 13312×6656 file
 can be too small for the pano Google holds. Google does not re-serve a pano larger
 ([#217](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/217)): scrape-time dimensions matched the
 app's later record on 300 of 300 Seattle panos (SidewalkWebpage #4587's store calibration), live dimensions
@@ -731,8 +732,10 @@ as the fresh one, so it roughly doubles peak memory and is meant for a pilot.
 Some stored files are **13312×6656 while the pano's recorded frame is 16384×8192**, and Google serves it at
 that size ([#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)). Each is the top-left
 26×13 tiles of the 32×16 zoom-5 grid — 81% of each axis, 66% of the pano's area — and its seam does not
-close. In 2020-21 the downloader stitched every non-Seattle pano at its own 13312×6656 default, which fetched
-the corner ([the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)).
+close. In 2020-21 the downloader sized a non-Seattle pano's grid at 13312×6656: its own hardcoded default from
+2021-03-19, and before that Google's XML metadata or the same default as its fallback (which one, for a given
+file, cannot be told now). That grid fetched the corner
+([the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)).
 A pano's frame does not change ([#217](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/217)),
 so the record is right and the file is wrong. The default mode cannot repair these: it fetches at the stored
 frame and ledgers `frame_grew` for good.
@@ -1079,7 +1082,9 @@ dispatches the unmodified tool over it under a read-rate cap; see
   difference between the pano's first and last columns at 1/8 scale: a whole 360° pano wraps, so it reads
   like two neighbouring columns, while a file cut short on the right does not (the #274 13312×6656 corners;
   [the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). It is recorded, never cut on: no
-  threshold exists until a calibration sets one. A ledger written before the column existed has nine fields
+  threshold exists until a calibration sets one. A frame with no two sides at 1/8 (8 px wide or narrower) has
+  no seam and is ledgered `nan`, with its bands: whoever reads the column (the seam calibration first) must
+  skip `nan`. A ledger written before the column existed has nine fields
   and is kept aside as another version's, so the first sweep after the upgrade decodes every pano again (and
   rewrites the work-list from only what it reached; see the work-list below). The column's name is its
   definition: a change to `SEAM_COLUMNS` or the reduction must rename it, or old rows read as current under

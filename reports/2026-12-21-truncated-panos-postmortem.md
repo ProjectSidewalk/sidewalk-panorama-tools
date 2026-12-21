@@ -17,8 +17,9 @@ notice for years?
 
 ## What happened
 
-1. **Cause: the downloader's own default frame.** From 2020-05 (`b131e6f`) the GSV downloader stitched every
-   pano at a 13312×6656 default, or 16384×8192 when the host was Seattle's (`sidewalk-sea.cs.washington.edu`).
+1. **Cause: the downloader's own default frame.** By 2020-05 (`b131e6f`, the last change to the downloader
+   before the first candidate; the per-host default itself is older) the GSV downloader stitched every pano at
+   a 13312×6656 default, or 16384×8192 when the host was Seattle's (`sidewalk-sea.cs.washington.edu`).
    Where that default came from changed, by date on master:
    - until 2021-03, it was overridden by the size in Google's own `cbk?output=xml` metadata, and kept
      whenever that read failed;
@@ -59,9 +60,10 @@ A zero-request dry run of `refetch_panos.py --recover-truncated` over every city
 (62 rows), from 2026-12-17 to 2026-12-19 on the production host. Each city's work-list was its own
 `/adminapi/panos` GSV records (pano_id plus recorded width and height). A candidate (`would_fetch`) is a stored
 file whose header is 13312×6656 and whose record is 16384×8192. This is a **sweep**, not a sample: the dry run
-considered 1657409 records in all, read the 1572808 stored files among them, and found no file for the other
-84601 (`absent`). pittsburgh-pa had been run live on 2026-12-17, so its candidates read `skipped_ledgered`; its
-live ledger is the yield measurement.
+considered 1657409 records in all, found no file for 84601 of them (`absent`), and read 1572412 stored files.
+pittsburgh-pa had been run live on 2026-12-17, so its candidates read `skipped_ledgered`: the dry run drops a
+ledgered record before it opens any file, so those 396 were counted, not read. Its live ledger is the yield
+measurement.
 
 7 of the 62 cities had no GSV record to consider (bayonne-fr, evansdale-ia, juneau-ak, laurens-ia, niteroi-br,
 richmond-va, rio-linda-ca), so their zero is vacuous: nothing of theirs was read. Whether that is because they

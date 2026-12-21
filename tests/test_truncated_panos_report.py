@@ -43,13 +43,19 @@ def report():
 
 
 def appears(value, text):
-    """`value` occurs in `text` as a whole number, not inside a longer one: '70' must not match inside spgg's
-    34707 (#277 review 1, S3; 70 changed to 71 at both quoted places passed every test)."""
-    return re.search(r'(?<![\d.])%s(?!\.?\d)' % re.escape(str(value)), text) is not None
+    """`value` occurs in `text` as a whole number, not inside a longer token: '70' must not match inside spgg's
+    34707 (#277 review 1, S3), '277' inside '#277' or '7' inside the commit `7e0b4a2` (review 2, S1). Refused
+    on the left: a word character, '#', '.', a backtick; on the right: a word character, a backtick, or a dot
+    followed by a digit (so a sentence's full stop is fine)."""
+    return re.search(r'(?<![\w#.`])%s(?![\w`]|\.\d)' % re.escape(str(value)), text) is not None
 
 
 def months_before(data, end):
     return sum(n for d in data['cities'].values() for m, n in d['candidate_mtime_months'].items() if m < end)
+
+
+def months_from(data, start):
+    return sum(n for d in data['cities'].values() for m, n in d['candidate_mtime_months'].items() if m >= start)
 
 
 def months_in(data, month):
@@ -82,9 +88,12 @@ def figures(data):
         # (2021-03: Google's XML metadata or its fallback before, the hardcoded default from 2021-03-19).
         'dated before 2021-03': months_before(data, '2021-03'),
         'dated 2021-03': months_in(data, '2021-03'),
-        'dated from 2021-04': remaining - months_before(data, '2021-04'),
+        'dated from 2021-04': months_from(data, '2021-04'),
         'records absent': sum(d['outcomes'].get('absent', 0) for d in data['cities'].values()),
-        'files read': sum(d['considered'] - d['outcomes'].get('absent', 0) for d in data['cities'].values()),
+        # Ledgered records are dropped before any file is opened (refetch_store's skipped_ledgered), so
+        # pittsburgh-pa's 396 were not read (#277 review 2, S2).
+        'files read': sum(d['considered'] - d['outcomes'].get('absent', 0) - d['outcomes'].get('skipped_ledgered', 0)
+                          for d in data['cities'].values()),
         'cities with no record': sum(1 for d in data['cities'].values() if d['considered'] == 0),
         'still truncated after the live city': remaining + live_total - live['recovered'],
         'seattle-wa considered': data['cities']['seattle-wa']['considered'],
@@ -124,12 +133,15 @@ class TestTheArtifact:
             assert sum(d['candidate_mtime_months'].values()) == d['outcomes'].get('would_fetch', 0), city
 
     def test_the_eras_partition_the_dated_candidates(self, data):
+        """Each era is summed from the months directly, so this is a check and not algebra (review 2, N5)."""
         f = figures(data)
         assert f['dated before 2021-03'] + f['dated 2021-03'] + f['dated from 2021-04'] == f['remaining to try']
 
     def test_seattle_the_one_host_with_a_16384_default_has_no_candidate(self, data):
         seattle = data['cities']['seattle-wa']
         assert seattle['considered'] > 0 and seattle['outcomes'].get('would_fetch', 0) == 0
+        # A candidate can also sit under skipped_ledgered, as pittsburgh-pa's did (review 2, N5).
+        assert seattle['outcomes'].get('skipped_ledgered', 0) == 0
 
 
 class TestReportMatchesTheArtifact:
@@ -139,59 +151,74 @@ class TestReportMatchesTheArtifact:
 
     def test_a_number_inside_a_longer_one_does_not_count(self):
         assert not appears(70, '| spgg | 34707 |') and not appears(70, '70.5') and not appears(70, '1.70')
+        assert not appears(277, '(PR #277 at') and not appears(7, '`7e0b4a2`') and not appears(7, '7e0b4a2')
         assert appears(70, '| recovered | 70 |') and appears(70, 'So 70 of 396') and appears(70, 'all 70.')
+        assert appears(277, '| gone | 277 |') and appears(7, '7 of the 62 cities')
 
 
-def sample_seam_figures():
-    """The seam figures the report quotes for samples/sample_pano.jpg (a real 13312x6656 GSV stitch), measured
-    through the sweep's own decode (edge_band_report_from_file: luma, draft at 1/8). #277 review 1, S1: two of
-    the three first quoted did not reproduce and none was pinned.
+# The seam figures as the report quotes them, each with the tolerance its rounding allows. A figure is checked
+# against the measurement within that tolerance, not by re-rounding, so a decoder bump that moves one reduced
+# pixel does not fail the report for nothing (#277 review 2, N1: 16.9543 printed as 16.95 with 0.0007 to spare).
+QUOTED = {'whole': ('4.96', 0.02), 'corner': ('32.1', 0.1), 'weakest tile cut': ('16.95', 0.02),
+          'neighbour median': ('3.6', 0.1), 'neighbour p95': ('6.4', 0.1), 'neighbour max': ('17.8', 0.1)}
+# Integer facts quoted in a phrase, because both are 25 and a bare number would let one mention cover the other
+# (review 2, S1).
+PHRASES = {'weakest tile': 'at tile %d', 'tile cuts': 'each of the %d interior tile boundaries'}
 
-    * whole: the pano's own seam.
-    * corner: the top-left 81% of each axis (26 of 32 tiles), re-encoded at quality 90, through the file path.
-    * tile cut: a full-height cut at each of the 25 interior tile boundaries (every 512 stored px = 64 reduced
-      columns), column 0 against the cut's last column - the smallest, and the tile it is at.
+
+def sample_seam_figures(tmp_dir):
+    """The seam figures the report quotes for samples/sample_pano.jpg (a real 13312x6656 GSV stitch), as floats.
+    #277 review 1, S1: two of the three first quoted did not reproduce and none was pinned. Review 2, N6: every
+    seam here is common's own code - the file path for whole and corner, _seam_mae_of_luma for each cut - so a
+    change to the decode or to SEAM_COLUMNS moves them all together.
+
+    * whole: edge_band_report_from_file on the pano.
+    * corner: the top-left 81% of each axis (26 of 32 tiles), saved at quality 90, edge_band_report_from_file.
+    * tile cut: _seam_mae_of_luma on the reduced luma cut at each of the 25 interior tile boundaries (every 512
+      stored px = 64 reduced columns) - the smallest, and the tile it is at. The luma is decoded as the file
+      path decodes it, and asserted to give the same whole-pano seam.
     * neighbours: |column c - column c+1| per column pair of the whole pano - median, 95th percentile, maximum.
+      Column pairs by definition, not a seam, so plain numpy.
     """
     common.raise_decompression_bomb_ceiling()
     whole = common.edge_band_report_from_file(SAMPLE_PANO).seam
+    corner_path = os.path.join(tmp_dir, 'corner.jpg')
     with Image.open(SAMPLE_PANO) as image:
-        corner_bytes = io.BytesIO()
-        image.crop((0, 0, 10816, 5408)).save(corner_bytes, 'JPEG', quality=90)
-    corner_path = io.BytesIO(corner_bytes.getvalue())
-    with Image.open(corner_path) as image:
-        image.draft('L', (image.size[0] // common.EDGE_BAND_SCALE, image.size[1] // common.EDGE_BAND_SCALE))
-        corner = common._seam_mae_of_luma(image.convert('L'))
+        image.crop((0, 0, 10816, 5408)).save(corner_path, 'JPEG', quality=90)
+    corner = common.edge_band_report_from_file(corner_path).seam
     with Image.open(SAMPLE_PANO) as image:
         image.draft('L', (image.size[0] // common.EDGE_BAND_SCALE, image.size[1] // common.EDGE_BAND_SCALE))
-        luma = np.asarray(image.convert('L'), dtype=float)
+        luma = image.convert('L')
+    assert common._seam_mae_of_luma(luma) == whole, 'the cuts must be measured on the decode the sweep makes'
     tile = 512 // common.EDGE_BAND_SCALE
-    cuts = {t: float(np.abs(luma[:, 0] - luma[:, t * tile - 1]).mean()) for t in range(1, luma.shape[1] // tile)}
+    cuts = {t: common._seam_mae_of_luma(luma.crop((0, 0, t * tile, luma.size[1])))
+            for t in range(1, luma.size[0] // tile)}
     weakest = min(cuts, key=cuts.get)
-    neighbours = np.abs(np.diff(luma, axis=1)).mean(axis=0)
-    return {'whole': '%.2f' % whole, 'corner': '%.1f' % corner,
-            'weakest tile cut': '%.2f' % cuts[weakest], 'weakest tile': weakest, 'tile cuts': len(cuts),
-            'neighbour median': '%.1f' % np.median(neighbours),
-            'neighbour p95': '%.1f' % np.percentile(neighbours, 95),
-            'neighbour max': '%.1f' % neighbours.max()}
+    neighbours = np.abs(np.diff(np.asarray(luma, dtype=float), axis=1)).mean(axis=0)
+    return {'whole': whole, 'corner': corner, 'weakest tile cut': cuts[weakest], 'weakest tile': weakest,
+            'tile cuts': len(cuts), 'neighbour median': float(np.median(neighbours)),
+            'neighbour p95': float(np.percentile(neighbours, 95)), 'neighbour max': float(neighbours.max())}
 
 
 @pytest.fixture(scope='module')
-def seam():
-    return sample_seam_figures()
+def seam(tmp_path_factory):
+    return sample_seam_figures(str(tmp_path_factory.mktemp('seam')))
 
 
 @pytest.mark.filterwarnings('ignore::PIL.Image.DecompressionBombWarning')
 class TestTheSeamFiguresAreMeasured:
 
-    def test_the_whole_pano_is_the_sweeps_own_reading(self, seam):
-        assert seam['whole'] == '4.96'
-
     def test_one_neighbouring_pair_reads_above_the_weakest_cut(self, seam):
         """Why the report says one column pair is noisy: the claim is only true while this holds."""
-        assert float(seam['neighbour max']) > float(seam['weakest tile cut'])
+        assert seam['neighbour max'] > seam['weakest tile cut']
 
-    @pytest.mark.parametrize('name', ['whole', 'corner', 'weakest tile cut', 'weakest tile', 'tile cuts',
-                                      'neighbour median', 'neighbour p95', 'neighbour max'])
-    def test_the_figure_appears_in_the_report(self, seam, report, name):
-        assert appears(seam[name], report), '%s = %s is not in the report' % (name, seam[name])
+    @pytest.mark.parametrize('name', sorted(QUOTED))
+    def test_the_quoted_figure_is_the_measurement(self, seam, report, name):
+        quoted, tolerance = QUOTED[name]
+        assert appears(quoted, report), '%s: %s is not in the report' % (name, quoted)
+        assert abs(seam[name] - float(quoted)) <= tolerance, '%s measures %.4f, quoted %s' % (name, seam[name], quoted)
+
+    @pytest.mark.parametrize('name', sorted(PHRASES))
+    def test_the_quoted_count_is_the_measurement(self, seam, report, name):
+        phrase = PHRASES[name] % seam[name]
+        assert phrase in report, '%s: "%s" is not in the report' % (name, phrase)
