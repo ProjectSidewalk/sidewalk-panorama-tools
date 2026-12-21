@@ -569,7 +569,9 @@ that they match), tag it, and say in the release what a consumer will see change
   `__init__`. Outside its own script, a page built with it equals the page the source module built from the same
   inputs, byte for byte. New since the move: per-card timing in its own storage key, and a version-2 export that
   adds `timing`, `export_version`, the `rubric`'s wording and hash, `bind_sha256_16`, `n_items` and `builder`
-  (with `verify_export` and `code_sha256_16`; the first seven keys are unchanged).
+  (with `verify_export` and `code_sha256_16`; the first seven keys are unchanged); a Back to last rated button and
+  key, no maximum on the number of answers (keys still stop at nine), and a visible cue during the input lockout.
+  The template gained only that button and the cue's CSS rule.
   What a consumer replacing its copy sees change: the import is `sidewalk_panorama_tools.review_sheet`, and the
   `vendor` command and `main()` are gone. The base dependencies are unchanged, and nothing in `geometry`, `pose`,
   `torch_geometry`, `store`, `ps_math`, `labels`, `gsv_tiles` or `mono_depth` changed.

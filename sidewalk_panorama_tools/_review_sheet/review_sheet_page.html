@@ -27,6 +27,8 @@
     button[aria-pressed="true"] { background: #1d6b46; color: #fff; border: 2px solid #0e3d27; font-weight: 600; }
     button[aria-pressed="true"]::before { content: "✓ "; content: "✓ " / ""; }   /* first line: fallback */
     button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }
+    /* The verdict-input lockout (rsLockView): a press now would be dropped. Faded, and dashed so it is not colour alone. */
+    button[data-verdict].rs-locked { opacity: .55; border-style: dashed; cursor: progress; transition: opacity .1s; }
     .rs-key { font: 12px ui-monospace, monospace; opacity: .8; }
     .rs-hint { display: block; font-size: 12px; font-weight: normal; opacity: .85; }
     .rs-state { font-size: 13px; margin: .3rem 0; }
@@ -113,6 +115,7 @@ __RS_REFERENCE__
     <label><input type="checkbox" id="rs-hide"> Hide decided</label>
     <button type="button" id="rs-next" aria-keyshortcuts="N">Next undecided <kbd>n</kbd></button>
     <button type="button" id="rs-undo" aria-keyshortcuts="Control+Z" title="Undo the last verdict change (Ctrl+Z)" disabled>Undo <kbd>Ctrl+Z</kbd></button>
+    <button type="button" id="rs-back" aria-keyshortcuts="B" title="Go back to the card you rated last; again to go further back (b)" disabled>Back to last rated <kbd>b</kbd></button>
     <details class="rs-panel">
       <summary>Image adjustments</summary>
       <p class="rs-adj-state" id="rs-adj-state"></p>

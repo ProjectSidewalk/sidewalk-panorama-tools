@@ -7,7 +7,8 @@
  * no top-level side effects: the page calls rsMount(config) once.
  *
  * Pure functions (no DOM, tested under node): rsBootstrap, rsResolve, rsQueue, rsReplay,
- * rsUpdate, rsApply, rsView, rsHidePass, rsClickHides, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
+ * rsUpdate, rsApply, rsView, rsHidePass, rsClickHides, rsNextUndecided, rsBack, rsBackHidden, rsLockView,
+ * rsKeyAction, rsExport, rsOrphans,
  * the undo stack (rsUndoKey, rsUndoLoad, rsUndoPush, rsUndoPop, rsUndoAction), and
  * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
  * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
@@ -481,6 +482,66 @@ function rsNextUndecided(order, state, fromId) {
   return null;
 }
 
+/**
+ * Back to last rated (#276 in sidewalk-panorama-tools; button and key `b`): the decided card with the newest
+ * rated_at older than fromId's, so repeated presses step further back. Ties on rated_at go by page order. Only
+ * cards the rater decided count: a cleared card does not, a carried verdict only once confirmed (rsApply drops
+ * carried then), and a decided card with no rated_at (saved before rated_at existed) cannot be placed, so it does
+ * not either. From a card that does not count (an undecided one, say), the newest rated card. Reads only.
+ * @param {object} state
+ * @param {string[]} order
+ * @param {string|null} fromId - The current card.
+ * @returns {string|null} null when there is no earlier rated card.
+ * @example rsBack({cards: {a: {verdict: 'y', rated_at: 'T1'}, b: {verdict: 'n', rated_at: 'T2'}}}, ['a', 'b'], null)
+ * // 'b'
+ */
+function rsBack(state, order, fromId) {
+  const keyOf = (id) => {
+    const c = state.cards[id];
+    return c && c.verdict && !c.carried && typeof c.rated_at === 'string' ? [c.rated_at, order.indexOf(id)] : null;
+  };
+  const older = (x, y) => x[0] < y[0] || (x[0] === y[0] && x[1] < y[1]);
+  const from = fromId == null ? null : keyOf(fromId);
+  let best = null;
+  let bestKey = null;
+  for (const id of order) {
+    const k = keyOf(id);
+    if (!k || (from && !older(k, from))) continue;
+    if (!bestKey || older(bestKey, k)) {
+      best = id;
+      bestKey = k;
+    }
+  }
+  return best;
+}
+
+/**
+ * The hidden cards while Back to last rated shows a card: the hide pass, less that card. The next Back, or the
+ * rater moving on (a hide pass, or another card becoming current), hides it again.
+ * @param {object} state
+ * @param {string[]} order
+ * @param {boolean} hideOn
+ * @param {string} id - The card Back moved to.
+ * @returns {string[]}
+ */
+function rsBackHidden(state, order, hideOn, id) {
+  return rsHidePass(state, order, hideOn).filter((x) => x !== id);
+}
+
+/**
+ * The verdict buttons' look during the input lockout (rsVerdictInputIgnored): locked while a verdict click or
+ * key would be dropped, and for how much longer, so the page marks them (class rs-locked and aria-disabled) for
+ * exactly that long. A dropped click is otherwise silent.
+ * @param {number} t - Now (performance.now()).
+ * @param {number} lockedUntil
+ * @returns {{locked: boolean, remainingMs: number}}
+ * @example rsLockView(1000, 1400)   // {locked: true, remainingMs: 400}
+ */
+function rsLockView(t, lockedUntil) {
+  const locked = t < lockedUntil;
+  return {locked, remainingMs: locked ? lockedUntil - t : 0};
+}
+
 const RS_NOT_TEXT = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'];
 const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
 
@@ -493,15 +554,15 @@ const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
  * when there is no current card: the page passes the card that holds focus (and is shown),
  * or the zoom view's card, never a remembered one, so a key cannot change a hidden card.
  * Ctrl+Z (Cmd+Z, no Shift or Alt) is {type: 'undo'} outside text entry, shortcuts on or off.
- * `n` is Next undecided; ArrowLeft / ArrowRight step cards in the zoom view when ctx.cardStep is set
- * and no look-around is active (ctx.looking).
+ * `n` is Next undecided and `b` Back to last rated; ArrowLeft / ArrowRight step cards in the zoom view when
+ * ctx.cardStep is set and no look-around is active (ctx.looking). Digits reach the first nine verdicts only.
  * @param {{key: string, repeat?: boolean, ctrlKey?: boolean, altKey?: boolean, metaKey?: boolean,
  *          targetTag?: string, targetType?: string, targetEditable?: boolean}} ev
  * @param {{shortcuts: boolean, zoomOpen: boolean, current: string|null,
  *          verdicts: Array<[string, string]>, cardStep?: boolean, looking?: boolean}} ctx
  * @returns {object|null} {type: 'rate', id, verdict, advance: true}, {type: 'clear', id},
  *   {type: 'open', id}, {type: 'close'}, {type: 'marks'}, {type: 'view', step: -1|1},
- *   {type: 'look'}, {type: 'next'}, {type: 'card', step: -1|1}, {type: 'undo'} or null.
+ *   {type: 'look'}, {type: 'next'}, {type: 'back'}, {type: 'card', step: -1|1}, {type: 'undo'} or null.
  */
 function rsKeyAction(ev, ctx) {
   if (ev.key === 'Escape') return ctx.zoomOpen ? {type: 'close'} : null;
@@ -525,6 +586,7 @@ function rsKeyAction(ev, ctx) {
   // n: Next undecided, like the button. Arrows step cards in the zoom view (ctx.cardStep), but never
   // while a look-around is up (its own arrows turn the view) or on a slider (its arrows move it).
   if (ev.key === 'n' || ev.key === 'N') return {type: 'next'};
+  if (ev.key === 'b' || ev.key === 'B') return {type: 'back'};
   if (ctx.cardStep && ctx.zoomOpen && !ctx.looking && type !== 'range' &&
       (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
     return {type: 'card', step: ev.key === 'ArrowLeft' ? -1 : 1};
@@ -1620,8 +1682,22 @@ function rsMount(cfg) {
   const lockMs = Number.isFinite(cfg.inputLockMs) && cfg.inputLockMs >= 0 ? cfg.inputLockMs : RS_INPUT_LOCK_MS;
   let lockedUntil = -Infinity;
   let lockOnLoad = false;       // the zoom view's image for a newly shown card has not loaded yet
+  const verdictButtons = [...document.querySelectorAll('button[data-verdict]')];
+  let lockTimer = null;
+  /** The lockout cue (rsLockView): every verdict button reads as unavailable while a press would be dropped. */
+  function paintLock() {
+    const v = rsLockView(performance.now(), lockedUntil);
+    for (const b of verdictButtons) {
+      b.classList.toggle('rs-locked', v.locked);
+      if (v.locked) b.setAttribute('aria-disabled', 'true');
+      else b.removeAttribute('aria-disabled');
+    }
+    clearTimeout(lockTimer);
+    if (v.locked) lockTimer = setTimeout(paintLock, v.remainingMs + 1);
+  }
   function lockInput() {
     lockedUntil = performance.now() + lockMs;
+    paintLock();
   }
   /** Whether to ignore this verdict input; a locked one is dropped silently. */
   function verdictLocked(repeat) {
@@ -1862,6 +1938,7 @@ function rsMount(cfg) {
 
   function paintHeader() {
     const n = order.filter((id) => rsDecided(state, id)).length;
+    $('rs-back').disabled = rsBack(state, order, null) == null;
     $('rs-count').textContent = String(n);
     $('rs-dirty').hidden = !dirty;
     $('rs-alldone').hidden = n < order.length;
@@ -1933,6 +2010,33 @@ function rsMount(cfg) {
     });
   }
 
+  // Back to last rated: the card it showed, hidden again (with Hide decided on) once the rater moves on.
+  let backId = null;
+  /** Another card is now current: the card Back showed goes back under the hide pass. */
+  function leaveBack(id) {
+    if (backId == null || id === backId) return;
+    const was = backId;
+    backId = null;
+    if (hideOn && rsDecided(state, was)) {
+      hidden.add(was);
+      $('card-' + was).hidden = true;
+    }
+  }
+  /** Goes to the last rated card before the current one (rsBack): shown, focused, or opened in the zoom view. */
+  function doBack() {
+    const id = rsBack(state, order, dialog.open ? zoomId : active);
+    if (id == null) {
+      announce('No earlier rated card.');
+      return;
+    }
+    hidden = new Set(rsBackHidden(state, order, hideOn, id));
+    order.forEach((x) => { $('card-' + x).hidden = hidden.has(x); });
+    backId = id;
+    announce(`Back to ${byId.get(id).label}: ${rsView(state, byId.get(id), 'card', cfg).stateText}.`);
+    if (dialog.open) openZoom(id);
+    else focusCard(id);
+  }
+
   /** Undoes the last verdict change: the card gets its verdict back, is shown again and takes focus. */
   function doUndo() {
     const r = rsUndoPop(undo);
@@ -1956,7 +2060,10 @@ function rsMount(cfg) {
   // ---- cards ----
   for (const id of order) {
     const el = $('card-' + id);
-    el.addEventListener('focusin', () => setActive(id));
+    el.addEventListener('focusin', () => {
+      leaveBack(id);
+      setActive(id);
+    });
     // A click that leaves focus outside the card (its heading, or Safari, which does not focus a
     // clicked button) focuses the card itself, so number keys act on the card that was clicked.
     el.addEventListener('click', () => {
@@ -1996,6 +2103,7 @@ function rsMount(cfg) {
   });
   $('rs-next').addEventListener('click', () => advance(active));
   $('rs-undo').addEventListener('click', doUndo);
+  $('rs-back').addEventListener('click', doBack);
   const keysBox = $('rs-keys');
   // Level grid over the look-around (cfg.levelGrid): on by default, remembered for all sheets.
   const gridBox = $('rs-levelgrid-toggle');
@@ -2181,6 +2289,7 @@ function rsMount(cfg) {
     gen += 1;
     destroyViewer();
     lookPhase = 'photo';
+    leaveBack(id);
     zoomId = id;
     setActive(id);
     const views = card.views || null;
@@ -2412,6 +2521,7 @@ function rsMount(cfg) {
     else if (a.type === 'look') toggleLook();
     else if (a.type === 'open') openZoom(a.id);
     else if (a.type === 'undo') doUndo();
+    else if (a.type === 'back') doBack();
     else if (a.type === 'clear') {
       const before = state.cards[a.id];
       commit({type: 'clear', id: a.id});
@@ -2471,7 +2581,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
                     rsLegacyState, rsCarryAtBoot, rsCarryWrites, rsCarryMessage, rsStepCard, rsZoomSrc, rsVerdictInputIgnored,
-                    RS_INPUT_LOCK_MS, rsTimeKey, rsTimeParse, rsTimeMerge, rsTimeSave, rsClockStep, rsSittingStep,
+                    RS_INPUT_LOCK_MS, rsBack, rsBackHidden, rsLockView, rsTimeKey, rsTimeParse, rsTimeMerge, rsTimeSave, rsClockStep, rsSittingStep,
                     rsTimeCarry, rsTimeCarryAtBoot, rsTimer, rsTimingExport, rsVerdictThenTiming, RS_IDLE_MS,
                     RS_SITTING_GAP_MS, RS_TIME_TICK_MS};
 }

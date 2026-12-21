@@ -37,8 +37,9 @@ SOURCE_BLOBS = {
 }
 # The assets still shipped unchanged. review_sheet.py is not among them: it reads its assets as package data and
 # lost its vendor command, so its own blob differs; the golden pages are what hold its behaviour. Nor is
-# review_sheet.js since commit 2 of #276 (timing): the golden pages hold everything outside it.
-SHIPPED_UNCHANGED = ('review_sheet_page.html', 'vendor/PanoImageAdjustments.js')
+# review_sheet.js since commit 2 of #276 (timing), nor the template since commit 4 (the Back button and the lockout
+# cue): the golden pages, with golden_compare.EDITS, hold everything outside the module script.
+SHIPPED_UNCHANGED = ('vendor/PanoImageAdjustments.js',)
 
 
 def git_blob_id(data):

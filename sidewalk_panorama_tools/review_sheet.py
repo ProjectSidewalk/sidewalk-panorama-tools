@@ -142,7 +142,8 @@ JS_RESERVED = frozenset({'__proto__', 'constructor', 'hasOwnProperty', 'isProtot
                          'toLocaleString', 'toString', 'valueOf', '__defineGetter__', '__defineSetter__',
                          '__lookupGetter__', '__lookupSetter__'})
 VERDICT_RE = re.compile(r'[a-z0-9_]+\Z')
-MIN_VERDICTS, MAX_VERDICTS = 2, 9      # keys 1..9 set a verdict, 0 clears
+MIN_VERDICTS = 2                        # no maximum since #276; keys 1..9 rate with the first nine, 0 clears
+KEYED_VERDICTS = 9                      # answers past the ninth are reached by click or Tab
 PANO_DIR = 'pano'                       # where pano_script files sit, relative to the page
 INPUT_LOCK_MS = 400                     # verdict-input lockout after a card is shown (#246); JS RS_INPUT_LOCK_MS
 LEGACY_SHAPES = ('cw274_v1',)           # legacy_import shapes rsLegacyState reads
@@ -225,9 +226,10 @@ def _verdict_buttons(verdicts, card_id=None, hints=None):
     hints = hints or {}
     e = html.escape
     data_id = f' data-id="{e(card_id)}"' if card_id is not None else ''
+    # Only the first nine show a digit: there is no key for a tenth answer.
     return '\n'.join(
         f'        <button type="button" data-verdict="{e(v)}"{data_id} aria-pressed="false">'
-        f'<span class="rs-key" aria-hidden="true">{i}</span> {e(t)}'
+        + (f'<span class="rs-key" aria-hidden="true">{i}</span> ' if i <= KEYED_VERDICTS else '') + f'{e(t)}'
         + (f'<span class="rs-hint"><span class="rs-sr">: </span>{e(hints[v])}</span>' if hints.get(v) else '')
         + '</button>'
         for i, (v, t) in enumerate(verdicts, 1))
@@ -402,8 +404,9 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         title: page title (escaped).
         intro_html: trusted HTML for the intro (the only unescaped string).
         question: the question each card answers (escaped).
-        verdicts: 2 to 9 (value, label) pairs, or (value, label, hint) triples; values are
-            [a-z0-9_]+. A hint is a short line shown under the label inside the button.
+        verdicts: two or more (value, label) pairs, or (value, label, hint) triples; values are
+            [a-z0-9_]+. A hint is a short line shown under the label inside the button. Keys 1-9 rate with
+            the first nine; any later answer is a button without a key.
         cards: dicts with id (the item's identity, e.g. a pano id; [A-Za-z0-9_.:-]+), label
             (display text, e.g. 'Card 12'), img (URL of the card image; a data: URI is kept only in
             the <img>, not repeated in the config), alt, and optional notice, caption (under the
@@ -464,7 +467,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     photo k has the pointer or focus. A sheet that passes none of these behaves as before.
 
     Raises:
-        ValueError: bad slug, too few or too many verdicts, a bad or repeated verdict value,
+        ValueError: bad slug, fewer than two verdicts, a bad or repeated verdict value,
             a bad or duplicate card id (1 and '1' collide), a missing alt or label, a bad pano_id.
     """
     if not SHEET_RE.match(str(sheet)):
@@ -474,8 +477,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         raise ValueError('each verdict is (value, label) or (value, label, hint)')
     hints = {str(v[0]): str(v[2]) for v in verdicts if len(v) == 3 and v[2]}
     verdicts = [(str(v[0]), str(v[1])) for v in verdicts]
-    if not MIN_VERDICTS <= len(verdicts) <= MAX_VERDICTS:
-        raise ValueError(f'{len(verdicts)} verdicts: a sheet needs {MIN_VERDICTS} to {MAX_VERDICTS}')
+    if len(verdicts) < MIN_VERDICTS:
+        raise ValueError(f'{len(verdicts)} verdicts: a sheet needs at least {MIN_VERDICTS}')
     values = [v for v, _ in verdicts]
     if len(set(values)) != len(values) or not all(VERDICT_RE.match(v) for v in values):
         raise ValueError(f'verdict values must be distinct and match {VERDICT_RE.pattern}: {values}')
@@ -540,7 +543,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
                 or legacy_import.get('shape') not in LEGACY_SHAPES):
             raise ValueError(f"legacy_import must be {{'key': <storage key>, 'shape': one of {LEGACY_SHAPES}}}")
         legacy_import = {'key': str(legacy_import['key']), 'shape': legacy_import['shape']}
-    keys = ', '.join(f'<kbd>{i}</kbd> {html.escape(t)}' for i, (_, t) in enumerate(verdicts, 1))
+    keys = ', '.join(f'<kbd>{i}</kbd> {html.escape(t)}' for i, (_, t) in enumerate(verdicts[:KEYED_VERDICTS], 1))
     # The page config: the static HTML already holds each card's aside and marks, so they are not repeated.
     cfg_cards = [{k: v for k, v in c.items() if k != 'aside_html'} for c in norm]
     # A data: URI image stays only in its <img>: the page reads it back from there (rsMount).
@@ -590,7 +593,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         'INTRO': intro_html,
         'KEYS_HELP': (f'Keys (when number-key shortcuts are on): {keys}; <kbd>0</kbd> clears. They rate the card '
                       'you are on, then move to the next undecided one. <kbd>Enter</kbd> opens the zoom view and '
-                      '<kbd>Esc</kbd> closes it. <kbd>n</kbd> goes to the next undecided card. In the zoom view a verdict '
+                      '<kbd>Esc</kbd> closes it. <kbd>n</kbd> goes to the next undecided card, and <kbd>b</kbd> (or Back '
+                      'to last rated) back to the card you rated last; again, further back. In the zoom view a verdict '
                       'click also moves on to the next undecided card, and <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> step '
                       'through the cards (not while looking around). Clicking the chosen verdict again clears it. '
                       '<kbd>Ctrl+Z</kbd> (or Undo) undoes the last verdict change. With Hide decided on (remembered '

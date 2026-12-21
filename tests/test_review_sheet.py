@@ -422,7 +422,7 @@ def test_rendered_page(tmp_path):
     bad_calls = [dict(cards=[dict(ok, alt='')]), dict(cards=[ok, dict(ok, id='a')]),
                  dict(cards=[dict(ok, id=1), dict(ok, id='1')]), dict(cards=[dict(ok, id='a b')]),
                  dict(cards=[dict(ok, pano_id='x"y')]), dict(verdicts=VERDICTS[:1]),
-                 dict(verdicts=[(f'v{i}', 'x') for i in range(10)]), dict(verdicts=[('Level', 'x'), ('b', 'y')]),
+                 dict(verdicts=[('Level', 'x'), ('b', 'y')]),   # ten or more answers are allowed since #276 commit 4
                  dict(verdicts=[('a', 'x'), ('a', 'y')]), dict(sheet='Tilt Check'), dict(cards=[])]
     for kw in bad_calls:
         with pytest.raises(ValueError):

@@ -55,9 +55,20 @@ caption, notice and aside: the page shows everything it is given.
 
 With number-key shortcuts on (a box in the bar, remembered for all sheets): `1`-`9` rate the current card with the
 first nine answers and move to the next undecided card, `0` clears, `Enter` opens the zoom view and `Esc` closes
-it, `n` goes to the next undecided card, `Ctrl+Z` (or Undo) undoes the last verdict change. In the zoom view
+it, `n` goes to the next undecided card, `b` (or Back to last rated) goes back to the card rated last, and again
+further back, and `Ctrl+Z` (or Undo) undoes the last verdict change. A sheet may have more than nine answers:
+the later ones have no key and are reached by click or Tab. In the zoom view
 `←`/`→` step through the cards, `[`/`]` through a card's photos, `m` toggles marks and `L` loads the look-around
 on a sheet that loads it on demand. Keys never act in a text field, on a key repeat, or on a hidden card.
+
+**Back to last rated** moves to the decided card with the newest verdict time older than the current card's
+(cleared cards do not count; a carried-over verdict counts once confirmed). With Hide decided on, that card is
+shown while it is current and hidden again when you move on. It changes nothing: Undo still undoes the last
+verdict change, wherever you are.
+
+**The input lockout.** For 400 ms after a card is shown (`input_lock_ms`), a verdict click or key is ignored, so a
+double-click or a held key cannot rate the next card too. While it is on, the verdict buttons fade and their
+border turns dashed, and they carry `aria-disabled="true"`; nothing is announced.
 
 ## Storage keys
 
@@ -137,7 +148,8 @@ carried), `active_ms_total` (this page's own sittings), `active_ms_total_with_ca
 Every image has alt text (a card without one is refused at build time) and every control is a real button, box or
 field with a label. The whole page works from the keyboard, with a visible focus ring; the zoom view is a modal
 dialog that returns focus to the photo that opened it. Verdict buttons expose their state with `aria-pressed` and a
-check mark, not colour alone; changes are announced in a polite live region. Marks are drawn with a dark casing so
+check mark, not colour alone; changes are announced in a polite live region. Back to last rated is a labelled
+button with its key named (`aria-keyshortcuts`), and the lockout cue is a dashed border as well as a fade. Marks are drawn with a dark casing so
 they read on any ground. Smooth scrolling is off under `prefers-reduced-motion`.
 
 ## Tests

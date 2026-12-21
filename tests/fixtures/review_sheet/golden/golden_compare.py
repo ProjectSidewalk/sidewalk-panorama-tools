@@ -10,8 +10,23 @@ import re
 
 # Config keys added since 43debb8, each with the commit of #276 that added it.
 ADDED_CONFIG_KEYS = ('exportFields',)   # commit 3: the ground-truth export's rubric, bind hash, count, builder
-# Deliberate changes outside the module script since 43debb8, as (old, new) replacements on the golden page.
-EDITS = ()
+# Deliberate changes outside the module script since 43debb8, as (old, new) replacements on the golden page. Commit 4:
+# the lockout cue's CSS rule, the Back to last rated button beside Undo, and its key in the keys help. Nothing else in
+# the template or the generated markup changed: a sheet's cards and verdict buttons are byte for byte 43debb8's.
+EDITS = (
+    ('    button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }\n',
+     '    button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }\n'
+     '    /* The verdict-input lockout (rsLockView): a press now would be dropped. Faded, and dashed so it is not colour'
+     ' alone. */\n'
+     '    button[data-verdict].rs-locked { opacity: .55; border-style: dashed; cursor: progress; transition: opacity .1s; }\n'),
+    ('disabled>Undo <kbd>Ctrl+Z</kbd></button>\n',
+     'disabled>Undo <kbd>Ctrl+Z</kbd></button>\n'
+     '    <button type="button" id="rs-back" aria-keyshortcuts="B" title="Go back to the card you rated last; again to go'
+     ' further back (b)" disabled>Back to last rated <kbd>b</kbd></button>\n'),
+    ('<kbd>n</kbd> goes to the next undecided card. In the zoom view',
+     '<kbd>n</kbd> goes to the next undecided card, and <kbd>b</kbd> (or Back to last rated) back to the card you rated'
+     ' last; again, further back. In the zoom view'),
+)
 
 _SCRIPT = re.compile(r'<script>\n(.*?)</script>', re.S)
 _MOUNT = re.compile(r'rsMount\((.*)\);\n\Z', re.S)
