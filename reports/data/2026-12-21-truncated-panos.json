@@ -1,6 +1,6 @@
 {
  "what": "refetch_panos.py --recover-truncated --dry-run (zero requests) over every city in /etc/sidewalk/cities.csv on the production host, 2026-12-17 to 2026-12-19, against a work-list of each city's /adminapi/panos GSV records (pano_id, recorded width, height). would_fetch = a stored 13312x6656 file of a pano recorded at 16384x8192 (#274). pittsburgh-pa had already been run live on 2026-12-17, so its candidates read skipped_ledgered here; its live outcomes are below.",
- "source": "reports/data/2026-12-21-truncated-panos/: dry-run/*.dry.out and fleet_dry.tsv (verbatim from the production host), ids/*.truncated.csv (captured there 2026-12-21, zero requests); reduced by reports/scripts/truncated_panos.py",
+ "source": "reports/data/2026-12-21-truncated-panos/: dry-run/*.dry.out (verbatim from the production host; fleet_dry.tsv beside them is only checked against them), ids/*.truncated.csv (captured there 2026-12-21, zero requests, a mid-run snapshot; three columbus-oh rows relabelled by CORRECTIONS); reduced by reports/scripts/truncated_panos.py",
  "cities": {
   "amsterdam": {
    "outcomes": {
@@ -535,8 +535,8 @@
    "by_status": {
     "gone": 951,
     "mismatch": 100,
-    "not_yet_fetched": 1111,
-    "recovered": 890
+    "not_yet_fetched": 1108,
+    "recovered": 893
    }
   },
   "pittsburgh-pa": {
@@ -554,6 +554,16 @@
     "mismatch": 21,
     "recovered": 36
    }
+  }
+ },
+ "id_lists_overall": {
+  "rows": 9803,
+  "distinct_ids": 9802,
+  "in_more_than_one_list": {
+   "28IlhbgmzyrcaFGbjOETTw": [
+    "cdmx",
+    "columbus-oh"
+   ]
   }
  }
 }

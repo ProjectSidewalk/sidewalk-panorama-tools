@@ -106,6 +106,8 @@ def figures(data):
         'live kept first month': min(data['live'][LIVE_CITY]['kept_mtime_months']),
         'live kept last month': max(data['live'][LIVE_CITY]['kept_mtime_months']),
         'ids committed': sum(v['ids'] for v in data['id_lists'].values()),
+        'distinct ids committed': data['id_lists_overall']['distinct_ids'],
+        'rows relabelled': sum(len(c) for c in truncated_panos.CORRECTIONS.values()),
     }
     for city, n in fetch.items():
         if n:
@@ -153,6 +155,23 @@ class TestTheArtifact:
             expected = d['outcomes'].get('would_fetch', 0) + (d['outcomes'].get('skipped_ledgered', 0)
                                                                if city == LIVE_CITY else 0)
             assert data['id_lists'].get(city, {'ids': 0})['ids'] == expected, city
+
+    def test_every_row_not_recovered_was_written_by_2021_10(self):
+        """The id lists are a mid-run snapshot (#277 closing check 2, S2): a row the live run swapped while the
+        capture read it would carry its repair date and a blank status, and label a whole pano truncated. Only a
+        recovered file may be newer than the corners; CORRECTIONS relabels the three that raced."""
+        for city, rows in truncated_panos.city_ids().items():
+            for r in rows:
+                if r['status'] != 'recovered':
+                    assert r['stored_mtime'][:7] <= '2021-10', (city, r['pano_id'], r['stored_mtime'])
+
+    def test_the_lists_share_exactly_one_id(self, data):
+        """9803 rows are 9802 distinct ids: one pano has a stored file in both cdmx and columbus-oh (#277
+        closing check 2, S3). A second shared id should be noticed, not concatenated over."""
+        overall = data['id_lists_overall']
+        assert overall['rows'] == sum(v['ids'] for v in data['id_lists'].values())
+        assert overall['in_more_than_one_list'] == {'28IlhbgmzyrcaFGbjOETTw': ['cdmx', 'columbus-oh']}
+        assert overall['distinct_ids'] == overall['rows'] - 1
 
     def test_each_citys_months_sum_to_its_candidates(self, data):
         """Every city, with no guard: a city with candidates and no months fails here rather than passing
@@ -250,3 +269,90 @@ class TestTheSeamFiguresAreMeasured:
     def test_the_quoted_count_is_the_measurement(self, seam, report, name):
         phrase = PHRASES[name] % seam[name]
         assert phrase in report, '%s: "%s" is not in the report' % (name, phrase)
+
+
+# --- The reduction itself, on a hand-written raw directory (the desk-study rule: an artifact the current code
+# wrote cannot catch a fault in that code; #277 closing check 2, S4).
+
+DRY_WITH_MONTHS = """Considering 10 panorama(s) from /x/a.worklist.csv
+Stored mtimes of the 3 candidate(s): 2020-08-12 to 2021-03-17. Per month:
+  2020-08  1
+  2021-03  2
+
+Outcomes:
+  absent         1
+  not_truncated  6
+  would_fetch    3
+"""
+DRY_NONE = """Considering 4 panorama(s) from /x/b.worklist.csv
+
+Outcomes:
+  not_truncated  4
+"""
+DRY_LIVE = """Considering 5 panorama(s) from /x/live.worklist.csv
+
+Outcomes:
+  not_truncated  3
+  skipped_ledgered 2
+"""
+TSV = 'a\t3\t2020-08-12 to 2021-03-17\nb\t0\t\nlive\t0\t\nDONE\n'
+
+
+def _raw(tmp_path, tsv=TSV, a_ids='p1,,2020-08-12\np2,,2021-03-01\nshared,,2021-03-17\n'):
+    (tmp_path / 'dry-run').mkdir()
+    (tmp_path / 'ids').mkdir()
+    for name, text in (('a', DRY_WITH_MONTHS), ('b', DRY_NONE), ('live', DRY_LIVE)):
+        (tmp_path / 'dry-run' / ('%s.dry.out' % name)).write_text(text)
+    (tmp_path / 'dry-run' / 'fleet_dry.tsv').write_text(tsv)
+    head = 'pano_id,status,stored_mtime\n'
+    (tmp_path / 'ids' / 'a.truncated.csv').write_text(head + a_ids)
+    (tmp_path / 'ids' / 'live.truncated.csv').write_text(head + 'shared,recovered,2026-12-17\nq1,gone,2020-11-02\n')
+    return str(tmp_path)
+
+
+class TestTheReduction:
+    def test_a_city_with_months(self, tmp_path):
+        raw = _raw(tmp_path)
+        got = truncated_panos.parse_dry_run(os.path.join(raw, 'dry-run', 'a.dry.out'))
+        assert got['considered'] == 10
+        assert got['outcomes'] == {'absent': 1, 'not_truncated': 6, 'would_fetch': 3}
+        assert got['candidate_mtime_months'] == {'2020-08': 1, '2021-03': 2}
+
+    def test_a_file_with_no_considering_line_is_refused(self, tmp_path):
+        path = tmp_path / 'x.dry.out'
+        path.write_text('Outcomes:\n  would_fetch 3\n')
+        with pytest.raises(ValueError, match='Considering'):
+            truncated_panos.parse_dry_run(str(path))
+
+    def test_the_whole_reduction(self, tmp_path):
+        got = truncated_panos.reduce(_raw(tmp_path), corrections={'a': {'p2': 'recovered'}}, live_city='live')
+        assert got['cities']['b'] == {'outcomes': {'not_truncated': 4}, 'candidate_mtime_months': {},
+                                      'considered': 4}
+        assert got['id_lists']['a'] == {'ids': 3, 'by_status': {'not_yet_fetched': 2, 'recovered': 1}}
+        assert got['live']['live']['outcomes'] == {'recovered': 1, 'gone': 1, 'mismatch': 0}
+        assert got['live']['live']['kept_mtime_months'] == {'2020-11': 1}
+        assert got['id_lists_overall'] == {'rows': 5, 'distinct_ids': 4,
+                                           'in_more_than_one_list': {'shared': ['a', 'live']}}
+
+    @pytest.mark.parametrize('tsv', [
+        TSV.replace('a\t3', 'a\t4'),                       # a count
+        TSV.replace('2021-03-17', '2021-03-18'),          # a range
+        TSV.replace('b\t0\t\n', ''),                       # a city missing
+        TSV.replace('DONE\n', ''),                         # the sweep never finished
+    ])
+    def test_a_fleet_tsv_that_disagrees_is_refused(self, tmp_path, tsv):
+        with pytest.raises(ValueError):
+            truncated_panos.reduce(_raw(tmp_path, tsv=tsv), corrections={}, live_city='live')
+
+    def test_a_correction_of_a_row_that_already_has_a_status_is_refused(self, tmp_path):
+        with pytest.raises(ValueError, match='already reads'):
+            truncated_panos.reduce(_raw(tmp_path), corrections={'live': {'q1': 'recovered'}}, live_city='live')
+
+    def test_a_correction_with_no_row_is_refused(self, tmp_path):
+        with pytest.raises(ValueError, match='no row'):
+            truncated_panos.reduce(_raw(tmp_path), corrections={'a': {'nope': 'recovered'}}, live_city='live')
+
+    def test_a_repeated_id_inside_one_list_is_refused(self, tmp_path):
+        raw = _raw(tmp_path, a_ids='p1,,2020-08-12\np1,,2021-03-01\nshared,,2021-03-17\n')
+        with pytest.raises(ValueError, match='repeats'):
+            truncated_panos.reduce(raw, corrections={}, live_city='live')

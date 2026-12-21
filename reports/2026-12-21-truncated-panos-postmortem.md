@@ -75,9 +75,22 @@ and niteroi-br has no users yet. The artifact does not record it; it is his acco
 dry-run stdout and the sweep's `fleet_dry.tsv`, verbatim, and per city with candidates an id list captured on
 the production host on 2026-12-21 at zero requests (`pano_id,status,stored_mtime`): every id in the city's
 `refetch_log.csv`, since the live run fetches only candidates, plus every id recorded 16384×8192 whose stored
-header was still 13312×6656. `reports/scripts/truncated_panos.py` reduces them to the artifact, and the test
-asserts the committed artifact is exactly its output and that each list holds one id per candidate the dry run
-counted.
+header was still 13312×6656. `reports/scripts/truncated_panos.py` reduces them to the artifact (reading `fleet_dry.tsv` only to check
+that it agrees with the per-city outputs), and the test asserts the committed artifact is exactly its output
+and that each list holds one id per candidate the dry run counted.
+
+The id lists are **a mid-run snapshot, not the labels of record.** columbus-oh's and cdmx's were captured while
+the live run was going, and 3 columbus-oh files were swapped between the capture's last read of
+`refetch_log.csv` and its stat: they came out with a blank status and a 2026-12-21 mtime. The reduction relabels
+those 3 rows `recovered`, which is what `refetch_log.csv` said when they were checked, and a test holds every
+row not marked recovered to an mtime of 2021-10 or earlier. A file's label is the final `refetch_log.csv`.
+Both lists will be re-captured once the live run has finished, which need not hold this report.
+
+**The 9803 rows are 9802 distinct ids.** One pano, `28IlhbgmzyrcaFGbjOETTw`, has a stored truncated file in
+both cdmx and columbus-oh. It is not a two-city oddity: the same id is recorded and stored in six cities'
+stores (cdmx, columbus-oh, newberg-or, pittsburgh-pa, seattle-wa and spgg), which points to one pano the app
+serves everywhere rather than a street in any of them; why it does was not established. Anyone who
+concatenates the lists should key on `(city, pano_id)` for files and expect one repeat in the ids.
 
 ## The numbers
 
