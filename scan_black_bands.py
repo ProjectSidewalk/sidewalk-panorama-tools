@@ -15,7 +15,8 @@ layout"). It reads each pano and writes two files of its own:
   measurement from the same decode, `seam_mae` (`downloaders.common.seam_mae`), is how far apart the pano's
   left and right edges are: a whole 360-degree pano wraps, and a file cut short on the right (#274, the
   13312x6656 corner of a 16384x8192 pano) does not. It is recorded, never cut on, until a calibration sets a
-  threshold (reports/2026-12-21-truncated-panos-postmortem.md). Rows are appended as each verdict lands, so a
+  threshold (reports/2026-12-21-truncated-panos-postmortem.md). A frame with no two sides at 1/8 (8 px wide or
+  narrower) has no seam and is ledgered `nan` (NO_SEAM): a reader of the column must skip it. Rows are appended as each verdict lands, so a
   run that is killed keeps what it did.
 * the **work-list** (default `<storage_path>/black_band_worklist.csv`): the panos with a band deeper than
   `--min-band` (default `EDGE_BAND_MAX_FRACTION`), rewritten from the whole ledger at the end of every run -
@@ -56,6 +57,9 @@ from downloaders import common
 from downloaders.common import atomic_output_path, jpeg_dimensions, walk_store_panos
 
 LEDGER_FILENAME = 'black_bands.csv'
+# The `seam_mae` of a pano that has no seam to measure: a frame with no two sides at 1/8 (8 px wide or narrower).
+# It parses as a float, so the row is sound; anything that reads the column (the seam calibration) must skip it.
+NO_SEAM = 'nan'
 WORKLIST_FILENAME = 'black_band_worklist.csv'
 LEDGER_FIELDS = ['pano_id', 'size', 'mtime_ns', 'width', 'height', 'bottom_band', 'right_band',
                  'near_bottom_band', 'near_right_band', 'seam_mae']
@@ -251,10 +255,6 @@ def scan_store(storage_path, ledger_path=None, worklist_path=None, max_runtime_m
                 if dims is None:
                     raise ValueError('not a readable JPEG')
                 report = common.edge_band_report_from_file(path, dims=dims)
-                if report.seam is None:
-                    # Only a hand-built report has no seam (EdgeBandReport's default); '%.4f' of None would
-                    # raise TypeError past this handler and stop the sweep (#277 review 1, N5).
-                    raise ValueError('no seam measurement in the report')
             except ValueError as e:
                 # Left for a human and unledgered, so the next run tries again. One bad pano must not stop a
                 # sweep of a multi-terabyte store.
@@ -266,7 +266,10 @@ def scan_store(storage_path, ledger_path=None, worklist_path=None, max_runtime_m
                    'width': str(dims[0]), 'height': str(dims[1]),
                    'bottom_band': _fmt(bands.bottom), 'right_band': _fmt(bands.right),
                    'near_bottom_band': _fmt(report.near.bottom), 'near_right_band': _fmt(report.near.right),
-                   'seam_mae': _fmt(report.seam)}
+                   # None = no seam (a frame with no two sides, or a hand-built report): ledgered as `nan`,
+                   # which parses, so the row is sound; '%.4f' % None would raise TypeError past the handler
+                   # above and stop the sweep (#277 reviews, N5 and N7). A reader must skip `nan`.
+                   'seam_mae': NO_SEAM if report.seam is None else _fmt(report.seam)}
             writer.writerow(row)
             ledger_file.flush()
             ledger[pano_id] = row

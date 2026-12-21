@@ -1049,9 +1049,11 @@ class TestTheSeamMeasurement:
 
         assert list(rows) == ['pAAAAAAAAAAAAAAAAAAAAA'] and skipped == 2
 
-    def test_a_report_without_a_seam_fails_that_pano_and_not_the_sweep(self, tmp_path, monkeypatch):
-        """EdgeBandReport.seam defaults to None for a hand-built report. Formatting it raised TypeError, which
-        the per-pano `except ValueError` did not catch, so it would have stopped the sweep (review 1, N5)."""
+    def test_a_report_without_a_seam_is_ledgered_as_nan_and_the_sweep_goes_on(self, tmp_path, monkeypatch):
+        """EdgeBandReport.seam is None for a frame with no two sides, and by default for a hand-built report.
+        Formatting it raised TypeError past the per-pano `except ValueError` and stopped the sweep (review 1,
+        N5); the pano is now ledgered with its bands and `nan` for its seam - "no seam", which a reader of the
+        ledger must skip (review 2, N7). `nan` parses, so the row is sound and not rescanned every run."""
         store = build_store(tmp_path)
         bands = common.EdgeBands(0.0, 0.0)
         monkeypatch.setattr(common, 'edge_band_report_from_file',
@@ -1059,8 +1061,42 @@ class TestTheSeamMeasurement:
 
         summary = scan_black_bands.scan_store(str(store))
 
-        assert summary.failed == len(STORE_PANOS) and summary.scanned == len(STORE_PANOS)
-        assert read_rows(store / scan_black_bands.LEDGER_FILENAME) == []
+        assert summary.failed == 0 and summary.clean == len(STORE_PANOS)
+        rows = read_rows(store / scan_black_bands.LEDGER_FILENAME)
+        assert len(rows) == len(STORE_PANOS) and {r['seam_mae'] for r in rows} == {'nan'}
+        loaded, skipped = scan_black_bands.load_ledger(str(store / scan_black_bands.LEDGER_FILENAME))
+        assert skipped == 0 and len(loaded) == len(STORE_PANOS)
+
+    @pytest.mark.parametrize('size', [(1, 1), (4, 4), (8, 64)])
+    def test_a_jpeg_too_narrow_for_a_seam_keeps_its_bands(self, tmp_path, size):
+        """At 1/8, a JPEG 8 px wide or narrower is one reduced column: no two sides. Before the seam it read as
+        zero bands, and it still does; only its seam is None (review 1 and 2, N7). Through the sweep it is
+        ledgered with `nan`, clean, not FAILED - so it no longer exits 1 on every run."""
+        path = tmp_path / 'tiny.jpg'
+        Image.new('RGB', size, (120, 120, 120)).save(str(path), quality=95)
+
+        report = common.edge_band_report_from_file(str(path))
+        assert report.seam is None and report.exact == common.EdgeBands(0.0, 0.0)
+        assert common.edge_black_bands_from_file(str(path)) == common.EdgeBands(0.0, 0.0)
+
+        store = tmp_path / 'store'
+        (store / 'ti').mkdir(parents=True)
+        shutil.copy(str(path), str(store / 'ti' / 'tiPanoAAAAAAAAAAAAAAAA.jpg'))
+        summary = scan_black_bands.scan_store(str(store))
+        assert summary.failed == 0 and summary.clean == 1
+        assert read_rows(store / scan_black_bands.LEDGER_FILENAME)[0]['seam_mae'] == 'nan'
+
+    def test_an_ordinary_pano_still_ledgers_its_measured_seam(self, tmp_path):
+        """The no-seam path must not reach a pano that has two sides: the sample pano's row reads 4.9627, the
+        same value 7e0b4a2 ledgered (constraint for review 2's round: the live calibration's values)."""
+        store = tmp_path / 'store'
+        (store / 'sa').mkdir(parents=True)
+        shutil.copy(SAMPLE_PANO, str(store / 'sa' / 'saPanoAAAAAAAAAAAAAAAA.jpg'))
+        common.raise_decompression_bomb_ceiling()
+
+        scan_black_bands.scan_store(str(store))
+
+        assert read_rows(store / scan_black_bands.LEDGER_FILENAME)[0]['seam_mae'] == '4.9627'
 
 
 class TestTheWorklistIsOnlyAsWholeAsTheLedger:

@@ -367,7 +367,8 @@ EDGE_BAND_NEAR_BLACK_LUMA = 2
 
 #: The measurements of one decode: `exact` is the band of luma 0 (EdgeBands), `near` the band of luma at or
 #: under EDGE_BAND_NEAR_BLACK_LUMA (EdgeBands too), and `seam` the seam MAE (seam_mae, #274 post-mortem). The
-#: near band is never shallower than the exact one. `seam` defaults to None for callers that build one by hand.
+#: near band is never shallower than the exact one. `seam` is None for a frame with no two sides, and by default
+#: for callers that build one by hand; scan_black_bands.py ledgers None as `nan`.
 EdgeBandReport = collections.namedtuple('EdgeBandReport', ['exact', 'near', 'seam'], defaults=(None,))
 
 
@@ -426,7 +427,8 @@ def edge_black_bands(image):
 def edge_band_report_from_file(path, dims=None):
     """Both band measurements and the seam MAE of a stored JPEG from ONE decode through draft mode: luma only,
     at 1/EDGE_BAND_SCALE. `exact` is the band of luma 0, `near` the band of luma <= EDGE_BAND_NEAR_BLACK_LUMA,
-    `seam` is seam_mae's measurement.
+    `seam` is seam_mae's measurement, or None for a frame too small to have two sides (seam_mae itself raises
+    there; this report keeps the bands).
 
     What scan_black_bands.py asks of every stored panorama. The header is read first, with jpeg_dimensions
     (or taken from `dims`, when the caller has already read it), so a file that is not a readable JPEG is
@@ -447,8 +449,13 @@ def edge_band_report_from_file(path, dims=None):
         # A readable header over a truncated or corrupt scan. Pillow raises OSError for most of these and
         # SyntaxError for a few malformed markers.
         raise ValueError('%s is not a readable JPEG: %s' % (path, e)) from e
-    return EdgeBandReport(_edge_bands_of_luma(luma), _edge_bands_of_luma(luma, EDGE_BAND_NEAR_BLACK_LUMA),
-                          _seam_mae_of_luma(luma))
+    try:
+        seam = _seam_mae_of_luma(luma)
+    except ValueError:
+        # A frame 8 px wide or narrower is one reduced column: no two sides to compare. Its bands still stand,
+        # as they did before the seam existed (#277 review, N7).
+        seam = None
+    return EdgeBandReport(_edge_bands_of_luma(luma), _edge_bands_of_luma(luma, EDGE_BAND_NEAR_BLACK_LUMA), seam)
 
 
 def edge_black_bands_from_file(path):
