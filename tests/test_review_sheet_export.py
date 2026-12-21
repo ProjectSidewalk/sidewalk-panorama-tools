@@ -6,6 +6,8 @@ alone), so no caller changes; verify_export recomputes what can be recomputed.
 """
 import hashlib
 import json
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -13,6 +15,7 @@ import sidewalk_panorama_tools
 from sidewalk_panorama_tools import review_sheet as rs
 from test_review_sheet import run_node, sheet
 
+REPO = Path(__file__).resolve().parent.parent
 DATA_IMG = 'data:image/png;base64,iVBORw0KGgo='
 
 
@@ -64,6 +67,14 @@ def test_export_carries_the_rubric_text_and_builder(tmp_path):
     inline = '<p>Example <img src="' + DATA_IMG + '" alt="x"></p>'
     t2 = json.loads(_cfg(sheet(reference_html=inline))['exportFields']['rubric']['text'])
     assert 'reference_html' not in t2 and t2['reference_sha256'] == hashlib.sha256(inline.encode('utf-8')).hexdigest()
+    # only a data: URI counts, as an attribute value or a CSS url(), in any case; prose that says "data:" does not
+    # (review 1 S1: a substring match swapped "Metadata: ..." for its hash)
+    for html_ in ('<p>Ex <img alt="x" src = \'DATA:image/png;base64,AA\'></p>', '<div style="background: url( data:image/png;base64,AA)"></div>',
+                  '<img srcset=data:image/png;base64,AA alt="x">'):
+        assert 'reference_sha256' in json.loads(_cfg(sheet(reference_html=html_))['exportFields']['rubric']['text']), html_
+    for prose in ('<p>Metadata: taken 2025. No images here.</p>', '<p>Raw data: none</p>', '<a href="ref/data:x.html">ref</a>'):
+        t = json.loads(_cfg(sheet(reference_html=prose))['exportFields']['rubric']['text'])
+        assert t.get('reference_html') == prose and 'reference_sha256' not in t, prose
     t3 = json.loads(_cfg(sheet())['exportFields']['rubric']['text'])
     assert t3['reference_html'] is None and t3['reference_title'] == 'Reference examples'
 
@@ -78,6 +89,10 @@ def test_code_sha_covers_all_four_files():
     for name in files:
         changed = dict(files, **{name: files[name] + b' '})
         assert rs._code_sha(changed) != base, name
+        # one byte flipped at the same length, so the framing's length cannot be what changes the hash (review 1 S3)
+        data = files[name]
+        flipped = dict(files, **{name: data[:-1] + bytes([data[-1] ^ 1])})
+        assert rs._code_sha(flipped) != base, name
     js = files['review_sheet.js']
     moved = dict(files, **{'review_sheet.py': files['review_sheet.py'] + js[:1], 'review_sheet.js': js[1:]})
     assert rs._code_sha(moved) != base
@@ -96,10 +111,21 @@ def test_verify_export_rejects_a_changed_rubric_or_item_list(tmp_path):
     bad_text = dict(e, rubric=dict(e['rubric'], text=e['rubric']['text'].replace('level', 'flat')))
     bad_sha = dict(e, rubric=dict(e['rubric'], sha256='0' * 64))
     for bad, kw in ((bad_text, {}), (bad_sha, {}), (e, {'ids': ids + ['extra'], 'bind': 'b'}),
-                    (e, {'ids': ids, 'bind': 'other'}), (e, {'ids': ids}), (dict(e, n_items=3), {'ids': ids, 'bind': 'b'}),
+                    (e, {'ids': ids, 'bind': 'other'}), (e, {'bind': 'other'}), (e, {'ids': ids}), (dict(e, n_items=3), {'ids': ids, 'bind': 'b'}),
                     ({k: v for k, v in e.items() if k != 'rubric'}, {})):
         with pytest.raises(ValueError):
             rs.verify_export(bad, **kw)
+
+
+def test_the_hashed_files_are_never_normalised():
+    """builder.code_sha256_16 hashes the four files' bytes, so git must check them out as committed: a checkout that
+    rewrote review_sheet.py to CRLF (core.autocrlf) would ship another hash for the same commit (review 1 S4)."""
+    if not (REPO / '.git').exists():
+        pytest.skip('not a git checkout')
+    paths = ['sidewalk_panorama_tools/' + ('' if n == 'review_sheet.py' else '_review_sheet/') + n for n in rs.BUILDER_FILES]
+    out = subprocess.run(['git', 'check-attr', 'text', '--'] + paths, cwd=REPO, capture_output=True, text=True,
+                         check=True).stdout.splitlines()
+    assert out == [f'{p}: text: unset' for p in paths]
 
 
 def test_rubric_is_built_without_caller_changes():

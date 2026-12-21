@@ -22,3 +22,6 @@ sidewalk_panorama_tools/_vendor/depth_anything_v2/** -text
 # never normalise either.
 sidewalk_panorama_tools/_review_sheet/** -text
 tests/fixtures/review_sheet/** -text
+# builder.code_sha256_16 in the review sheet's export (#276) hashes the module's bytes with its assets', so the module
+# must check out as committed too: a CRLF checkout would ship another hash for the same commit.
+sidewalk_panorama_tools/review_sheet.py -text

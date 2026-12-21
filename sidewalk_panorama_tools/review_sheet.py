@@ -88,10 +88,15 @@ def code_sha256_16():
     return _code_sha(_builder_files())
 
 
+# A data: URI where markup can load one: an attribute's value (quoted or not), or a CSS url(). Not the bare
+# text "data:", which prose has ("Metadata: ...") and must keep its wording in the rubric (review 1 S1).
+_DATA_URI = re.compile(r'''(?:[\w:-]+\s*=\s*["']?|url\(\s*["']?)\s*data:''', re.IGNORECASE)
+
+
 def _rubric(question, verdicts, hints, intro_html, reference_title, reference_html, version):
     """The export's ``rubric``: {version, sha256, text}. text is canonical JSON (sorted keys, compact, UTF-8) of what
     the rater was shown as the task: the question, the answers with their hints, the intro and the reference
-    section. reference_html carrying an inline ``data:`` image is embedded by its sha256 (reference_sha256) instead,
+    section. reference_html carrying an inline ``data:`` URI (an attribute value or a CSS ``url()``) is embedded by its sha256 (reference_sha256) instead,
     to keep the page and the export small. sha256 is the full sha256 of text's UTF-8 bytes, so a reader recomputes
     it from the export alone (verify_export)."""
     vs = []
@@ -102,7 +107,7 @@ def _rubric(question, verdicts, hints, intro_html, reference_title, reference_ht
         vs.append(d)
     body = {'question': str(question), 'verdicts': vs, 'intro_html': str(intro_html),
             'reference_title': str(reference_title)}
-    if reference_html is not None and 'data:' in str(reference_html):
+    if reference_html is not None and _DATA_URI.search(str(reference_html)):
         body['reference_sha256'] = hashlib.sha256(str(reference_html).encode('utf-8')).hexdigest()
     else:
         body['reference_html'] = None if reference_html is None else str(reference_html)

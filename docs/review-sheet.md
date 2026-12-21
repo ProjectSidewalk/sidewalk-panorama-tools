@@ -101,7 +101,7 @@ Since 1.5.0 (`export_version: 2`) the export also has, after those and before `m
 - `export_version`: `2`. An export without it is version 1.
 - `rubric`: `{version, sha256, text}`, what the rater was asked. `text` is canonical JSON (sorted keys, compact,
   UTF-8) of the question, the answers (`{value, label, hint?}`), `intro_html`, `reference_title` and
-  `reference_html`; reference examples carrying an inline `data:` image are recorded by their sha256
+  `reference_html`; reference examples carrying a `data:` URI (an attribute value or a CSS `url()`) are recorded by their sha256
   (`reference_sha256`) instead. `sha256` is the full sha256 of `text`, so it can be recomputed from the export
   alone. `version` is `build_card_sheet`'s optional `rubric_version` (else `null`). The page builds all of it: a
   caller passes nothing new.
