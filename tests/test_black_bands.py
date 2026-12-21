@@ -952,7 +952,9 @@ class TestTheSeamMeasurement:
 
     def test_the_real_sample_pano_closes_and_its_cut_corner_does_not(self, tmp_path):
         """samples/sample_pano.jpg is a real 13312x6656 GSV stitch, through the file path the sweep uses.
-        Measured 2026-12-21: 4.96 whole, 33.3 for the 81% corner, and no cut position anywhere under 16.2."""
+        Measured 2026-12-21: 4.96 whole, 32.1 for the 81% corner, and no tile-boundary cut under 16.95 (cuts
+        between tile boundaries can read lower); the figures are pinned in
+        reports/2026-12-21-truncated-panos-postmortem.md."""
         common.raise_decompression_bomb_ceiling()
         with Image.open(SAMPLE_PANO) as image:
             corner = image.crop((0, 0, 10816, 5408))
