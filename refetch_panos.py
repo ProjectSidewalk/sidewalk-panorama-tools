@@ -156,9 +156,9 @@ FAN_OUT_OUTCOMES = ('upscaled', 'undersized', 'too_black', 'replaced', 'recovere
 BAND_ROWS = {8192: (5, 10, 16), 6656: (4, 8, 13)}
 
 # --recover-truncated (#274). A stored 13312x6656 file of a pano recorded and served at 16384x8192 is the
-# top-left 26x13 tiles of the 32x16 grid: before the #74/#181 frame checks the downloader sized its grid from
-# a stale 13312 in /adminapi/panos and saved the corner. A pano's frame does not change (#217), so the record
-# is right and the file is wrong.
+# top-left 26x13 tiles of the 32x16 grid: in 2020-21 the downloader stitched every non-Seattle pano at its own
+# 13312x6656 default and saved the corner (reports/2026-12-21-truncated-panos-postmortem.md). A pano's frame
+# does not change (#217), so the record is right and the file is wrong.
 #
 # Keyed by (stored frame, recorded frame), and only the exact pair (decision D1 on #274, provisional). A
 # sub-grid claim holds only when both frames resolve to the same zoom - an 8192x4096 file of a 16384 pano is
@@ -787,8 +787,8 @@ def refetch_pano(storage_path, record, fetch_dims, max_black, measure, measureme
         return 'frame_shrank'
     if not covers:
         # Google serves this pano larger than the frame we are fetching at - the stored file was stitched
-        # at a frame that was never the pano's (e.g. the 13312x6656 the app hardcoded until evolution 135,
-        # 2022-03; a pano's frame does not change, #217) - so that grid would return the top-left corner of
+        # at a frame that was never the pano's (e.g. the downloader's own 13312x6656 default for non-Seattle
+        # hosts until 2022-03; a pano's frame does not change, #217) - so that grid would return the corner of
         # it, at the right dimensions, with no undersized tile and no black. The only gate that can see a
         # silently cropped panorama, and
         # it runs before the fan-out (two requests to reach this answer; a third only for frame_shrank).

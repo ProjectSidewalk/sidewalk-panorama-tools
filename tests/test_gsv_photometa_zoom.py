@@ -829,13 +829,20 @@ class TestTheProbeArmChecksTheFrame:
         assert len(errors) == 1 and 'frame disagreement' in errors[0] and PANO in errors[0]
 
     @pytest.mark.parametrize('why', ['photometa', 'failure', 'latch', 'not_found'])
-    def test_the_274_record_through_the_image_phase_leaves_no_corner_on_the_store(self, tmp_path, monkeypatch,
-                                                                                   caplog, why):
-        """The #274 regression, end to end: a stale 13312x6656 record of a pano Google serves at 16384x8192,
-        driven through the image phase on every arm. From 2020 to 2021 this saved the top-left 26x13 tiles as a
-        whole, valid JPEG and ledgered it downloaded=1 - 9,803 files in four cities, ~80% of them now
-        unrecoverable (reports/2026-12-21-truncated-panos-postmortem.md). The invariant: no JPEG at all, no
-        ledger row (so it is asked again), one ERROR naming the pano, and no fan-out."""
+    def test_a_13312_frame_of_a_16384_pano_through_the_image_phase_leaves_no_corner_on_the_store(
+            self, tmp_path, monkeypatch, caplog, why):
+        """The #274 regression, end to end: a 13312x6656 frame for a pano Google serves at 16384x8192, driven
+        through the image phase on the photometa arm and all three routes onto the probe arm.
+
+        In 2020-21 that frame did not come from a record: it was the downloader's own default for every host
+        but Seattle's (hardcoded from 2021-03-19, 887f926, until 2022-03-22, f5638ec; before that, the size in
+        Google's cbk XML metadata or the same default when that read failed). Stitched at it, the top-left
+        26x13 tiles were saved as a whole, valid JPEG and ledgered downloaded=1 - 9,803 files in four cities
+        (reports/2026-12-21-truncated-panos-postmortem.md). Today the frame enters through the /adminapi/panos
+        record, so that is where the test feeds it; the refusal compares the frame with what Google serves,
+        so it holds whatever the frame's source. The invariant: no JPEG at all, no ledger row (so it is asked
+        again), one ERROR naming the pano, no fan-out - and the ERROR names the arm that refused, so the latch
+        arm cannot pass by quietly asking photometa (#277 review 1, N8)."""
         import DownloadRunner
         if why == 'latch':
             fresh_latch()
@@ -855,6 +862,7 @@ class TestTheProbeArmChecksTheFrame:
         assert ledger_ids(tmp_path) == []
         errors = [r.getMessage() for r in caplog.records if r.levelno >= logging.ERROR]
         assert len(errors) == 1 and 'frame disagreement' in errors[0] and PANO in errors[0]
+        assert ('tile probe' in errors[0]) == (why != 'photometa'), errors[0]
 
     @pytest.mark.parametrize('why', ['failure', 'latch', 'not_found'])
     def test_a_retired_pano_is_the_permanent_verdict_not_a_frame_refusal(self, tmp_path, monkeypatch, why):
