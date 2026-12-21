@@ -10,12 +10,18 @@ import io
 import json
 import os
 import re
+import sys
 
 import numpy as np
 import pytest
 from PIL import Image
 
 from downloaders import common
+
+SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'reports', 'scripts')
+if SCRIPTS not in sys.path:
+    sys.path.insert(0, SCRIPTS)
+import truncated_panos  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REPORT = os.path.join(ROOT, 'reports', '2026-12-21-truncated-panos-postmortem.md')
@@ -97,6 +103,9 @@ def figures(data):
         'cities with no record': sum(1 for d in data['cities'].values() if d['considered'] == 0),
         'still truncated after the live city': remaining + live_total - live['recovered'],
         'seattle-wa considered': data['cities']['seattle-wa']['considered'],
+        'live kept first month': min(data['live'][LIVE_CITY]['kept_mtime_months']),
+        'live kept last month': max(data['live'][LIVE_CITY]['kept_mtime_months']),
+        'ids committed': sum(v['ids'] for v in data['id_lists'].values()),
     }
     for city, n in fetch.items():
         if n:
@@ -120,11 +129,30 @@ class TestTheArtifact:
 
     def test_no_dated_candidate_was_written_after_2021(self, data):
         """#274's acceptance check: a candidate written after the frame checks (2026-09-26) would mean a writer
-        path they do not cover. The report's claim is stronger - nothing after 2021-10 - and it covers only the
-        dry-run cities' candidates: pittsburgh-pa's months were not recorded (#277 review 1, S2)."""
+        path they do not cover. The report's claim is stronger - nothing after 2021-10. The dry run dates the
+        three dry-run cities' candidates; pittsburgh-pa's were not opened there (skipped_ledgered), so its date
+        comes from the 326 it kept, stat-ed at capture (#277 review 1, S2). Its 70 recovered files carry their
+        repair date and say nothing about when the corner was written."""
         months = [m for d in data['cities'].values() for m in d['candidate_mtime_months']]
         assert months and max(months) <= '2021-10'
         assert data['cities'][LIVE_CITY]['candidate_mtime_months'] == {}
+        kept = data['live'][LIVE_CITY]['kept_mtime_months']
+        assert kept and max(kept) <= '2021-10'
+        live = data['live'][LIVE_CITY]['outcomes']
+        assert sum(kept.values()) == live['gone'] + live['mismatch']
+
+    def test_the_committed_artifact_is_what_the_raw_files_reduce_to(self, data):
+        """The artifact is regenerated, never edited: reports/scripts/truncated_panos.py over the committed raw
+        outputs gives it exactly."""
+        assert truncated_panos.reduce() == data
+
+    def test_each_id_list_is_its_citys_candidates(self, data):
+        """The labelled set: one id per candidate the dry run counted (pittsburgh-pa's, the ones it ledgered),
+        and nothing for a city without candidates."""
+        for city, d in data['cities'].items():
+            expected = d['outcomes'].get('would_fetch', 0) + (d['outcomes'].get('skipped_ledgered', 0)
+                                                               if city == LIVE_CITY else 0)
+            assert data['id_lists'].get(city, {'ids': 0})['ids'] == expected, city
 
     def test_each_citys_months_sum_to_its_candidates(self, data):
         """Every city, with no guard: a city with candidates and no months fails here rather than passing

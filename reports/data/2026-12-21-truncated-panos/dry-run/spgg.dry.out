@@ -1,0 +1,13 @@
+Considering 34707 panorama(s) from /home/ubuntu/recover-274/spgg.worklist.csv
+Stored mtimes of the 168 candidate(s): 2020-08-12 to 2021-03-17. Per month:
+  2020-08  1
+  2020-10  8
+  2020-11  32
+  2020-12  40
+  2021-02  41
+  2021-03  46
+
+Outcomes:
+  absent         124
+  not_truncated  34415
+  would_fetch    168

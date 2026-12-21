@@ -66,8 +66,18 @@ ledgered record before it opens any file, so those 396 were counted, not read. I
 measurement.
 
 7 of the 62 cities had no GSV record to consider (bayonne-fr, evansdale-ia, juneau-ak, laurens-ia, niteroi-br,
-richmond-va, rio-linda-ca), so their zero is vacuous: nothing of theirs was read. Whether that is because they
-are Mapillary-only or because their work-list was empty or failed is not recorded in the artifact.
+richmond-va, rio-linda-ca), so their zero is vacuous: nothing of theirs was read. Why, from the project owner
+(Jon Froehlich, 2026-12-21, relayed in the session that wrote this report): bayonne-fr, evansdale-ia,
+juneau-ak, laurens-ia, richmond-va and rio-linda-ca take their imagery from Mapillary or Panoramax, not GSV,
+and niteroi-br has no users yet. The artifact does not record it; it is his account, not a measurement.
+
+**The raw outputs and the id lists are committed** under `data/2026-12-21-truncated-panos/`: every city's
+dry-run stdout and the sweep's `fleet_dry.tsv`, verbatim, and per city with candidates an id list captured on
+the production host on 2026-12-21 at zero requests (`pano_id,status,stored_mtime`): every id in the city's
+`refetch_log.csv`, since the live run fetches only candidates, plus every id recorded 16384×8192 whose stored
+header was still 13312×6656. `reports/scripts/truncated_panos.py` reduces them to the artifact, and the test
+asserts the committed artifact is exactly its output and that each list holds one id per candidate the dry run
+counted.
 
 ## The numbers
 
@@ -76,12 +86,13 @@ are Mapillary-only or because their work-list was empty or failed is not recorde
 | cdmx | 48959 | 6187 | 2020-10 and 2021-08 |
 | columbus-oh | 21969 | 3052 | 2020-07 and 2021-10 |
 | spgg | 34707 | 168 | 2020-08 and 2021-03 |
-| pittsburgh-pa | 19793 | 396 (run live 2026-12-17) | not recorded |
+| pittsburgh-pa | 19793 | 396 (run live 2026-12-17) | 2020-08 and 2021-02 (the 326 kept) |
 | the other 58 cities | | 0 | |
 
 9407 truncated files remain to try, 9803 with pittsburgh-pa. **Every dated candidate's mtime is 2021-10 or
-earlier**: that covers the 9407 of the three dry-run cities, not pittsburgh-pa's, whose months the live run did
-not record. That is the check #274 asked for: a newer file would have meant a writer path the frame checks
+earlier**: the 9407 of the three dry-run cities, dated by the dry run, and pittsburgh-pa's 326 that stay
+truncated, stat-ed on 2026-12-21 (2020-08 and 2021-02). Its 70 recovered files carry their repair date and say
+nothing about when the corner was written. That is the check #274 asked for: a newer file would have meant a writer path the frame checks
 miss. cdmx's are bunched: 6129 of them in 2021-08.
 
 **Recovery yield, pittsburgh-pa (live, all 396):**
@@ -129,17 +140,18 @@ truncated set.
   cities already done.
 * The first draft of this report (PR #277 at `7e0b4a2`) gave the cause as a stale 13312 in `/adminapi/panos`,
   taken from an existing docs sentence. This repo's history says otherwise (above); review 1 on #277 caught it.
+* The first id capture for columbus-oh came out 11 short. The live repair was running in that city, and 11
+  panos were recovered between the capture's read of `refetch_log.csv` and its header scan: the header said
+  16384 and the log, as read, did not list them. The capture now reads the log again after the scan and takes
+  the union.
 
 ## Open questions
 
-* **The seam threshold.** `seam_mae` is recorded and never cut on. The truncated ids are a labelled set
-  against the 1.6 million others, but they are not committed yet: the raw dry-run outputs and the id lists
-  are still on the production host. Committing them (a `pano_id` is globally unique, so a bare id list is
-  safe) is the first step; then a sweep of the affected cities sets the threshold, and only then should the
-  GSV save note a `seam-open` run condition (a flag, never a refusal: the store is an archive).
-* **pittsburgh-pa's months.** Its 326 files that stay truncated are still on the store with their mtimes;
-  recording them would extend the "2021-10 or earlier" check to all four cities.
-* **The seven cities with no record considered**: Mapillary-only, or a work-list that came back empty?
+* **The seam threshold.** `seam_mae` is recorded and never cut on. The labelled set is now committed: the raw
+  dry-run outputs and every truncated id under `data/2026-12-21-truncated-panos/` (a `pano_id` is Google's and
+  globally unique, so a bare id list is safe). A read-only sweep of a sample of the affected cities ran on the
+  production host on 2026-12-21; its calibration report sets the threshold, and only then should the GSV save
+  note a `seam-open` run condition (a flag, never a refusal: the store is an archive).
 * **Which code wrote them.** Only master's history is known; a deploy record from 2020-21 would settle it.
 * **Crops cut from the 326 that stay truncated**, and from the recovered ones (whose crops were cut from the
   corner and are not refreshed): consumers skip them on the dims check (`dims_mismatch`), but re-cutting the
