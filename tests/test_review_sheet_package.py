@@ -5,12 +5,15 @@ Three checks, each closing a way the move could go wrong without any other test 
 * the shipped assets are the source commit's files (their git blob ids, pinned here as literals, so a fixture
   rebuilt from the moved files cannot confirm itself);
 * a page built here equals, byte for byte, the page the source module built from the same inputs
-  (tests/fixtures/review_sheet/golden/, made by make_golden.py from the source repo's own files);
+  (tests/fixtures/review_sheet/golden/, made by make_golden.py from the source repo's own files), everywhere
+  but the module's own script, which has changed since (golden_compare.py: template, cards, the vendored script,
+  and every config key the source page had, with its value);
 * every asset is matched by a ``package-data`` glob, so the wheel carries it. The CI wheel step is the real check
-  (it builds the golden pages from an installed wheel); this one fails sooner, in any checkout.
+  (it builds the golden pages from an installed wheel and runs the same comparison); this one fails sooner.
 """
 import fnmatch
 import hashlib
+import importlib.util
 import json
 import re
 from pathlib import Path
@@ -32,9 +35,10 @@ SOURCE_BLOBS = {
     'review_sheet_page.html': '24cde439b2072418fa6d2d076c9eca656b2423ca',
     'vendor/PanoImageAdjustments.js': '09a3c55bbbc960af6cf0126acd81d72ec7186b75',
 }
-# The assets shipped unchanged. review_sheet.py is not among them: it reads its assets as package data and lost
-# its vendor command, so its own blob differs; the golden pages are what hold its behaviour.
-SHIPPED_UNCHANGED = ('review_sheet.js', 'review_sheet_page.html', 'vendor/PanoImageAdjustments.js')
+# The assets still shipped unchanged. review_sheet.py is not among them: it reads its assets as package data and
+# lost its vendor command, so its own blob differs; the golden pages are what hold its behaviour. Nor is
+# review_sheet.js since commit 2 of #276 (timing): the golden pages hold everything outside it.
+SHIPPED_UNCHANGED = ('review_sheet_page.html', 'vendor/PanoImageAdjustments.js')
 
 
 def git_blob_id(data):
@@ -59,12 +63,35 @@ def _inputs():
     return json.loads((GOLDEN / 'inputs.json').read_text(encoding='utf-8'))
 
 
+def _golden_compare():
+    spec = importlib.util.spec_from_file_location('golden_compare', GOLDEN / 'golden_compare.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 @pytest.mark.parametrize('name', ['plain', 'full'])
-def test_page_matches_auto_labeler_43debb8(name):
-    page = rs.build_card_sheet(**_inputs()[name]).encode('utf-8')
-    want = (GOLDEN / f'{name}_43debb8.html').read_bytes()
-    assert page == want, f'the {name} page differs from 43debb8\'s; first difference at byte ' + str(
-        next((i for i, (a, b) in enumerate(zip(page, want)) if a != b), min(len(page), len(want))))
+def test_page_outside_module_script_matches_43debb8(name):
+    page = rs.build_card_sheet(**_inputs()[name])
+    want = (GOLDEN / f'{name}_43debb8.html').read_bytes().decode('utf-8')
+    assert _golden_compare().check(page, want) == []
+
+
+def test_the_golden_comparison_sees_a_change_outside_the_module_script():
+    """The comparison is only evidence if it can fail: a changed card, a changed config value, a new config key
+    and a changed vendored script are each reported; the module script alone is not."""
+    gc = _golden_compare()
+    want = (GOLDEN / 'plain_43debb8.html').read_bytes().decode('utf-8')
+    frame, config = gc.parts(want)
+    module = want.split('<script>\n')[2].split('</script>')[0]
+    check = lambda page, added=(): gc.check(page, want, added, ())                        # noqa: E731
+    assert check(want.replace(module, '/* any module */\n')) == []
+    assert check(want.replace('Card 1</h2>', 'Card one</h2>'))
+    assert check(want.replace('"panoDir": "pano"', '"panoDir": "x"'))
+    assert check(want.replace('"panoDir": "pano"', '"panoDir": "pano", "extra": 1'))
+    assert check(want.replace('"panoDir": "pano"', '"panoDir": "pano", "extra": 1'), ('extra',)) == []
+    assert check(want.replace('class PanoImageAdjustments', 'class PanoImageAdjustment'))
+    assert config['sheet'] == 'tilt_check' and '__MODULE_SCRIPT__' in frame
 
 
 def test_the_full_golden_input_reaches_every_feature():
@@ -119,4 +146,4 @@ def test_ci_installs_node_and_builds_the_golden_pages_from_the_wheel():
     package = [line for line in _job_lines(GATED_WORKFLOW, 'package') if not line.lstrip().startswith('#')]
     assert any('python -m pytest' in line and 'tests/test_review_sheet_package.py' in line for line in package)
     assert any('tests/fixtures/review_sheet/golden' in line for line in package)
-    assert any(line.strip() == "page = rs.build_card_sheet(**kwargs).encode('utf-8')" for line in package)
+    assert any(line.strip() == 'problems = golden_compare.check(page, want)' for line in package)

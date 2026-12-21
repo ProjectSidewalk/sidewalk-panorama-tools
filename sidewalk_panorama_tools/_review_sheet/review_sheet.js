@@ -12,8 +12,10 @@
  * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
  * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
  * rsViewerConfig, rsFitBox, and the zoom view's rules: rsZoomLayout, rsZoomFocus, rsCloseView,
- * rsLookStep, rsStepCard, rsZoomSrc; export naming (rsExportName), the Hide decided key (rsUiKey), and
- * carry-over at boot (rsCarryOver, rsLegacyState, rsCarryAtBoot, rsCarryMessage).
+ * rsLookStep, rsStepCard, rsZoomSrc; export naming (rsExportName), the Hide decided key (rsUiKey),
+ * carry-over at boot (rsCarryOver, rsLegacyState, rsCarryAtBoot, rsCarryMessage), and timing (#276 in
+ * sidewalk-panorama-tools): rsTimeKey, rsTimeParse, rsTimeMerge, rsTimeSave, rsClockStep, rsSittingStep,
+ * rsTimeCarry, rsTimeCarryAtBoot, rsTimer, rsTimingExport, rsVerdictThenTiming.
  *
  * Storage (all localStorage):
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
@@ -24,6 +26,8 @@
  *   reviewsheet-prefs                                {shortcuts: bool, levelGrid?: bool}, for all sheets
  *   reviewsheet-ui:<sheet>                           {hideDecided: bool}: this sheet's Hide decided box
  *                                                    (outside the state prefix, so never an orphan)
+ *   reviewsheet-time:<sheet>:<items_sha>             timing (rsTimeKey): never read or written by the
+ *                                                    verdict paths, and outside the state prefix
  *   <cfg.legacyImport.key>                           a legacy page's saves (cw274-rate-<label>): read once,
  *                                                    never written or removed
  *
@@ -563,6 +567,7 @@ function rsVerdictInputIgnored(t, lockedUntil, repeat) {
  * @param {{sheet: string, itemsSha: string, order: string[], adjustments: object, now: string,
  *          verdictAliases?: object, exportMeta?: object}} meta  With aliases, the export adds
  *          `verdict_aliases` (the map), and a card read under an old value carries `verdict_was`.
+ *          With timing (rsTimingExport), the export adds it as `timing`, after cards and verdict_aliases.
  *          With exportMeta, the export adds it as `meta` (last).
  * @returns {object}
  */
@@ -590,6 +595,7 @@ function rsExport(state, meta) {
     cards,
   }, meta.verdictAliases && Object.keys(meta.verdictAliases).length
     ? {verdict_aliases: Object.assign({}, meta.verdictAliases)} : {},
+  rsIsObject(meta.timing) ? {timing: JSON.parse(JSON.stringify(meta.timing))} : {},
   rsIsObject(meta.exportMeta) ? {meta: JSON.parse(JSON.stringify(meta.exportMeta))} : {});
 }
 
@@ -854,8 +860,8 @@ function rsHeldPitch(levelGrid, gridOn, pitch) {
  * @param {string|null} label - e.g. the rater; null or '' leaves it out.
  * @param {Date} date
  * @returns {string}
- * @example rsExportName('ns_stretch_220', 'jonf', new Date(2026, 11, 15, 9, 5))
- * // 'ns_stretch_220__jonf__2026-12-15_0905.json'
+ * @example rsExportName('ns_stretch_220', 'rater1', new Date(2026, 11, 15, 9, 5))
+ * // 'ns_stretch_220__rater1__2026-12-15_0905.json'
  */
 function rsExportName(sheet, label, date) {
   const clean = (s) => String(s).replace(/[^A-Za-z0-9._-]/g, '_');
@@ -989,7 +995,7 @@ function rsCarryMessage(c) {
  *
  * Reachability (checked 2026-12-15 in Chrome 158 with a throwaway profile): file:// pages in different
  * folders share one localStorage (location.origin is "file://"), so a new page opened from any folder
- * can read an older page's saves. Jon rates in Chrome; other browsers were not checked.
+ * can read an older page's saves. Raters used Chrome; other browsers were not checked.
  * @param {string|null} raw - The legacy key's stored value.
  * @param {string} shape - Only 'cw274_v1'.
  * @param {Object<string, string>} [aliases]
@@ -1140,6 +1146,352 @@ function rsStepCard(order, hidden, id, step) {
 function rsZoomSrc(shown, marksOn) {
   if (!marksOn && shown.zoom_img_clean) return shown.zoom_img_clean;
   return shown.zoom_img || shown.img;
+}
+
+// ---------------------------------------------------------------------------------------
+// Timing (#276): how long each card was worked on, kept apart from the verdicts.
+//
+// Its own storage key, reviewsheet-time:<sheet>:<items_sha>, outside the state prefix (so rsOrphans never
+// offers it as earlier work), and never read or written by the verdict paths: rsApply, rsQueue, rsUndo*,
+// rsCarryOver and rsCommit do not know it exists, so undo, a re-rate or a clear cannot reach it, and the
+// verdict key's saved_at and carry-over are unaffected. Value:
+//   {bind_sha, cards: {id: {first_shown_at, first_rated_at, active_ms, views}},
+//    sittings: [{start, end, active_ms, carried?}]}
+// Times are ISO UTC. A save merges with what is stored (rsTimeMerge), so two tabs and a reload lose nothing.
+// ---------------------------------------------------------------------------------------
+
+/** Active time stops this long after the last input (a key, a click, a pointer move, a wheel or a scroll). */
+const RS_IDLE_MS = 60000;
+/** Credited time more than this far apart, in wall time, starts a new sitting. */
+const RS_SITTING_GAP_MS = 30 * 60000;
+/** While the page is open, timing is saved this often if it changed. */
+const RS_TIME_TICK_MS = 15000;
+
+/**
+ * @param {string} sheet
+ * @param {string} itemsSha
+ * @returns {string} The timing key: outside `reviewsheet:<sheet>:`, so it is never an orphan.
+ */
+function rsTimeKey(sheet, itemsSha) {
+  return `reviewsheet-time:${sheet}:${itemsSha}`;
+}
+
+const rsTimeIso = (ms) => new Date(ms).toISOString();
+const rsTimeMin = (a, b) => (typeof a !== 'string' ? (typeof b === 'string' ? b : null)
+                             : typeof b !== 'string' ? a : (b < a ? b : a));
+const rsTimeNum = (v) => (Number.isFinite(v) && v > 0 ? v : 0);
+
+/**
+ * Reads a stored timing value; anything unreadable is null (and is replaced by the next save).
+ * @param {string|null} raw
+ * @returns {object|null}
+ */
+function rsTimeParse(raw) {
+  let v;
+  try {
+    v = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  if (!rsIsObject(v)) return null;
+  return rsTimeMerge(v, null);
+}
+
+/**
+ * Merges two timing values, card by card: the earlier first_shown_at and first_rated_at, the larger
+ * active_ms and views; sittings matched by start, keeping the later end and the larger active_ms (a sitting
+ * is carried only if every copy of it is). Idempotent and commutative, so it can be applied on every save,
+ * in any order, by any tab. Either argument may be null.
+ * @param {object|null} a
+ * @param {object|null} b
+ * @returns {{bind_sha: string|null, cards: object, sittings: object[]}}
+ * @example rsTimeMerge({cards: {c: {active_ms: 5, views: 1}}}, {cards: {c: {active_ms: 9, views: 1}}}).cards.c.active_ms
+ * // 9
+ */
+function rsTimeMerge(a, b) {
+  const vals = [a, b].filter(rsIsObject);
+  const binds = vals.map((v) => v.bind_sha).filter((s) => typeof s === 'string').sort();
+  const cards = {};
+  const ids = new Set();
+  for (const v of vals) for (const id of Object.keys(rsIsObject(v.cards) ? v.cards : {})) ids.add(id);
+  for (const id of [...ids].sort()) {
+    let c = {first_shown_at: null, first_rated_at: null, active_ms: 0, views: 0};
+    for (const v of vals) {
+      const x = rsIsObject(v.cards) ? v.cards[id] : null;
+      if (!rsIsObject(x)) continue;
+      c = {first_shown_at: rsTimeMin(c.first_shown_at, x.first_shown_at),
+           first_rated_at: rsTimeMin(c.first_rated_at, x.first_rated_at),
+           active_ms: Math.max(c.active_ms, rsTimeNum(x.active_ms)), views: Math.max(c.views, rsTimeNum(x.views))};
+    }
+    cards[id] = c;
+  }
+  const byStart = new Map();
+  for (const v of vals) {
+    for (const s of Array.isArray(v.sittings) ? v.sittings : []) {
+      if (!rsIsObject(s) || typeof s.start !== 'string') continue;
+      const end = typeof s.end === 'string' ? s.end : s.start;
+      const got = byStart.get(s.start);
+      byStart.set(s.start, got ? {start: s.start, end: got.end > end ? got.end : end,
+                                   active_ms: Math.max(got.active_ms, rsTimeNum(s.active_ms)),
+                                   carried: got.carried && s.carried === true}
+                               : {start: s.start, end, active_ms: rsTimeNum(s.active_ms), carried: s.carried === true});
+    }
+  }
+  const sittings = [...byStart.values()].sort((x, y) => (x.start < y.start ? -1 : x.start > y.start ? 1 : 0))
+    .map((s) => (s.carried ? s : {start: s.start, end: s.end, active_ms: s.active_ms}));
+  return {bind_sha: binds.length ? binds[0] : null, cards, sittings};
+}
+
+/**
+ * Saves timing: reads what is stored under key, merges this tab's timing into it and writes the result.
+ * It never throws and never touches another key: on any failure it returns {ok: false}, and the caller keeps
+ * its timing in memory for the next try. No banner, no queue: timing never stands in a verdict's way.
+ * @param {Storage|null} storage
+ * @param {string} key - rsTimeKey(...).
+ * @param {object} mem - This tab's timing.
+ * @param {string|null} bindSha
+ * @returns {{ok: boolean, value?: object}} value: what was written.
+ */
+function rsTimeSave(storage, key, mem, bindSha) {
+  try {
+    const stored = rsTimeParse(storage.getItem(key));
+    const value = rsTimeMerge(stored, Object.assign({}, mem, {bind_sha: bindSha === undefined ? null : bindSha}));
+    storage.setItem(key, JSON.stringify(value));
+    return {ok: true, value};
+  } catch (e) {
+    return {ok: false};
+  }
+}
+
+/**
+ * One step of the active-time clock. Time between the last step and this one is credited when the page
+ * was visible, and only up to RS_IDLE_MS after the last input: a page left open is not time worked. It is
+ * measured on performance.now(), which does not jump with the wall clock. The credit goes to the card that
+ * was current over the interval (null: the sitting only), and carries the wall time its last millisecond
+ * maps to (the last input's wall time plus the active time since it), which is where rsSittingStep puts it.
+ * @param {object|null} clock - The previous step's clock, null at boot.
+ * @param {{perf: number, wall: number, visible: boolean, input?: boolean, current?: string|null}} ev
+ *   current: the current card from this step on (undefined keeps it).
+ * @returns {{clock: object, credit: {id: string|null, ms: number, at: number}}}
+ * @example
+ * let c = rsClockStep(null, {perf: 0, wall: 0, visible: true, input: true, current: 'a'}).clock;
+ * rsClockStep(c, {perf: 90000, wall: 90000, visible: true}).credit   // {id: 'a', ms: 60000, at: 60000}
+ */
+function rsClockStep(clock, ev) {
+  const c = clock || {perf: ev.perf, inputPerf: null, inputWall: null, visible: ev.visible, current: null};
+  let ms = 0;
+  let at = ev.wall;
+  if (c.visible && c.inputPerf !== null) {
+    const end = Math.min(ev.perf, c.inputPerf + RS_IDLE_MS);
+    ms = Math.max(0, Math.round(end - Math.max(c.perf, c.inputPerf)));
+    at = c.inputWall + Math.max(0, end - c.inputPerf);
+  }
+  const next = {perf: ev.perf, inputPerf: c.inputPerf, inputWall: c.inputWall, visible: !!ev.visible,
+                current: ev.current === undefined ? c.current : ev.current};
+  if (ev.input) {
+    next.inputPerf = ev.perf;
+    next.inputWall = ev.wall;
+  }
+  return {clock: next, credit: {id: c.current, ms, at}};
+}
+
+/**
+ * Adds credited time to the sittings. A sitting is a run of active time on one page load: a new one starts at
+ * the first credited time after the page loads (bootStart), and when credited time resumes more than
+ * RS_SITTING_GAP_MS of wall time after the current sitting ended (wall time, because performance.now() can
+ * stop while a laptop sleeps). Nothing is added for 0 ms, so a sitting with no active time is never written.
+ * Only this load's own, uncarried sittings are extended.
+ * @param {object[]} sittings
+ * @param {number} bootStart - Wall time (ms) of this page load.
+ * @param {number} at - Wall time (ms) the credited time ends (rsClockStep's credit.at).
+ * @param {number} addMs
+ * @returns {object[]} A new list (the input is unchanged).
+ */
+function rsSittingStep(sittings, bootStart, at, addMs) {
+  if (!(addMs > 0)) return sittings;
+  const boot = rsTimeIso(bootStart);
+  let i = sittings.length - 1;
+  while (i >= 0 && (sittings[i].carried || sittings[i].start < boot)) i--;
+  const from = at - addMs;
+  if (i < 0 || from - Date.parse(sittings[i].end) > RS_SITTING_GAP_MS) {
+    return sittings.concat([{start: rsTimeIso(Math.max(from, bootStart)), end: rsTimeIso(at), active_ms: addMs}]);
+  }
+  const s = sittings[i];
+  const out = sittings.slice();
+  out[i] = {start: s.start, end: rsTimeIso(Math.max(at, Date.parse(s.end))), active_ms: s.active_ms + addMs};
+  return out;
+}
+
+/**
+ * Timing carried over from earlier versions of the page: the other timing keys' values for this sheet with
+ * this page's bind_sha, cut to this page's cards and merged (rsTimeMerge: the earliest first times, the largest
+ * active_ms and views, never a sum). Their sittings come over marked carried: true, so the export can leave
+ * them out of this page's own total. Independent of which version's verdict won a card's carry-over.
+ * @param {object[]} orphanTimes - Parsed timing values (rsTimeParse).
+ * @param {string[]} cardIds - This page's card ids.
+ * @param {string|null} bindSha - This page's; without one nothing is carried.
+ * @returns {object|null} null when nothing was carried.
+ */
+function rsTimeCarry(orphanTimes, cardIds, bindSha) {
+  if (typeof bindSha !== 'string' || !bindSha) return null;
+  const keep = new Set(cardIds);
+  let out = null;
+  for (const t of orphanTimes) {
+    if (!rsIsObject(t) || t.bind_sha !== bindSha) continue;
+    const cards = {};
+    for (const [id, c] of Object.entries(rsIsObject(t.cards) ? t.cards : {})) if (keep.has(id)) cards[id] = c;
+    const sittings = (Array.isArray(t.sittings) ? t.sittings : []).map((s) => Object.assign({}, s, {carried: true}));
+    out = rsTimeMerge(out, {bind_sha: bindSha, cards, sittings});
+  }
+  if (!out || (!Object.keys(out.cards).length && !out.sittings.length)) return null;
+  return out;
+}
+
+/**
+ * The timing a page starts from when nothing is stored under its own timing key: rsTimeCarry over the sheet's
+ * other timing keys. It runs whether or not the verdict key exists (unlike verdict carry-over, which needs an
+ * empty verdict key), only with carry-over on and a bind, and it only reads.
+ * @param {Storage} storage
+ * @param {{sheet: string, key: string, bindSha: string|null, carryOver: boolean, order: string[]}} o
+ *   key: this page's timing key.
+ * @returns {object|null} The carried timing, to write under key; null when the key holds a value already,
+ *   or nothing was carried.
+ */
+function rsTimeCarryAtBoot(storage, o) {
+  if (!o.carryOver || typeof o.bindSha !== 'string' || !o.bindSha) return null;
+  if (storage.getItem(o.key) !== null) return null;
+  const prefix = `reviewsheet-time:${o.sheet}:`;
+  const found = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && k.startsWith(prefix) && k !== o.key) found.push(k);
+  }
+  return rsTimeCarry(found.sort().map((k) => rsTimeParse(storage.getItem(k))), o.order, o.bindSha);
+}
+
+/**
+ * The page's timing controller: the clock, the current card, the sittings and when to save. Everything the
+ * page wires to events goes through it, so node can drive it with a fake clock. Saves (through o.save, which
+ * the page binds to rsTimeSave) happen only when something changed: on a current-card change, when the tab is
+ * hidden, on pagehide, on rated(), on flush() (before an export) and on tick() (every RS_TIME_TICK_MS). Every
+ * call to o.save is wrapped: a throw is a failed save, never an error out of the timer.
+ * This tab's timing starts from what the key held at boot (o.initial), and adds to it: a merge takes the larger
+ * active_ms and views, so a reload continues the count, and two tabs open on one page at once keep the larger
+ * of their two counts, not the sum.
+ * @param {{perf: function(): number, wall: function(): number, isVisible: function(): boolean,
+ *          save: function(object): {ok: boolean, value?: object}, initial?: object|null, unsaved?: boolean}} o
+ *   initial: the timing stored at boot, or carried over; unsaved: initial is not in storage yet (a carry whose
+ *   write failed), so the first save writes it.
+ * @returns {{input: function(), current: function(string|null), rated: function(string, string), visibility: function(),
+ *            pagehide: function(), tick: function(), flush: function(): object, mem: function(): object}}
+ *   flush returns the timing as saved (merged with what was stored), or this tab's own if the save failed.
+ */
+function rsTimer(o) {
+  const bootStart = o.wall();
+  let mem = rsTimeMerge(o.initial || null, null);
+  let changed = !!o.unsaved;
+  let clock = rsClockStep(null, {perf: o.perf(), wall: bootStart, visible: o.isVisible(), input: true}).clock;
+  let lastSaved = null;
+  const card = (id) => mem.cards[id] || {first_shown_at: null, first_rated_at: null, active_ms: 0, views: 0};
+  function step(ev) {
+    const r = rsClockStep(clock, Object.assign({perf: o.perf(), wall: o.wall(), visible: o.isVisible()}, ev));
+    clock = r.clock;
+    if (r.credit.ms > 0) {
+      const cards = Object.assign({}, mem.cards);
+      if (r.credit.id != null) {
+        const c = card(r.credit.id);
+        cards[r.credit.id] = Object.assign({}, c, {active_ms: c.active_ms + r.credit.ms});
+      }
+      mem = {bind_sha: mem.bind_sha, cards, sittings: rsSittingStep(mem.sittings, bootStart, r.credit.at, r.credit.ms)};
+      changed = true;
+    }
+  }
+  function save() {
+    if (!changed) return lastSaved || mem;
+    let r;
+    try {
+      r = o.save(mem);
+    } catch (e) {
+      r = {ok: false};
+    }
+    if (r && r.ok) {
+      changed = false;
+      lastSaved = r.value || mem;
+      return lastSaved;
+    }
+    return mem;
+  }
+  return {
+    input() { step({input: true}); },
+    current(id) {
+      const now = id == null ? null : id;
+      if (now === clock.current) return;
+      step({current: now});
+      if (now != null) {
+        const c = card(now);
+        const cards = Object.assign({}, mem.cards);
+        cards[now] = Object.assign({}, c, {first_shown_at: c.first_shown_at || rsTimeIso(o.wall()), views: c.views + 1});
+        mem = Object.assign({}, mem, {cards});
+        changed = true;
+      }
+      save();
+    },
+    rated(id, at) {
+      step({});
+      const c = card(id);
+      if (!c.first_rated_at || (typeof at === 'string' && at < c.first_rated_at)) {
+        const cards = Object.assign({}, mem.cards);
+        cards[id] = Object.assign({}, c, {first_rated_at: typeof at === 'string' ? at : rsTimeIso(o.wall())});
+        mem = Object.assign({}, mem, {cards});
+        changed = true;
+      }
+      save();
+    },
+    visibility() {
+      step({});
+      if (!o.isVisible()) save();
+    },
+    pagehide() { step({}); save(); },
+    tick() { step({}); save(); },
+    flush() { step({}); return save(); },
+    mem() { return mem; },
+  };
+}
+
+/**
+ * The export's `timing` map, from the timing as saved (rsTimer's flush): this page's cards only, in page order,
+ * the sittings, the totals and the local time zone. active_ms_total sums this page's own sittings;
+ * active_ms_total_with_carried adds those carried from earlier versions.
+ * @param {object} t
+ * @param {string[]} order
+ * @param {number} tzOffsetMin - Minutes east of UTC (-new Date().getTimezoneOffset()).
+ * @returns {object}
+ */
+function rsTimingExport(t, order, tzOffsetMin) {
+  const m = rsTimeMerge(t, null);
+  const cards = {};
+  for (const id of order) if (m.cards[id]) cards[id] = Object.assign({}, m.cards[id]);
+  const own = m.sittings.filter((s) => !s.carried).reduce((n, s) => n + s.active_ms, 0);
+  const all = m.sittings.reduce((n, s) => n + s.active_ms, 0);
+  return {cards, sittings: m.sittings.map((s) => Object.assign({}, s)), active_ms_total: own,
+          active_ms_total_with_carried: all,
+          cards_rated: Object.values(cards).filter((c) => typeof c.first_rated_at === 'string').length,
+          tz_offset_min: tzOffsetMin};
+}
+
+/**
+ * Runs a verdict change, then its timing: the verdict is committed and announced first, and the timing step
+ * runs after it, inside a try, so a timing failure (a throw included) can never stop or delay a verdict.
+ * @param {function(): *} verdict
+ * @param {function(): *} timing
+ * @returns {*} What verdict returned.
+ */
+function rsVerdictThenTiming(verdict, timing) {
+  const r = verdict();
+  try {
+    timing();
+  } catch (e) { /* timing is never allowed to cost a verdict */ }
+  return r;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1303,6 +1655,57 @@ function rsMount(cfg) {
   let gen = 0;
   let zoomK = 1;          // the photo shown in the zoom view, on a card with views
   const markbox = $('rs-zoom-markbox');
+
+  // Timing (rsTimer): its own key, saved apart from the verdicts. It starts from what its key holds, or, when
+  // that is empty, from earlier versions' timing with this bind (whether or not the verdict key exists). Every
+  // call into it goes through time(), which swallows a failure: timing never costs the page a verdict, a
+  // banner, a leave warning or an announcement.
+  const timeKey = rsTimeKey(cfg.sheet, cfg.itemsSha);
+  let timer = null;
+  try {
+    let initial = null;
+    let unsaved = false;
+    if (ls) {
+      initial = rsTimeParse(ls.getItem(timeKey));
+      const carried = initial ? null : rsTimeCarryAtBoot(ls, {sheet: cfg.sheet, key: timeKey, bindSha,
+                                                              carryOver: !!cfg.carryOver, order});
+      if (carried) {
+        initial = carried;
+        unsaved = !rsTimeSave(ls, timeKey, carried, bindSha).ok;
+      }
+    }
+    timer = rsTimer({perf: () => performance.now(), wall: () => Date.now(),
+                     isVisible: () => document.visibilityState !== 'hidden',
+                     save: (mem) => (ls ? rsTimeSave(ls, timeKey, mem, bindSha) : {ok: false}), initial, unsaved});
+  } catch (e) {
+    timer = null;
+  }
+  function time(f) {
+    try {
+      if (timer) return f(timer);
+    } catch (e) { /* timing is never allowed to cost the page anything */ }
+    return null;
+  }
+  // Capture phase on window, because Pannellum swallows bubbling events; registered before the key handler
+  // below, so a key's input step is taken before the verdict it may set.
+  for (const type of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'scroll']) {
+    window.addEventListener(type, () => time((t) => t.input()), {capture: true, passive: true});
+  }
+  document.addEventListener('visibilitychange', () => time((t) => t.visibility()));
+  window.addEventListener('pagehide', () => time((t) => t.pagehide()));
+  setInterval(() => time((t) => t.tick()), RS_TIME_TICK_MS);
+  /** The current card for timing: the zoom view's card, else the grid card holding focus (if shown), else none. */
+  function timeCurrent() {
+    let id = null;
+    if (dialog.open) id = zoomId;
+    else {
+      const ae = document.activeElement;
+      const el = ae && ae.closest ? ae.closest('.rs-card') : null;
+      id = el && !el.hidden ? el.dataset.id : null;
+    }
+    time((t) => t.current(id));
+  }
+  window.addEventListener('focusin', timeCurrent, true);
 
   // Verdict undo (Undo button, Ctrl+Z): kept in this browser beside the state, under its own key.
   const undoKey = rsUndoKey(cfg.sheet, cfg.itemsSha);
@@ -1511,11 +1914,17 @@ function rsMount(cfg) {
   }
 
   function rate(id, verdict, toggle) {
-    const before = state.cards[id];
-    commit({type: 'rate', id, verdict, toggle, adjust: adjStamp()});
-    recordUndo(id, before);
-    const v = state.cards[id].verdict;
-    announce(`${byId.get(id).label}: ${v ? labels[v] : 'verdict cleared'}`);
+    // The verdict is committed and announced first; its timing (first_rated_at) after, and only for a verdict.
+    rsVerdictThenTiming(() => {
+      const before = state.cards[id];
+      commit({type: 'rate', id, verdict, toggle, adjust: adjStamp()});
+      recordUndo(id, before);
+      const v = state.cards[id].verdict;
+      announce(`${byId.get(id).label}: ${v ? labels[v] : 'verdict cleared'}`);
+    }, () => {
+      const c = state.cards[id];
+      if (c && c.verdict) time((t) => t.rated(id, c.rated_at));
+    });
   }
 
   /** Undoes the last verdict change: the card gets its verdict back, is shown again and takes focus. */
@@ -1620,9 +2029,10 @@ function rsMount(cfg) {
   }
 
   $('rs-export').addEventListener('click', () => {
+    const timing = time((t) => rsTimingExport(t.flush(), order, -new Date().getTimezoneOffset()));
     const out = rsExport(state, {sheet: cfg.sheet, itemsSha: cfg.itemsSha, order,
                                  adjustments: adjust.values(), now: now(), verdictAliases: aliases,
-                                 exportMeta: cfg.exportMeta});
+                                 exportMeta: cfg.exportMeta, timing});
     const name = rsExportName(cfg.sheet, cfg.exportLabel, new Date());
     download(out, name);
     dirty = false;
@@ -1809,6 +2219,7 @@ function rsMount(cfg) {
     if (!dialog.open) dialog.showModal();
     fitMarks();
     focusZoom(keepFocus, before);
+    timeCurrent();
     if (switching && !sameCard) announce(`Now ${card.label}: ${rsView(state, card, 'zoom', cfg).stateText}.`);
     else if (sameCard && views) announce(`Photo ${zoomK} of ${views.length}.`);
     if (!lookable) {
@@ -1960,6 +2371,7 @@ function rsMount(cfg) {
       ($(rsViewDomId('open-', id, k)) || $(target)).focus();
     } else if (target.startsWith('open-')) focusCard(target.slice(5));
     else $(target).focus();
+    timeCurrent();
   });
 
   // ---- keys: capture phase, so Esc closes even though Pannellum swallows it ----
@@ -2011,6 +2423,7 @@ function rsMount(cfg) {
     const s = rsOnStorage(e.newValue, pending, aliases);   // this tab's unsaved changes stay on top
     if (s) {
       state = s;
+      if (hideOn) hidePass();   // a card the other tab decided hides here too, silently
       paintAll();
     }
   });
@@ -2052,5 +2465,7 @@ if (typeof module !== 'undefined' && module.exports) {
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
                     rsLegacyState, rsCarryAtBoot, rsCarryWrites, rsCarryMessage, rsStepCard, rsZoomSrc, rsVerdictInputIgnored,
-                    RS_INPUT_LOCK_MS};
+                    RS_INPUT_LOCK_MS, rsTimeKey, rsTimeParse, rsTimeMerge, rsTimeSave, rsClockStep, rsSittingStep,
+                    rsTimeCarry, rsTimeCarryAtBoot, rsTimer, rsTimingExport, rsVerdictThenTiming, RS_IDLE_MS,
+                    RS_SITTING_GAP_MS, RS_TIME_TICK_MS};
 }

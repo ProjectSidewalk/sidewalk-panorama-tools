@@ -21,6 +21,7 @@ def test_storage_keys_are_pinned(tmp_path):
     run_node(tmp_path, r'''
 assert.equal(rs.rsStateKey('sh', '0473ef2dc0d324ab'), 'reviewsheet:sh:0473ef2dc0d324ab');
 assert.equal(rs.rsUndoKey('sh', '0473ef2dc0d324ab'), 'reviewsheet-undo:sh:0473ef2dc0d324ab');
+assert.equal(rs.rsTimeKey('sh', '0473ef2dc0d324ab'), 'reviewsheet-time:sh:0473ef2dc0d324ab');   // #276
 ''')
 
 

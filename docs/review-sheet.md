@@ -69,6 +69,7 @@ starts every part-rated page empty.
 | `reviewsheet:<sheet>:<items_sha>` | the verdicts, notes and review notes for one item list |
 | `reviewsheet:<sheet>:<items_sha>:corrupt-<time>` | a stored value that could not be read, kept unchanged |
 | `reviewsheet-undo:<sheet>:<items_sha>` | the undo stack |
+| `reviewsheet-time:<sheet>:<items_sha>` | timing (below): never read or written by anything that handles verdicts |
 | `reviewsheet-adjust:<sheet>` | the image-adjustment sliders |
 | `reviewsheet-ui:<sheet>` | whether Hide decided is ticked |
 | `reviewsheet-prefs` | number-key shortcuts and the level grid, for all sheets |
@@ -83,6 +84,37 @@ latest in a folder. Its keys, in order: `sheet`, `items_sha256_16` (`items_sha` 
 `verdict_aliases` and `meta` when the sheet has them. A card has `verdict`, `note` and `looked_around`, plus
 `adjust` (rated with an adjustment off default), `verdict_was` (read under an old answer), `rated_at` (ISO UTC) and
 `carried` (came from an earlier version of the page) when they apply. Only cards the rater touched appear.
+Since 1.5.0 the export also has `timing`, after `cards` and `verdict_aliases` and before `meta`.
+
+## Timing
+
+How long each card was worked on, for reporting rating effort. It is kept in its own storage key, never inside the
+verdict state, so undo, a re-rate or a clear cannot reach it, and a timing save that fails (storage full) costs
+nothing: no banner, no leave warning, and the verdict was already saved and announced before the timing step ran.
+
+- **Active time** is counted on `performance.now()` while the tab is visible, and stops 60 s after the last input
+  (a key, a click, a pointer move, a wheel turn or a scroll, listened for on `window` in the capture phase). A
+  page left open is not time worked.
+- **The current card** is the zoom view's card, else the grid card holding focus. `active_ms` is time as the
+  current card, not time on screen: in the grid, time before a mouse click goes to the card focused before it,
+  and Tab stamps each card it passes. Time with no current card counts toward the sitting only.
+- **`first_shown_at`** is the first time a card became current, **`views`** how many times it did, and
+  **`first_rated_at`** the time of its first verdict, never moved by a re-rate, a clear or Undo.
+- **Sittings** split on wall time: a new one at each page load, and when active time resumes more than 30 minutes
+  after the current sitting's last active moment (wall time, because `performance.now()` can stop while a laptop
+  sleeps). A sitting with no active time is never written.
+- **Saving** merges with what is stored (the earliest first times, the largest `active_ms` and `views`, sittings
+  matched by start), on a current-card change, when the tab is hidden, on `pagehide`, before an export and every
+  15 s while something changed. Two tabs open on one page keep the larger of their counts, not the sum.
+- **Carry-over.** When this page's timing key is empty and the page has a `bind` (and carry-over on), timing from
+  the sheet's other timing keys with the same bind is merged in, whether or not the verdict key exists. Carried
+  sittings are marked `carried: true`; a carried card's `active_ms` is the largest any earlier version recorded.
+
+The export's `timing` holds `cards` (`{first_shown_at, first_rated_at, active_ms, views}` per card, in page
+order, for cards that were ever current), `sittings` (`{start, end, active_ms}`, plus `carried: true` when
+carried), `active_ms_total` (this page's own sittings), `active_ms_total_with_carried`, `cards_rated` and
+`tz_offset_min` (the local offset, minutes east of UTC; every time is ISO UTC with a `Z`). An export without
+`timing` (from a page built before 1.5.0) is still valid.
 
 ## Accessibility
 

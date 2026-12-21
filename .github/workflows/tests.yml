@@ -117,7 +117,7 @@ jobs:
       - run: pip install -c constraints.txt -c constraints-ci.txt opencv-python-headless
       - run: python -c "import cv2, torchvision; print(cv2.__version__, torchvision.__version__)"
       # The package's own tests, so a standard-library call newer than this Python fails here.
-      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_mono_depth.py tests/test_mono_depth_torch.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py tests/test_review_sheet.py tests/test_review_sheet_parity.py tests/test_review_sheet_package.py -v
+      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_mono_depth.py tests/test_mono_depth_torch.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py tests/test_review_sheet.py tests/test_review_sheet_parity.py tests/test_review_sheet_package.py tests/test_review_sheet_timing.py -v
       - name: Build the wheel and import it from a fresh venv
         run: |
           pip wheel --no-deps -w "$RUNNER_TEMP/dist" .
@@ -166,7 +166,8 @@ jobs:
           print('mono_depth: rule ok, %d vendored files match' % len(wanted))
           " "$VENDOR_MANIFEST"
           # The review sheet (#276): its three assets are in site-packages, and the installed wheel builds both golden
-          # pages byte for byte, so an asset missing from package-data, or read from a checkout path, fails here.
+          # pages, equal to 43debb8's outside the module script (golden_compare.py, which the tests also use), so an
+          # asset missing from package-data, or read from a checkout path, fails here.
           "$RUNNER_TEMP/wheelcheck/bin/python" -c "
           import json, os, sys
           import sidewalk_panorama_tools.review_sheet as rs
@@ -175,11 +176,15 @@ jobs:
           for rel in ('review_sheet.js', 'review_sheet_page.html', 'vendor/PanoImageAdjustments.js'):
               assert os.path.isfile(os.path.join(root, *rel.split('/'))), rel
           golden = sys.argv[1]
+          sys.path.insert(0, golden)
+          import golden_compare
           inputs = json.load(open(os.path.join(golden, 'inputs.json'), encoding='utf-8'))
           for name, kwargs in inputs.items():
-              page = rs.build_card_sheet(**kwargs).encode('utf-8')
-              assert page == open(os.path.join(golden, name + '_43debb8.html'), 'rb').read(), name
-          print('review_sheet: %d golden pages match' % len(inputs))
+              page = rs.build_card_sheet(**kwargs)
+              want = open(os.path.join(golden, name + '_43debb8.html'), 'rb').read().decode('utf-8')
+              problems = golden_compare.check(page, want)
+              assert not problems, (name, problems)
+          print('review_sheet: %d golden pages match outside the module script' % len(inputs))
           " "$REVIEW_GOLDEN"
           # The tile fetcher (#222 step 2): without the [gsv] extra its import names the extra; with it, it works.
           "$RUNNER_TEMP/wheelcheck/bin/python" -c "
