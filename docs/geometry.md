@@ -181,7 +181,8 @@ for pano_file in walk_store_panos("/mnt/panostore/seattle-wa"):
 * **`read_pano(path, expected_width=None, expected_height=None)`** checks the header against the label's
   `pano_width`/`pano_height` and raises `PanoDimsMismatch` **before decoding** when they differ, then
   returns the loaded `PIL.Image`. It is the cropper's dims preflight (`docs/cropper.md`): a stored file whose
-  frame is not the pano's, most often one stitched at the 13312×6656 the app hardcoded until 2022-03, would put
+  frame is not the pano's, most often one stitched at the downloader's own 13312×6656 non-Seattle default before
+  2022-03 ([#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)), would put
   every label in the wrong place. The check is `jpeg_dimensions`, so a refusal never touches Pillow, and the
   expected values are read as CropRunner reads them (`int(float(x))`, so `"64.0"` is 64; a value that is not a
   positive number raises `ValueError`, never `PanoDimsMismatch`). A header over `MAX_PANO_PIXELS`
