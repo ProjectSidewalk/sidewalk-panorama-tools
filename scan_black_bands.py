@@ -18,7 +18,9 @@ layout"). It reads each pano and writes two files of its own:
   threshold (reports/2026-12-21-truncated-panos-postmortem.md). Rows are appended as each verdict lands, so a
   run that is killed keeps what it did.
 * the **work-list** (default `<storage_path>/black_band_worklist.csv`): the panos with a band deeper than
-  `--min-band` (default `EDGE_BAND_MAX_FRACTION`), rewritten from the whole ledger at the end of every run.
+  `--min-band` (default `EDGE_BAND_MAX_FRACTION`), rewritten from the whole ledger at the end of every run -
+  so it is only as whole as the ledger: a run that leaves panos unreached says the work-list is partial, and
+  the first budgeted sweep after a ledger is set aside (below) replaces a complete work-list with a partial one.
   Its `pano_id,width,height` columns are what `refetch_panos.py --worklist` reads (the stored frame, so the
   refetch pass sees no `dims_changed`), and the same ids name the crops to delete and re-cut, because an
   existing crop is the cropper's resume marker and is never re-cut on its own. On a folder whose panos are the
@@ -249,6 +251,10 @@ def scan_store(storage_path, ledger_path=None, worklist_path=None, max_runtime_m
                 if dims is None:
                     raise ValueError('not a readable JPEG')
                 report = common.edge_band_report_from_file(path, dims=dims)
+                if report.seam is None:
+                    # Only a hand-built report has no seam (EdgeBandReport's default); '%.4f' of None would
+                    # raise TypeError past this handler and stop the sweep (#277 review 1, N5).
+                    raise ValueError('no seam measurement in the report')
             except ValueError as e:
                 # Left for a human and unledgered, so the next run tries again. One bad pano must not stop a
                 # sweep of a multi-terabyte store.
@@ -270,6 +276,12 @@ def scan_store(storage_path, ledger_path=None, worklist_path=None, max_runtime_m
                 clean += 1
 
     write_worklist(worklist_path, ledger, min_band)
+    if unreached:
+        # The work-list is only as whole as the ledger. On a first budgeted sweep - including the first after
+        # a ledger of another version was set aside, which is every ledger when a column is added - a shorter
+        # work-list means fewer panos read, not fewer bands (#277 review 1, S4).
+        print("WARNING: %d unreached; the work-list is partial: it lists only the %d pano(s) the ledger holds "
+              "until a run reaches the rest" % (unreached, len(ledger)))
     return Summary(scanned, clean, banded, current, failed, unreached)
 
 

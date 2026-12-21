@@ -1077,8 +1077,10 @@ dispatches the unmodified tool over it under a read-rate cap; see
   like two neighbouring columns, while a file cut short on the right does not (the #274 13312×6656 corners;
   [the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). It is recorded, never cut on: no
   threshold exists until a calibration sets one. A ledger written before the column existed has nine fields
-  and is kept aside as another version's, so the first sweep after the upgrade decodes every pano again. Each row is on disk as soon as its verdict lands, so a killed run
-  keeps its progress. A row that does not parse (a torn last row, a repeated header) is skipped, counted on
+  and is kept aside as another version's, so the first sweep after the upgrade decodes every pano again (and
+  rewrites the work-list from only what it reached; see the work-list below). The column's name is its
+  definition: a change to `SEAM_COLUMNS` or the reduction must rename it, or old rows read as current under
+  a different measure. Each row is on disk as soon as its verdict lands, so a killed run keeps its progress. A row that does not parse (a torn last row, a repeated header) is skipped, counted on
   stdout, and its pano scanned again (a last row torn without its newline is closed before the next run
   appends, so it costs one row, not two); a ledger whose header is another version's (it starts
   `pano_id,size,mtime_ns` but is not the current layout) is kept aside as `black_bands.csv.stale-N` and a
@@ -1088,7 +1090,11 @@ dispatches the unmodified tool over it under a read-rate cap; see
   every run. It lists the panos whose **exact** band is deeper than `--min-band` (default
   `EDGE_BAND_MAX_FRACTION`), with `pano_id, width, height, bottom_band, right_band, near_bottom_band,
   near_right_band, side`. On a folder whose panos are the provider's own files the work-list lists camera caps:
-  most of juneau-ak's and richmond-va's Mapillary panos are on it (the calibration's D3).
+  most of juneau-ak's and richmond-va's Mapillary panos are on it (the calibration's D3). **It is only as
+  whole as the ledger**: a run that leaves panos unreached writes the bands of the panos ledgered so far and
+  prints `WARNING: N unreached; the work-list is partial`. The first budgeted sweep after a ledger is set
+  aside therefore replaces a complete work-list with a partial one; keep a copy, or let the re-sweep finish,
+  before acting on it.
 
 **Idempotent and resumable.** A pano whose ledger row still matches its size and mtime is not decoded again,
 so a re-run over a finished store costs one `stat` per pano. A pano swapped since then is scanned afresh. A

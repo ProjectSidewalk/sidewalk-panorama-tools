@@ -1007,3 +1007,85 @@ class TestTheSeamMeasurement:
 
         assert (store / (scan_black_bands.LEDGER_FILENAME + '.stale-1')).is_file()
         assert summary.scanned == len(STORE_PANOS) and summary.current == 0
+
+    def test_the_difference_is_absolute_not_a_net_sum(self):
+        """'Mean absolute': one row brighter on the left and one darker must not cancel. Every other fixture's
+        differences are one-signed, so sum-then-abs passed them all (review 1, S3)."""
+        luma = Image.new('L', (2, 2))
+        luma.putdata([10, 20,     # row 0: left - right = -10
+                      20, 10])    # row 1: left - right = +10
+
+        assert common._seam_mae_of_luma(luma) == 10.0
+
+    def test_the_ledgered_seam_is_the_files_own_measurement(self, tmp_path):
+        """The column must carry seam_mae, not a constant and not another measurement. The fixture panos'
+        seams are not all distinct from their bands, so a pano that wraps with a known non-zero seam is added
+        (review 1, S3)."""
+        store = build_store(tmp_path)
+        (store / 'wr').mkdir()
+        corner = wrapping_pano().crop((0, 0, 832, 416))
+        corner.save(str(store / 'wr' / 'wrPanoAAAAAAAAAAAAAAAA.jpg'), quality=95)
+
+        scan_black_bands.scan_store(str(store))
+
+        rows = {r['pano_id']: r for r in read_rows(store / scan_black_bands.LEDGER_FILENAME)}
+        for pano_id, row in rows.items():
+            path = str(store / pano_id[:2] / (pano_id + '.jpg'))
+            assert float(row['seam_mae']) == pytest.approx(
+                common.edge_band_report_from_file(path).seam, abs=1e-4), pano_id
+        assert float(rows['wrPanoAAAAAAAAAAAAAAAA']['seam_mae']) > 30.0
+
+    def test_a_row_with_a_blank_or_torn_seam_is_not_trusted(self, tmp_path):
+        """A ten-column row whose seam is blank or not a number is not a verdict: it is skipped and its pano
+        scanned again, like any other unsound row (review 1, S3)."""
+        ledger = tmp_path / 'black_bands.csv'
+        sound = ['pAAAAAAAAAAAAAAAAAAAAA', '1', '2', '8', '4', '0.0', '0.0', '0.0', '0.0', '1.5']
+        lines = [','.join(scan_black_bands.LEDGER_FIELDS), ','.join(sound),
+                 ','.join(['qAAAAAAAAAAAAAAAAAAAAA'] + sound[1:-1] + ['']),
+                 ','.join(['rAAAAAAAAAAAAAAAAAAAAA'] + sound[1:-1] + ['x'])]
+        ledger.write_text('\n'.join(lines) + '\n')
+
+        rows, skipped = scan_black_bands.load_ledger(str(ledger))
+
+        assert list(rows) == ['pAAAAAAAAAAAAAAAAAAAAA'] and skipped == 2
+
+    def test_a_report_without_a_seam_fails_that_pano_and_not_the_sweep(self, tmp_path, monkeypatch):
+        """EdgeBandReport.seam defaults to None for a hand-built report. Formatting it raised TypeError, which
+        the per-pano `except ValueError` did not catch, so it would have stopped the sweep (review 1, N5)."""
+        store = build_store(tmp_path)
+        bands = common.EdgeBands(0.0, 0.0)
+        monkeypatch.setattr(common, 'edge_band_report_from_file',
+                            lambda path, dims=None: common.EdgeBandReport(bands, bands))
+
+        summary = scan_black_bands.scan_store(str(store))
+
+        assert summary.failed == len(STORE_PANOS) and summary.scanned == len(STORE_PANOS)
+        assert read_rows(store / scan_black_bands.LEDGER_FILENAME) == []
+
+
+class TestTheWorklistIsOnlyAsWholeAsTheLedger:
+    """The work-list is rewritten from the ledger, so a run that leaves panos unreached writes a partial one.
+    After this PR every nine-column ledger is set aside, so the first budgeted sweep after the upgrade replaces
+    a complete work-list with a partial one (review 1, S4). Said on stdout, so an operator does not read the
+    shorter file as fewer bands."""
+
+    def test_a_set_aside_ledger_and_an_unfinished_sweep_say_the_worklist_is_partial(self, tmp_path, capsys):
+        store = build_store(tmp_path)
+        scan_black_bands.scan_store(str(store))
+        worklist = store / scan_black_bands.WORKLIST_FILENAME
+        assert len(read_rows(worklist)) == len(FLAGGED)
+        ledger = store / scan_black_bands.LEDGER_FILENAME
+        nine = [f for f in scan_black_bands.LEDGER_FIELDS if f != 'seam_mae']
+        ledger.write_text(','.join(nine) + '\n')
+        capsys.readouterr()
+
+        summary = scan_black_bands.scan_store(str(store), max_runtime_minutes=0)
+
+        assert summary.unreached == len(STORE_PANOS) and read_rows(worklist) == []
+        out = capsys.readouterr().out
+        assert 'work-list is partial' in out and '%d unreached' % len(STORE_PANOS) in out
+
+    def test_a_finished_sweep_says_nothing_about_it(self, tmp_path, capsys):
+        scan_black_bands.scan_store(str(build_store(tmp_path)))
+
+        assert 'work-list is partial' not in capsys.readouterr().out
