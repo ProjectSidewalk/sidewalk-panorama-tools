@@ -1684,13 +1684,18 @@ function rsMount(cfg) {
   let lockOnLoad = false;       // the zoom view's image for a newly shown card has not loaded yet
   const verdictButtons = [...document.querySelectorAll('button[data-verdict]')];
   let lockTimer = null;
-  /** The lockout cue (rsLockView): every verdict button reads as unavailable while a press would be dropped. */
+  let lockShown = false;
+  /** The lockout cue (rsLockView): every verdict button reads as unavailable while a press would be dropped. The
+   * buttons are written only when the cue turns on or off, not on every card shown inside a lockout. */
   function paintLock() {
     const v = rsLockView(performance.now(), lockedUntil);
-    for (const b of verdictButtons) {
-      b.classList.toggle('rs-locked', v.locked);
-      if (v.locked) b.setAttribute('aria-disabled', 'true');
-      else b.removeAttribute('aria-disabled');
+    if (v.locked !== lockShown) {
+      lockShown = v.locked;
+      for (const b of verdictButtons) {
+        b.classList.toggle('rs-locked', v.locked);
+        if (v.locked) b.setAttribute('aria-disabled', 'true');
+        else b.removeAttribute('aria-disabled');
+      }
     }
     clearTimeout(lockTimer);
     if (v.locked) lockTimer = setTimeout(paintLock, v.remainingMs + 1);

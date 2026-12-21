@@ -19,7 +19,7 @@ s = rs.rsApply(s, {type: 'rate', id: 'a', verdict: 'level', at: at(2)});
 s = rs.rsApply(s, {type: 'rate', id: 'e', verdict: 'cant_tell', at: at(3)});
 s = rs.rsApply(s, {type: 'rate', id: 'b', verdict: 'level', at: at(4)});
 s = rs.rsApply(s, {type: 'clear', id: 'b', at: at(5)});                       // cleared: does not count
-s.cards.d = {verdict: 'level', note: '', looked_around: false, carried: true};  // carried, never confirmed
+s.cards.d = {verdict: 'level', note: '', looked_around: false, carried: true, rated_at: at(9)};  // carried, never confirmed: newest, still skipped
 s.cards.f = {verdict: 'level', note: '', looked_around: false};               // decided, no time (an old save)
 '''
 

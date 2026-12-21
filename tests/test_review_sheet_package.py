@@ -90,8 +90,14 @@ def test_the_golden_comparison_sees_a_change_outside_the_module_script():
     assert check(want.replace('Card 1</h2>', 'Card one</h2>'))
     assert check(want.replace('"panoDir": "pano"', '"panoDir": "x"'))
     assert check(want.replace('"panoDir": "pano"', '"panoDir": "pano", "extra": 1'))
-    assert check(want.replace('"panoDir": "pano"', '"panoDir": "pano", "extra": 1'), ('extra',)) == []
+    cfg = gc.parts(want, raw=True)[1]
+    assert check(want.replace(cfg, cfg[:-1] + ', "extra": 1}'), ('extra',)) == []          # declared, appended
+    assert check(want.replace('"panoDir": "pano"', '"panoDir": "pano", "extra": 1'), ('extra',))   # not appended
     assert check(want.replace('class PanoImageAdjustments', 'class PanoImageAdjustment'))
+    # the config's text, not only its parsed value: key order and escaping are held to the golden bytes
+    reordered = json.dumps(dict(reversed(list(json.loads(cfg).items()))), ensure_ascii=True).replace('<', '\\u003c')
+    assert check(want.replace(cfg, reordered)) == ['the config text is not the golden config text with keys appended']
+    assert check(want.replace(cfg, cfg.replace('\\u003c', '<')))
     assert config['sheet'] == 'tilt_check' and '__MODULE_SCRIPT__' in frame
 
 

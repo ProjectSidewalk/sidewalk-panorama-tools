@@ -140,7 +140,10 @@ nothing: no banner, no leave warning, and the verdict was already saved and anno
 The export's `timing` holds `cards` (`{first_shown_at, first_rated_at, active_ms, views}` per card, in page
 order, for cards that were ever current), `sittings` (`{start, end, active_ms}`, plus `carried: true` when
 carried), `active_ms_total` (this page's own sittings), `active_ms_total_with_carried`, `cards_rated` and
-`tz_offset_min` (the local offset, minutes east of UTC; every time is ISO UTC with a `Z`). An export without
+`tz_offset_min` (the local offset, minutes east of UTC; every time is ISO UTC with a `Z`). On a page with carried
+timing a card's `active_ms` continues from the carried value while `active_ms_total` leaves carried sittings out, so
+the cards' `active_ms` can add up to more than `active_ms_total`; compare them with
+`active_ms_total_with_carried`. An export without
 `timing` (from a page built before 1.5.0) is still valid.
 
 ## Accessibility

@@ -2,8 +2,9 @@
 
 The module's own script (review_sheet.js) has changed since the move, so the comparison leaves it out and holds
 everything else to the golden bytes: the template, every card's markup, the vendored image-adjustment script and
-the page config. The config may only gain the keys in ADDED_CONFIG_KEYS; every key the golden page has must keep its
-value. tests/test_review_sheet_package.py and the CI wheel step both call check(), so the two cannot drift apart.
+the page config. The config may only gain the keys in ADDED_CONFIG_KEYS, appended after the golden config's own
+text, which must stay byte for byte (its key order and escaping included); every key the golden page has must keep
+its value. tests/test_review_sheet_package.py and the CI wheel step both call check(), so the two cannot drift apart.
 """
 import json
 import re
@@ -32,8 +33,9 @@ _SCRIPT = re.compile(r'<script>\n(.*?)</script>', re.S)
 _MOUNT = re.compile(r'rsMount\((.*)\);\n\Z', re.S)
 
 
-def parts(page):
-    """(frame, config): the page with its module script and config replaced by placeholders, and the config."""
+def parts(page, raw=False):
+    """(frame, config): the page with its module script and config replaced by placeholders, and the config
+    (parsed, or with raw=True its text as the page has it)."""
     scripts = list(_SCRIPT.finditer(page))
     if len(scripts) != 3:
         raise ValueError(f'expected 3 inline scripts (vendor, module, mount), found {len(scripts)}')
@@ -43,7 +45,7 @@ def parts(page):
         raise ValueError('the third script is not rsMount(<config>);')
     frame = (page[:module.start(1)] + '__MODULE_SCRIPT__' + page[module.end(1):mount.start(1)] + '__CONFIG__'
              + page[mount.end(1):])
-    return frame, json.loads(m.group(1))
+    return frame, (m.group(1) if raw else json.loads(m.group(1)))
 
 
 def check(page, golden, added_config_keys=ADDED_CONFIG_KEYS, edits=EDITS):
@@ -72,4 +74,9 @@ def check(page, golden, added_config_keys=ADDED_CONFIG_KEYS, edits=EDITS):
     changed = sorted(k for k in set(gconfig) & set(config) if gconfig[k] != config[k])
     if changed:
         problems.append(f'config values that changed: {changed}')
+    # The added keys come last (review 1 nit), so the golden config's own text is a byte prefix of this one's.
+    text, gtext = parts(page, raw=True)[1], parts(golden, raw=True)[1]
+    if not (gtext.endswith('}') and text.startswith(gtext[:-1])
+            and (text == gtext or text[len(gtext) - 1:].startswith(', "'))):
+        problems.append('the config text is not the golden config text with keys appended')
     return problems

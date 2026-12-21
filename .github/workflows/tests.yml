@@ -37,7 +37,8 @@ jobs:
             constraints.txt
             constraints-ci.txt
       # The review-sheet tests (#276) run the module's JavaScript under node, and fail under CI without one. Pinned to
-      # the major sidewalk-auto-labeler's CI uses, where the module came from.
+      # the major sidewalk-auto-labeler's CI uses, where the module came from. test_review_sheet_browser.py drives a
+      # built page in the Google Chrome the ubuntu-24.04 image ships (nothing installed for it); it fails under CI without one.
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -117,7 +118,7 @@ jobs:
       - run: pip install -c constraints.txt -c constraints-ci.txt opencv-python-headless
       - run: python -c "import cv2, torchvision; print(cv2.__version__, torchvision.__version__)"
       # The package's own tests, so a standard-library call newer than this Python fails here.
-      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_mono_depth.py tests/test_mono_depth_torch.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py tests/test_review_sheet.py tests/test_review_sheet_parity.py tests/test_review_sheet_package.py tests/test_review_sheet_timing.py tests/test_review_sheet_export.py tests/test_review_sheet_back.py -v
+      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_mono_depth.py tests/test_mono_depth_torch.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py tests/test_review_sheet.py tests/test_review_sheet_parity.py tests/test_review_sheet_package.py tests/test_review_sheet_timing.py tests/test_review_sheet_export.py tests/test_review_sheet_back.py tests/test_review_sheet_browser.py -v
       - name: Build the wheel and import it from a fresh venv
         run: |
           pip wheel --no-deps -w "$RUNNER_TEMP/dist" .

@@ -407,3 +407,38 @@ def test_storage_event_rehides_decided_cards():
     handler = handler[:handler.index('\n  });\n')]
     assert re.search(r'state = s;\n\s*if \(hideOn\) hidePass\(\);[^\n]*\n\s*paintAll\(\);', handler), handler
     assert 'announce(' not in handler
+
+
+def test_a_long_unbroken_sitting_stays_one(tmp_path):
+    """45 minutes of steady work is one sitting: the 30-minute gap runs from the sitting's last credited moment,
+    not from its start (review 1 S3). Kills: the gap measured from `start`."""
+    node(tmp_path, r'''
+let s = [];
+for (let m = 1; m <= 45; m++) s = rs.rsSittingStep(s, T0, T0 + m * 60000, 60000);
+assert.equal(s.length, 1);
+assert.deepEqual(s[0], {start: iso(T0), end: iso(T0 + 45 * 60000), active_ms: 45 * 60000});
+''')
+
+
+def test_the_timer_keeps_the_first_view_and_flush_credits_the_last_stretch(tmp_path):
+    """The tab's own record keeps a card's first first_shown_at across later views (a stored minimum would hide an
+    overwrite, so this reads mem()), and flush() credits the time since the last event before it saves, so an
+    export taken mid-stretch counts it (review 1 S3). Kills: first_shown_at rewritten per view, flush without a step."""
+    node(tmp_path, r'''
+const e = fakeEnv();
+const t = e.timer();
+t.current('a');
+e.go(2000); t.current('b');
+e.go(2000); t.current('a');
+assert.equal(t.mem().cards.a.first_shown_at, iso(T0));
+assert.equal(t.mem().cards.a.views, 2);
+const e2 = fakeEnv();
+const t2 = e2.timer();
+t2.current('a');
+const before = e2.saves.length;
+e2.go(5000);
+const saved = t2.flush();
+assert.equal(e2.saves.length, before + 1);
+assert.equal(saved.cards.a.active_ms, 5000);
+assert.equal(saved.sittings[0].active_ms, 5000);
+''')
