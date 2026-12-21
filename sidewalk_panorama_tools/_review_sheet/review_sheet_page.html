@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<!-- Template for scripts/review_sheet.py build_card_sheet (#222). Every RS_ placeholder (two underscores each side) is
+     filled in one pass. Vanilla JS; the only network fetch is Pannellum from jsDelivr, on first zoom. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__RS_TITLE__</title>
+  <style>
+    body { font: 15px/1.45 system-ui, sans-serif; margin: 1rem 1.5rem; color: #1a1a1a; }
+    /* An author display rule (a flex bar, say) beats the browser's own [hidden] rule: make hidden win everywhere. */
+    [hidden] { display: none !important; }
+    .rs-bar { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #ccc;
+              padding: .5rem 0; display: flex; gap: .8rem 1.2rem; align-items: center; flex-wrap: wrap; }
+    .rs-banner { padding: .4rem .7rem; border: 2px solid #d9a400; background: #fff6dd; border-radius: 4px; }
+    .rs-banner.rs-error { border-color: #b00020; background: #fdecee; font-weight: 600; }
+    .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(__RS_CARD_MIN__px, 100%), 1fr)); gap: 1rem; margin-top: 1rem; }
+    .rs-card { border: 2px dashed #888; border-radius: 6px; padding: .5rem; }
+    .rs-card.rs-done { border: 2px solid #1d6b46; background: #f3fbf6; }
+    .rs-card.rs-active { outline: 3px solid #2456b3; outline-offset: 2px; }
+    .rs-card h2 { font-size: 1rem; margin: 0 0 .3rem; }
+    .rs-imgbtn { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; width: 100%; }
+    .rs-imgbtn img { width: 100%; display: block; }
+    fieldset { border: 0; padding: 0; margin: .4rem 0 0; display: flex; gap: .4rem; flex-wrap: wrap; }
+    legend { font-size: 13px; padding: 0; margin-bottom: .2rem; }
+    button { font-size: .95rem; padding: .3rem .7rem; }
+    button[aria-pressed="true"] { background: #1d6b46; color: #fff; border: 2px solid #0e3d27; font-weight: 600; }
+    button[aria-pressed="true"]::before { content: "✓ "; content: "✓ " / ""; }   /* first line: fallback */
+    button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }
+    .rs-key { font: 12px ui-monospace, monospace; opacity: .8; }
+    .rs-hint { display: block; font-size: 12px; font-weight: normal; opacity: .85; }
+    .rs-state { font-size: 13px; margin: .3rem 0; }
+    .rs-notice { font-size: 13px; padding: .2rem .5rem; border-left: 4px solid #8a5a00; background: #fff6dd; }
+    textarea { width: 100%; box-sizing: border-box; font: 13px system-ui, sans-serif; }
+    label.rs-note-label { display: block; font-size: 13px; margin-top: .3rem; }
+    .rs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    :focus-visible { outline: 3px solid #2456b3; outline-offset: 2px; }
+    details.rs-panel { border: 1px solid #9db8e8; background: #eef4ff; border-radius: 8px; padding: .3rem .7rem; }
+    details.rs-panel summary { cursor: pointer; font-weight: 600; }
+    .rs-adj-row { display: grid; grid-template-columns: 6.5rem 3.5rem minmax(0, 12rem); align-items: center; gap: .4rem; }
+    .rs-adj-row input[type="range"] { width: 100%; min-width: 0; margin: 0; }
+    details.rs-panel { max-width: 100%; box-sizing: border-box; }
+    .rs-reference img { max-width: 100%; height: auto; }
+    .rs-adj-state { font-size: 13px; margin: .2rem 0; }
+    dialog.rs-zoom { width: 94vw; max-width: 1500px; padding: .6rem; border: 1px solid #888; border-radius: 8px; }
+    dialog.rs-zoom::backdrop { background: rgba(0, 0, 0, .6); }
+    .rs-stage { position: relative; height: 68vh; background: #222; }
+    #rs-viewer { position: absolute; inset: 0; }
+    /* Level grid over the look-around (level_grid=True): true verticals every 50 px, horizon at mid-height. */
+    .rs-levelgrid { position: absolute; inset: 0; z-index: 3; pointer-events: none;
+      background: linear-gradient(to bottom, transparent calc(50% - 1px), rgba(255, 40, 40, .9) calc(50% - 1px),
+                  rgba(255, 40, 40, .9) calc(50% + 1px), transparent calc(50% + 1px)),
+                  repeating-linear-gradient(to right, transparent 0 49px, rgba(0, 230, 255, .75) 49px 50px);
+      background-position: center; }
+    #rs-zoom-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 2; pointer-events: none; }
+    .rs-zoom-bar { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; margin: .4rem 0; }
+    .rs-status { font-size: 13px; margin: .3rem 0; }
+    /* Several photos per card (views), their marks, and an aside beside the verdict buttons. */
+    .rs-views { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem;
+                grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+    .rs-view figure { margin: 0; }
+    .rs-view figcaption, .rs-caption { font-size: 13px; margin: .2rem 0 0; }
+    .rs-viewbtn { position: relative; }
+    .rs-imgwrap { position: relative; display: block; }
+    .rs-badge { position: absolute; z-index: 2; top: .3rem; left: .3rem; min-width: 1.6rem; padding: .05rem .35rem;
+                font: 700 15px/1.4 system-ui, sans-serif; color: #fff; background: #111; border: 2px solid #fff;
+                border-radius: 4px; text-align: center; }
+    /* The photo highlight is a shadow, so the focus ring (an outline) stays visible and distinct over it. */
+    .rs-view.rs-hl .rs-viewbtn { box-shadow: 0 0 0 4px #d9a400; }
+    .rs-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+    .rs-marks polyline { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; }
+    .rs-marks .rs-mk-case { stroke: #000; stroke-width: 7px; stroke-opacity: .85; }
+    /* rs-mk-top is the coloured layer over each casing; rs-mk-<role> (line, post, arrow) only picks its colour. */
+    .rs-marks .rs-mk-top { stroke: #ffd400; stroke-width: 3.5px; }
+    .rs-marks .rs-mk-post.rs-mk-top { stroke: #fff; }
+    .rs-marks .rs-mk-arrow.rs-mk-top { stroke: #ffd400; stroke-width: 3px; }
+    .rs-marks .rs-mk-label { font: 700 7px system-ui, sans-serif; fill: #ffd400; stroke: #000; stroke-width: .9px;
+                             paint-order: stroke; text-anchor: middle; }
+    body.rs-nomarks .rs-marks { display: none; }
+    .rs-decide { display: flex; gap: .8rem 1.2rem; flex-wrap: wrap; align-items: flex-start; }
+    .rs-decide-main { flex: 1 1 22rem; min-width: 0; }
+    .rs-aside { flex: 0 1 26rem; min-width: 0; }
+    .rs-aside svg { max-width: 100%; height: auto; display: block; }
+    .rs-aside .rs-hl, .rs-zoom-aside .rs-hl { stroke-width: 3.5; }
+    #rs-zoom-markbox { position: absolute; z-index: 2; pointer-events: none; }
+    #rs-zoom-markbox .rs-marks { position: absolute; inset: 0; }
+    .rs-zoom-cols { display: flex; gap: .6rem 1rem; flex-wrap: wrap; align-items: flex-start; }
+    .rs-zoom-cols > div:first-child { flex: 1 1 24rem; min-width: 0; }
+    .rs-zoom-aside { flex: 0 1 22rem; min-width: 0; }
+    .rs-zoom-aside svg { max-width: 100%; height: auto; display: block; }
+    /* Look-around pins (rsHotSpots): the letter and distance always shown, not only on hover. Pannellum's own
+       stylesheet loads later, so these selectors carry its base class too. */
+    .pnlm-hotspot-base.rs-pin { width: auto; height: auto; cursor: default; }
+    .pnlm-hotspot-base.rs-pin span { display: block; white-space: nowrap; padding: .05rem .4rem;
+      font: 700 15px/1.4 system-ui, sans-serif; color: #111; background: #ffd400; border: 2px solid #000; border-radius: 4px; }
+    @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <h1>__RS_TITLE__</h1>
+  <div class="rs-intro">__RS_INTRO__</div>
+  <p class="rs-keys-help">__RS_KEYS_HELP__</p>
+__RS_REFERENCE__
+
+  <p id="rs-banner" class="rs-banner" hidden></p>
+  <section id="rs-orphans" class="rs-banner" hidden aria-label="Earlier work for this sheet">
+    <span id="rs-orphans-text"></span>
+    <button type="button" id="rs-orphans-dl">Download earlier work</button>
+  </section>
+
+  <header class="rs-bar">
+    <span><b id="rs-count">0</b> of __RS_N__ decided</span>
+    <label><input type="checkbox" id="rs-hide"> Hide decided</label>
+    <button type="button" id="rs-next" aria-keyshortcuts="N">Next undecided <kbd>n</kbd></button>
+    <button type="button" id="rs-undo" aria-keyshortcuts="Control+Z" title="Undo the last verdict change (Ctrl+Z)" disabled>Undo <kbd>Ctrl+Z</kbd></button>
+    <details class="rs-panel">
+      <summary>Image adjustments</summary>
+      <p class="rs-adj-state" id="rs-adj-state"></p>
+      <div class="rs-adj-row"><label for="rs-adj-shadows">Shadows</label><output id="rs-adj-shadows-out" for="rs-adj-shadows" aria-live="off"></output><input type="range" id="rs-adj-shadows"></div>
+      <div class="rs-adj-row"><label for="rs-adj-brightness">Brightness</label><output id="rs-adj-brightness-out" for="rs-adj-brightness" aria-live="off"></output><input type="range" id="rs-adj-brightness"></div>
+      <div class="rs-adj-row"><label for="rs-adj-contrast">Contrast</label><output id="rs-adj-contrast-out" for="rs-adj-contrast" aria-live="off"></output><input type="range" id="rs-adj-contrast"></div>
+      <button type="button" id="rs-adj-reset">Reset to defaults</button>
+    </details>
+    <label><input type="checkbox" id="rs-keys" checked> Number-key shortcuts</label>
+    <label id="rs-marks-wrap" hidden><input type="checkbox" id="rs-marks-toggle" checked> Show marks <kbd>m</kbd></label>
+    <button type="button" id="rs-export">Export JSON</button>
+    <span id="rs-dirty" hidden>Not exported since the last change.</span>
+    <span id="rs-restore"></span>
+    <span id="rs-live" class="rs-sr" aria-live="polite"></span>
+  </header>
+  <p id="rs-alldone" hidden><b>Every card is decided.</b> Export your verdicts.</p>
+
+  <details class="rs-panel" style="margin-top:.6rem">
+    <summary>Review notes (exported)</summary>
+    <label for="rs-summary" class="rs-note-label">Anything about this sheet as a whole</label>
+    <textarea id="rs-summary" rows="3"></textarea>
+  </details>
+
+  <main class="rs-grid">
+__RS_CARDS_HTML__
+  </main>
+
+  <dialog id="rs-zoom" class="rs-zoom" aria-labelledby="rs-zoom-title">
+    <div class="rs-zoom-bar">
+      <h2 id="rs-zoom-title" tabindex="-1" style="font-size:1.05rem;margin:0">Zoom view</h2>
+      <button type="button" id="rs-card-prev" aria-keyshortcuts="ArrowLeft">Previous card <kbd>&larr;</kbd></button>
+      <button type="button" id="rs-card-next" aria-keyshortcuts="ArrowRight">Next card <kbd>&rarr;</kbd></button>
+      <button type="button" id="rs-zoom-close" style="margin-left:auto">Close (Esc)</button>
+    </div>
+    <p id="rs-zoom-notice" class="rs-notice" hidden></p>
+    <div class="rs-stage">
+      <img id="rs-zoom-img" alt="">
+      <div id="rs-zoom-markbox" hidden></div>
+      <div id="rs-viewer" tabindex="0" role="application"
+           aria-label="Look-around view: arrows and plus/minus work once the view has focus; drag to look around"></div>
+      <div id="rs-levelgrid" class="rs-levelgrid" aria-hidden="true" hidden></div>
+    </div>
+    <p id="rs-zoom-status" class="rs-status" role="status"></p>
+    <div id="rs-zoom-tools" class="rs-zoom-bar" hidden>
+      <span id="rs-zoom-viewbar" class="rs-zoom-bar" style="margin:0" hidden>
+        <button type="button" id="rs-view-prev">Previous photo <kbd>[</kbd></button>
+        <span id="rs-view-pos"></span>
+        <button type="button" id="rs-view-next">Next photo <kbd>]</kbd></button>
+      </span>
+      <button type="button" id="rs-look" hidden>Look around <kbd>L</kbd></button>
+      <label id="rs-zmarks-wrap" hidden><input type="checkbox" id="rs-zmarks-toggle" checked> Show marks <kbd>m</kbd></label>
+    </div>
+    <div class="rs-zoom-cols">
+      <div>
+        <p id="rs-zoom-caption" class="rs-status" hidden></p>
+        <div class="rs-zoom-bar">
+          <fieldset id="rs-zoom-verdicts"><legend id="rs-zoom-legend">Verdict</legend>
+__RS_ZOOM_VERDICTS__
+          </fieldset>
+          <button type="button" id="rs-zoom-next" aria-keyshortcuts="N">Next undecided <kbd>n</kbd></button>
+          <label id="rs-levelgrid-wrap" hidden><input type="checkbox" id="rs-levelgrid-toggle" checked> Level grid lines</label>
+        </div>
+        <p id="rs-zoom-state" class="rs-state"></p>
+        <label for="rs-zoom-note" class="rs-note-label">Note on this card (optional)</label>
+        <textarea id="rs-zoom-note" rows="2"></textarea>
+      </div>
+      <div id="rs-zoom-aside" class="rs-zoom-aside" hidden></div>
+    </div>
+    <details class="rs-panel" style="margin-top:.4rem">
+      <summary>Image adjustments</summary>
+      <p class="rs-adj-state" id="rs-zadj-state"></p>
+      <div class="rs-adj-row"><label for="rs-zadj-shadows">Shadows</label><output id="rs-zadj-shadows-out" for="rs-zadj-shadows" aria-live="off"></output><input type="range" id="rs-zadj-shadows"></div>
+      <div class="rs-adj-row"><label for="rs-zadj-brightness">Brightness</label><output id="rs-zadj-brightness-out" for="rs-zadj-brightness" aria-live="off"></output><input type="range" id="rs-zadj-brightness"></div>
+      <div class="rs-adj-row"><label for="rs-zadj-contrast">Contrast</label><output id="rs-zadj-contrast-out" for="rs-zadj-contrast" aria-live="off"></output><input type="range" id="rs-zadj-contrast"></div>
+      <button type="button" id="rs-zadj-reset">Reset to defaults</button>
+    </details>
+    <span id="rs-zoom-live" class="rs-sr" aria-live="polite"></span>
+  </dialog>
+
+<script>
+__RS_VENDOR_JS__
+</script>
+<script>
+__RS_MODULE_JS__
+</script>
+<script>
+rsMount(__RS_CONFIG__);
+</script>
+</body>
+</html>

@@ -563,6 +563,13 @@ that they match), tag it, and say in the release what a consumer will see change
 
 **Releases.**
 
+* **1.5.0** (#276): adds `review_sheet`, the rating-page builder (`build_card_sheet`, `pano_script`, `items_sha`,
+  `bind_sha`, `newest_export`), moved from sidewalk-auto-labeler's `scripts/review_sheet.py` at `43debb8` with its
+  page template and scripts as package data in `_review_sheet/`; standard library only, and never imported by
+  `__init__`. A page built with it equals, byte for byte, the page the source module built from the same inputs.
+  What a consumer replacing its copy sees change: the import is `sidewalk_panorama_tools.review_sheet`, and the
+  `vendor` command and `main()` are gone. The base dependencies are unchanged, and nothing in `geometry`, `pose`,
+  `torch_geometry`, `store`, `ps_math`, `labels`, `gsv_tiles` or `mono_depth` changed.
 * **1.4.0** (#222 step 3): adds `mono_depth`, the Depth Anything V2 metric wrapper (`DepthEstimator`,
   `fetch_checkpoint`, the three pinned vkitti checkpoints, `vitb` by default) and the `6100 / depth` crop rule
   (`centre_depth_m`, `crop_half_px`, `crop_box`, `resized_dims`, and with OpenCV `centre_crop` and
