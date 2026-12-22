@@ -78,7 +78,9 @@ def test_export_carries_the_rubric_text_and_builder(tmp_path):
                   # every URL attribute, not only src
                   '<a href="data:image/png;base64,AA">ex</a>', '<video poster="data:image/png;base64,AA"></video>',
                   '<object data="data:image/png;base64,AA"></object>', '<table background="data:image/png;base64,AA"></table>',
-                  '<svg><image xlink:href="data:image/png;base64,AA"/></svg>'):
+                  '<svg><image xlink:href="data:image/png;base64,AA"/></svg>', '<img lowsrc="data:image/png;base64,AA" alt="x">',
+                  '<form action="data:text/html,x"></form>', '<button formaction="data:text/html,x">ex</button>',
+                  '<link rel="preload" as="image" imagesrcset="a.jpg 1x, data:image/png;base64,AA 2x">'):
         assert 'reference_sha256' in json.loads(_cfg(sheet(reference_html=html_))['exportFields']['rubric']['text']), html_
     for prose in ('<p>Metadata: taken 2025. No images here.</p>', '<p>Raw data: none</p>', '<a href="ref/data:x.html">ref</a>',
                   # review 2 A1: data: inside a URL's query, and "= data:" in prose

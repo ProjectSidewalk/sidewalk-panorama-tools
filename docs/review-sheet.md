@@ -68,7 +68,9 @@ verdict change, wherever you are.
 
 **Two tabs on one page.** A verdict given in one tab shows in the other. With Hide decided on, a card another tab
 decides hides here too, except the one you are on (it has focus, is open in the zoom view, or is the one Back went
-to): that one shows its new verdict and hides when you move on.
+to). That one is held: it stays shown with its new verdict, also while focus is in the bar, until another card
+becomes current or you press Next undecided. A new or cleared verdict on the card you are on is announced to screen
+readers; nothing else from the other tab is.
 
 **The input lockout.** For 400 ms after a card is shown (`input_lock_ms`), a verdict click or key is ignored, so a
 double-click or a held key cannot rate the next card too. While it is on, the verdict buttons fade and their
@@ -105,9 +107,9 @@ Since 1.5.0 (`export_version: 2`) the export also has, after those and before `m
 - `export_version`: `2`. An export without it is version 1.
 - `rubric`: `{version, sha256, text}`, what the rater was asked. `text` is canonical JSON (sorted keys, compact,
   UTF-8) of the question, the answers (`{value, label, hint?}`), `intro_html`, `reference_title` and
-  `reference_html`; reference examples carrying a `data:` URI (in a URL attribute such as `src`, or a CSS `url()`)
-  are recorded by their sha256 (`reference_sha256`) instead. `sha256` is the full sha256 of `text`, so it can be recomputed from the export
-  alone. `version` is `build_card_sheet`'s optional `rubric_version` (else `null`). The page builds all of it: a
+  `reference_html`; reference examples carrying a `data:` URI (in a URL attribute such as `src`, a `srcset`
+  candidate, or a CSS `url()`) are recorded by their sha256 (`reference_sha256`) instead. `sha256` is the full sha256
+  of `text`, so it can be recomputed from the export alone. `version` is `build_card_sheet`'s optional `rubric_version` (else `null`). The page builds all of it: a
   caller passes nothing new.
 - `bind_sha256_16` (`bind_sha(bind)`, or `null`), `n_items` (the number of cards on the page) and `builder`:
   `{package_version, code_sha256_16}`, one hash over `review_sheet.py` and its three assets, so an export names

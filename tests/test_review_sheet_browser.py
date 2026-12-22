@@ -25,6 +25,7 @@ import re
 import shutil
 import subprocess
 import sys
+import warnings
 
 import pytest
 
@@ -136,7 +137,7 @@ DRIVER = HEAD + r'''    out.boot = time();
 ''' + TAIL
 
 # A second tab's verdicts, in a Chrome run of their own: after the first driver's Esc (its close event can come late
-# under virtual time) or its export (an asynchronous read, while which the virtual clock runs on), these steps flake.
+# under virtual time) or its export (an asynchronous read, during which the virtual clock runs on), these steps flake.
 OTHER_TAB = HEAD + r'''    if (!$('rs-hide').checked) $('rs-hide').click();
     $('open-a').focus();
     await sleep(600);
@@ -161,6 +162,16 @@ OTHER_TAB = HEAD + r'''    if (!$('rs-hide').checked) $('rs-hide').click();
     await sleep(600);
     other('c', 'yes');                                      // the focused card
     out.otherRatesFocused = at();
+    await sleep(0);
+    out.saidOnFocused = $('rs-live').textContent;
+    other('d', 'no');                                       // another card: hides, and nothing is said
+    await sleep(0);
+    out.saidOnOther = $('rs-live').textContent;
+    other('d', null);
+    other('c', null);
+    await sleep(0);
+    out.saidOnCleared = $('rs-live').textContent;
+    other('c', 'yes');
     out.otherVerdictShown = document.querySelectorAll('#card-c button[data-verdict="yes"][aria-pressed="true"]').length;
     key('b');                                               // Back to b, then focus goes to the bar
     $('rs-next').focus();
@@ -172,10 +183,22 @@ OTHER_TAB = HEAD + r'''    if (!$('rs-hide').checked) $('rs-hide').click();
     other('e', 'yes');                                      // e is highlighted but has no focus: hides
     out.otherRatesUnfocused = at();
     other('e', null);
-    $('open-e').click();
+    other('d', null);
+    const zoomed = () => ({vis: vis(), open: $('rs-zoom').open, title: $('rs-zoom-title').textContent});
+    $('open-d').click();
     await sleep(600);
-    other('e', 'yes');                                      // the card open in the zoom view
-    out.otherRatesZoomed = {vis: vis(), open: $('rs-zoom').open, title: $('rs-zoom-title').textContent};
+    other('d', 'yes');                                      // the card open in the zoom view
+    out.otherRatesZoomed = zoomed();
+    await sleep(0);
+    out.saidInZoom = $('rs-zoom-live').textContent;
+    key('ArrowRight');                                      // moving on inside the zoom view: d hides
+    await sleep(600);
+    out.otherZoomStepped = zoomed();
+    key('1');                                               // rates e, the last one: the view stays, its card hides
+    await sleep(600);
+    out.lastRatedZoomed = zoomed();
+    other('a', 'no');                                       // any save from the other tab: e stays hidden
+    out.otherSavesAfterLast = zoomed();
 ''' + TAIL
 
 
@@ -239,7 +262,7 @@ def _drive(tmp_path_factory, driver):
     # A zone with no daylight saving and a positive offset, so the export's tz_offset_min sign is checked in CI too.
     env = dict(os.environ, TZ='Asia/Kolkata')
     # Headless Chrome now and then never exits (about 1 launch in 50 on a busy Mac, whatever the page): one more try,
-    # with a new profile, for that only. A wrong or missing result is never retried.
+    # with a new profile, for that only, and a warning, so a rising rate shows. A wrong or missing result is never retried.
     for attempt in (1, 2):
         try:
             r = subprocess.run(args[:-1] + ['--user-data-dir=' + str(d / ('profile%d' % attempt)), args[-1]],
@@ -248,6 +271,7 @@ def _drive(tmp_path_factory, driver):
         except subprocess.TimeoutExpired:
             if attempt == 2:
                 raise
+            warnings.warn('headless Chrome did not exit in %d s; trying once more' % CHROME_TIMEOUT_S)
     m = re.search(r'<pre id="rs-test-result">RESULT(.*?)END</pre>', r.stdout, re.S)
     assert m, (r.returncode, r.stdout[-2000:], r.stderr[-2000:])
     out = json.loads(html.unescape(m.group(1)))
@@ -308,8 +332,26 @@ def test_another_tabs_verdict_never_hides_the_card_the_rater_is_on(other_tab):
     assert other_tab['otherRatesWhileBack'] == {'vis': ['b', 'e'], 'focus': None}
     assert other_tab['otherMovedOn'] == {'vis': ['e'], 'focus': 'e'}
     assert other_tab['otherRatesUnfocused'] == {'vis': [], 'focus': None}
-    assert other_tab['otherRatesZoomed']['vis'] == ['e'] and other_tab['otherRatesZoomed']['open'] is True
-    assert 'Card e' in other_tab['otherRatesZoomed']['title']
+    zoomed = other_tab['otherRatesZoomed']
+    assert zoomed['vis'] == ['d', 'e'] and zoomed['open'] is True and 'Card d' in zoomed['title']
+    stepped = other_tab['otherZoomStepped']
+    assert stepped['vis'] == ['e'] and stepped['open'] is True and 'Card e' in stepped['title']
+
+
+def test_another_tabs_save_never_shows_a_hidden_card(other_tab):
+    """The last card, rated in the zoom view, hides in the grid while the view stays on it; a save from another tab
+    does not show it again (review 3 N1)."""
+    for step in ('lastRatedZoomed', 'otherSavesAfterLast'):
+        assert other_tab[step]['vis'] == [] and other_tab[step]['open'] is True, step
+        assert 'Card e' in other_tab[step]['title'], step
+
+
+def test_another_tabs_verdict_is_announced_only_for_the_card_the_rater_is_on(other_tab):
+    """A verdict set or cleared in another tab on the current card is announced, in the zoom view's live region when it
+    is open; one on any other card is not (review 3 N3)."""
+    assert other_tab['saidOnFocused'] == other_tab['saidOnOther'] == 'Card c: Yes, set in another tab.'
+    assert other_tab['saidOnCleared'] == 'Card c: verdict cleared in another tab.'
+    assert other_tab['saidInZoom'] == 'Card d: Yes, set in another tab.'
 
 
 def test_a_card_step_in_the_zoom_view_makes_the_new_card_current(run):

@@ -92,9 +92,10 @@ def code_sha256_16():
 _CSS_DATA_URL = re.compile(r'''url\(\s*["']?\s*data:''', re.IGNORECASE)
 
 
-# The attributes whose value is a URL markup loads or links to (srcset is a list, read apart). Any other attribute is
-# text: alt="Data: 2024 capture" is prose (#278 closing check C1).
-_URL_ATTRS = frozenset(('src', 'href', 'xlink:href', 'poster', 'data', 'background'))
+# The attributes whose value is a URL markup loads or links to, and those that list several (image candidates). Any
+# other attribute is text: alt="Data: 2024 capture" is prose (#278 closing check C1).
+_URL_ATTRS = frozenset(('src', 'href', 'xlink:href', 'poster', 'data', 'background', 'lowsrc', 'action', 'formaction'))
+_SRCSET_ATTRS = frozenset(('srcset', 'imagesrcset'))
 
 
 class _DataUriFinder(HTMLParser):
@@ -116,7 +117,7 @@ class _DataUriFinder(HTMLParser):
                 self.found = True
             elif name == 'style' and _CSS_DATA_URL.search(v):
                 self.found = True
-            elif name == 'srcset' and any(c.strip().lower().startswith('data:') for c in v.split(',')):
+            elif name in _SRCSET_ATTRS and any(c.strip().lower().startswith('data:') for c in v.split(',')):
                 self.found = True
 
     def handle_startendtag(self, tag, attrs):

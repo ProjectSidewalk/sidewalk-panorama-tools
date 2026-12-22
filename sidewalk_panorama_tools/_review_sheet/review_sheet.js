@@ -2546,12 +2546,20 @@ function rsMount(cfg) {
     if (e.key !== key) return;
     const s = rsOnStorage(e.newValue, pending, aliases);   // this tab's unsaved changes stay on top
     if (s) {
-      state = s;
-      // A card the other tab decided hides here too, silently, but never the one the rater is on (or Back's, with
-      // focus in the bar): that would drop focus and their place.
+      // The card the rater is on, or the one still held from before (Back's, or an earlier event's) while focus is in
+      // the bar. Hiding it would drop focus and their place, so it is held until another card becomes current. One
+      // already hidden (the last card, rated in the zoom view, which stays on it) stays hidden.
       const on = currentCard();
-      if (hideOn) hidePass(on != null ? on : heldId);
+      const card = on != null ? on : heldId;
+      const verdictOf = () => (card != null && state.cards[card] && state.cards[card].verdict) || null;
+      const was = verdictOf();
+      state = s;
+      if (hideOn) hidePass(hidden.has(card) ? null : card);   // every other card the other tab decided hides, silently
       paintAll();
+      const v = verdictOf();
+      if (v !== was) {
+        announce(`${byId.get(card).label}: ${v ? `${labels[v] || v}, set` : 'verdict cleared'} in another tab.`);
+      }
     }
   });
   window.addEventListener('beforeunload', (e) => {
