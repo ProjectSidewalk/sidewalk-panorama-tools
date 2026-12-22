@@ -586,17 +586,20 @@ records the one case these gates do not cover. Every outcome but `replaced` (and
 `recovered`) leaves the stored bytes untouched,
 and the swap itself goes through the same `.part`-and-rename as a download.
 
-The subtlest of the refusals is `frame_grew`, and it is the reason the tool probes before it fetches. The
-pre-2024 scraper sized its tile grid from the app's `width`/`height`, and before SidewalkWebpage evolution 135
-(2022-03) the app hardcoded 13312×6656 for every pano, so a grid sized from a stored 13312×6656 file can be
-too small for the pano Google holds. Google does not re-serve a pano larger
+The subtlest of the refusals is `frame_grew`, and it is the reason the tool probes before it fetches. Until
+2022-03-22 the scraper's frame for a non-Seattle pano was, apart from two weeks in 2021-03 when it read a
+hand-exported app CSV, never the app's: from 2021-03-19 it was a hardcoded 13312×6656 default, and before that
+the size in Google's XML metadata, or the same default when that read failed
+([the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). Only from 2022-03-22 did it size its
+grid from the app's `width`/`height`. So a grid sized from a stored 13312×6656 file
+can be too small for the pano Google holds. Google does not re-serve a pano larger
 ([#217](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/217)): scrape-time dimensions matched the
 app's later record on 300 of 300 Seattle panos (SidewalkWebpage #4587's store calibration), live dimensions
 drifted 0.0% twice ([census](../reports/2026-08-09-photometa-census.md),
 [decay](../reports/2026-09-06-photometa-decay.md)), and no pano carries two frames
 ([crop-geometry review](../reports/2026-08-10-crop-geometry-review.md)). So the 61 of 62 stored 13312×6656
 files under an app record of 16384×8192 in [the store-coverage study](../reports/2026-08-10-store-coverage.md)
-are most likely hardcoded-frame stitches of 16384×8192 panos. Fetching the stored file's grid for such a pano
+are most likely default-frame stitches of 16384×8192 panos. Fetching the stored file's grid for such a pano
 does not return a smaller version of it — it returns the **top-left 81% of it**, at exactly the stored file's
 dimensions, with no undersized tile and no black anywhere. Nothing downstream could ever see it. Two
 requests, spent before the 512-tile fan-out, rule it out. A probe answered with anything but 200 raises, so the pano counts as a transient failure rather
@@ -728,8 +731,11 @@ as the fresh one, so it roughly doubles peak memory and is meant for a pilot.
 
 Some stored files are **13312×6656 while the pano's recorded frame is 16384×8192**, and Google serves it at
 that size ([#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)). Each is the top-left
-26×13 tiles of the 32×16 zoom-5 grid — 81% of each axis, 66% of the pano's area — and its seam does not close. Before the #74/#181
-frame checks the downloader sized its grid from `/adminapi/panos`, and a stale 13312 there fetched the corner.
+26×13 tiles of the 32×16 zoom-5 grid — 81% of each axis, 66% of the pano's area — and its seam does not
+close. In 2020-21 the downloader sized a non-Seattle pano's grid at 13312×6656: its own hardcoded default from
+2021-03-19, and before that Google's XML metadata or the same default as its fallback (which one, for a given
+file, cannot be told now). That grid fetched the corner
+([the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)).
 A pano's frame does not change ([#217](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/217)),
 so the record is right and the file is wrong. The default mode cannot repair these: it fetches at the stored
 frame and ledgers `frame_grew` for good.
@@ -1070,10 +1076,19 @@ dispatches the unmodified tool over it under a read-rate cap; see
 **It reads, and writes only its own two files.** No panorama is written, moved or deleted. The files are:
 
 - `<storage-dir>/black_bands.csv` (`--ledger`), one row per pano scanned: `pano_id, size, mtime_ns, width,
-  height, bottom_band, right_band, near_bottom_band, near_right_band`, with the depths as fractions of the
-  frame, whatever they are — the `bottom`/`right` pair is exact black, the `near_` pair is luma ≤
-  `EDGE_BAND_NEAR_BLACK_LUMA` (above). Each row is on disk as soon as its verdict lands, so a killed run
-  keeps its progress. A row that does not parse (a torn last row, a repeated header) is skipped, counted on
+  height, bottom_band, right_band, near_bottom_band, near_right_band, seam_mae`, with the depths as fractions
+  of the frame, whatever they are — the `bottom`/`right` pair is exact black, the `near_` pair is luma ≤
+  `EDGE_BAND_NEAR_BLACK_LUMA` (above). `seam_mae` (`common.seam_mae`, from the same decode) is the mean luma
+  difference between the pano's first and last columns at 1/8 scale: a whole 360° pano wraps, so it reads
+  like two neighbouring columns, while a file cut short on the right does not (the #274 13312×6656 corners;
+  [the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). It is recorded, never cut on: no
+  threshold exists until a calibration sets one. A frame with no two sides at 1/8 (8 px wide or narrower) has
+  no seam and is ledgered `nan`, with its bands: whoever reads the column (the seam calibration first) must
+  skip `nan`. A ledger written before the column existed has nine fields
+  and is kept aside as another version's, so the first sweep after the upgrade decodes every pano again (and
+  rewrites the work-list from only what it reached; see the work-list below). The column's name is its
+  definition: a change to `SEAM_COLUMNS` or the reduction must rename it, or old rows read as current under
+  a different measure. Each row is on disk as soon as its verdict lands, so a killed run keeps its progress. A row that does not parse (a torn last row, a repeated header) is skipped, counted on
   stdout, and its pano scanned again (a last row torn without its newline is closed before the next run
   appends, so it costs one row, not two); a ledger whose header is another version's (it starts
   `pano_id,size,mtime_ns` but is not the current layout) is kept aside as `black_bands.csv.stale-N` and a
@@ -1083,7 +1098,11 @@ dispatches the unmodified tool over it under a read-rate cap; see
   every run. It lists the panos whose **exact** band is deeper than `--min-band` (default
   `EDGE_BAND_MAX_FRACTION`), with `pano_id, width, height, bottom_band, right_band, near_bottom_band,
   near_right_band, side`. On a folder whose panos are the provider's own files the work-list lists camera caps:
-  most of juneau-ak's and richmond-va's Mapillary panos are on it (the calibration's D3).
+  most of juneau-ak's and richmond-va's Mapillary panos are on it (the calibration's D3). **It is only as
+  whole as the ledger**: a run that leaves panos unreached writes the bands of the panos ledgered so far and
+  prints `WARNING: N unreached; the work-list is partial`. The first budgeted sweep after a ledger is set
+  aside therefore replaces a complete work-list with a partial one; keep a copy, or let the re-sweep finish,
+  before acting on it.
 
 **Idempotent and resumable.** A pano whose ledger row still matches its size and mtime is not decoded again,
 so a re-run over a finished store costs one `stat` per pano. A pano swapped since then is scanned afresh. A

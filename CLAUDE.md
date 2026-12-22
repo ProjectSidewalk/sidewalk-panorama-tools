@@ -68,8 +68,8 @@ python3 migrate_crop_store.py <crop-dir> --city <city_id> [--dry-run]
 # a swap, and deletes it if that refresh fails (#122).
 python3 downscale_panos.py <storage-dir> [--dry-run] [--max-runtime MINUTES] [--max-width PX] [--min-width PX]
 
-# Edge black bands (#179): ledger every stored pano's bottom/right exact-black band depth and write a work-list of
-# the deep ones (refetch_panos --worklist reads it). Reads only; idempotent, resumable. --min-band 0 = calibration.
+# Edge black bands (#179): ledger each pano's bottom/right exact-black band depth and seam_mae, and write a
+# work-list of the deep ones (refetch_panos --worklist reads it). Reads only; idempotent, resumable. --min-band 0 = calibration.
 python3 scan_black_bands.py <storage-dir> [--max-runtime MINUTES] [--min-band FRACTION] [--ledger CSV] [--worklist CSV]
 
 # One-off repair pass for fover-era panos (#73). Never backfills, never downgrades; see docs/ops.md
@@ -152,7 +152,7 @@ The per-module detail lives in the rules files named in "Guidance layout"; the s
 
 **log_analyzer/analyze.py** - ops monitoring: pulls each city's `log.csv` off the store, applies the per-city rules, reports the depth backfill, and cross-checks `cities.csv` against the live roster with its own copy of the roster code. Rules: `.claude/rules/log-analyzer.md`.
 
-**Repair and migration passes** - `refetch_panos.py` (gated re-fetch, `--recover-truncated` #274; no `fover` pass), `downscale_panos.py` (the display-copy sweep; the feature is switched off and this is its only creator), `scan_black_bands.py` (read-only: ledgers every pano's edge black-band depth and lists the deep ones, #179), `verify_store.py` (#239), `migrate_depth_artifacts.py` (pre-v2 artifacts into v2 order) and `migrate_crop_store.py` (a pre-#159 flat crop store into `<crop-dir>/<city>/`). Rules: `.claude/rules/store-repair.md` for the first four, `.claude/rules/depth.md` and `.claude/rules/cropper.md` for the migrators.
+**Repair and migration passes** - `refetch_panos.py` (gated re-fetch, `--recover-truncated` #274; no `fover` pass), `downscale_panos.py` (the display-copy sweep; the feature is switched off and this is its only creator), `scan_black_bands.py` (read-only: ledgers each pano's edge bands and `seam_mae`, and lists the deep ones, #179), `verify_store.py` (#239), `migrate_depth_artifacts.py` (pre-v2 artifacts into v2 order) and `migrate_crop_store.py` (a pre-#159 flat crop store into `<crop-dir>/<city>/`). Rules: `.claude/rules/store-repair.md` for the first four, `.claude/rules/depth.md` and `.claude/rules/cropper.md` for the migrators.
 
 ## Storage layout
 
