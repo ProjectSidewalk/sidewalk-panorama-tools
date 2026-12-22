@@ -10,6 +10,7 @@ what the page stored and exported. It checks the wiring that the pure-function t
 * the 15 s tick saves timing with no other event;
 * Back to last rated is enabled once a card is rated, shows the card it reaches, and hides it again on moving on;
 * the lockout cue marks every verdict button while a press is dropped, and clears;
+* the clock stops past the idle limit and an input starts it again; Back in the zoom view stays in the zoom view;
 * the export carries `timing` and the version-2 fields.
 
 Chrome runs with virtual time (``--virtual-time-budget``), so the page's timers run in about a second of real time.
@@ -53,8 +54,12 @@ DRIVER = r'''
     await sleep(600);                                       // past the input lockout
     out.afterFocus = time();
     window.RS_TEST.writes.length = 0;
-    const locked = () => [...document.querySelectorAll('button[data-verdict]')]
-      .filter((b) => b.classList.contains('rs-locked') && b.getAttribute('aria-disabled') === 'true').length;
+    // the class and aria-disabled counted apart, so a page that clears one and not the other fails (review 2)
+    const locked = () => {
+      const bs = [...document.querySelectorAll('button[data-verdict]')];
+      return {cls: bs.filter((b) => b.classList.contains('rs-locked')).length,
+              aria: bs.filter((b) => b.getAttribute('aria-disabled') === 'true').length};
+    };
     out.lockedBefore = locked();
     key('1');                                               // rates a, moves to b
     out.rateWrites = window.RS_TEST.writes.slice();
@@ -88,6 +93,10 @@ DRIVER = r'''
     key('ArrowRight');
     await sleep(600);
     out.afterStep = time();
+    key('b');                                               // Back inside the zoom view: opens the card there
+    await sleep(600);
+    out.zoomOpenOnBack = $('rs-zoom').open;
+    out.zoomTitleOnBack = $('rs-zoom-title').textContent;
     key('Escape');
     await sleep(100);
     // the tick: an input, then 31 s with no other event (two ticks; idle is 60 s)
@@ -95,9 +104,19 @@ DRIVER = r'''
     out.beforeTick = time();
     await sleep(31000);
     out.afterTick = time();
+    // the input listeners: idle past the 60 s limit and the count stops; a key starts it again (review 2)
+    await sleep(70000);
+    out.idleA = time();
+    await sleep(20000);
+    out.idleB = time();
+    key('Shift');
+    await sleep(31000);
+    out.afterInput = time();
+    // the export, caught before any download: no blob URL is made and the link is never followed
     let blob = null;
-    const create = URL.createObjectURL.bind(URL);
-    URL.createObjectURL = (b) => { blob = b; return create(b); };
+    URL.createObjectURL = (b) => { blob = b; return 'blob:rs-test'; };
+    URL.revokeObjectURL = () => {};
+    HTMLAnchorElement.prototype.click = function () { out.downloadName = this.download; };
     $('rs-export').click();
     await sleep(50);
     out.export = blob ? JSON.parse(await blob.text()) : null;
@@ -160,11 +179,16 @@ def run(tmp_path_factory):
     d = tmp_path_factory.mktemp('browser')
     page = d / 'page.html'
     page.write_text(_page(), encoding='utf-8')
+    # Reduced motion and a window taller than the page: nothing scrolls, smoothly or late, so no stray scroll event
+    # (an input to the timing clock) lands in the idle window.
     args = [chrome, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
-            '--user-data-dir=' + str(d / 'profile'), '--virtual-time-budget=90000', '--dump-dom', page.as_uri()]
-    if sys.platform.startswith('linux'):
+            '--force-prefers-reduced-motion', '--window-size=1280,8000',
+            '--user-data-dir=' + str(d / 'profile'), '--virtual-time-budget=240000', '--dump-dom', page.as_uri()]
+    if sys.platform.startswith('linux') and os.environ.get('CI'):
         args.insert(1, '--no-sandbox')    # unprivileged user namespaces are restricted on ubuntu-24.04 runners
-    r = subprocess.run(args, capture_output=True, text=True, timeout=120)
+    # A zone with no daylight saving and a positive offset, so the export's tz_offset_min sign is checked in CI too.
+    env = dict(os.environ, TZ='Asia/Kolkata')
+    r = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', timeout=180, env=env)
     m = re.search(r'<pre id="rs-test-result">RESULT(.*?)END</pre>', r.stdout, re.S)
     assert m, (r.returncode, r.stdout[-2000:], r.stderr[-2000:])
     out = json.loads(html.unescape(m.group(1)))
@@ -216,9 +240,24 @@ def test_a_card_step_in_the_zoom_view_makes_the_new_card_current(run):
 def test_the_lockout_cue_marks_every_verdict_button_then_clears(run):
     """Moving to the next card starts the input lockout: every verdict button has the class and aria-disabled, a
     press inside it is dropped (b stays undecided), and after it no button is marked."""
-    assert run['lockedBefore'] == 0 and run['buttons'] == 18          # five cards and the zoom view, three answers each
-    assert run['lockedAfterRating'] == 18 and run['lockedAfterLockout'] == 0
+    none, every = {'cls': 0, 'aria': 0}, {'cls': 18, 'aria': 18}
+    assert run['buttons'] == 18                                      # five cards and the zoom view, three answers each
+    assert run['lockedBefore'] == none and run['lockedAfterRating'] == every and run['lockedAfterLockout'] == none
     assert set(run['verdictsInLockout']['cards']) == {'a'}
+
+
+def test_back_in_the_zoom_view_opens_the_card_there(run):
+    """Back pressed in the zoom view (on d, undecided) opens the card rated last (b) in the zoom view, not in the
+    grid behind it."""
+    assert run['zoomOpenOnBack'] is True and 'Card b' in run['zoomTitleOnBack']
+
+
+def test_the_input_listeners_restart_the_clock_after_idle(run):
+    """Past the 60 s idle limit the stored active time stops growing; one key press starts it again (the
+    capture-phase input listeners), and the next tick saves at least 15 s more."""
+    total = lambda t: sum(s['active_ms'] for s in t['sittings'] if not s.get('carried'))   # noqa: E731
+    assert total(run['idleB']) == total(run['idleA'])
+    assert total(run['afterInput']) >= total(run['idleB']) + 15000
 
 
 def test_the_tick_saves_timing_with_no_other_event(run):
@@ -235,3 +274,9 @@ def test_the_export_carries_timing_and_the_version_2_fields(run):
     assert e['export_version'] == 2 and e['n_items'] == 5 and e['bind_sha256_16'] == rs.bind_sha(BIND)
     assert e['timing']['sittings'][0]['carried'] is True
     assert e['verdicts'] == {'a': 'yes', 'b': 'no'}
+    # rate() records each card's first verdict time in the timing, equal to the verdict's own (review 2)
+    assert e['timing']['cards_rated'] == 2
+    for c in ('a', 'b'):
+        assert e['timing']['cards'][c]['first_rated_at'] == e['cards'][c]['rated_at']
+    assert e['timing']['tz_offset_min'] == 330                    # the page ran with TZ=Asia/Kolkata (UTC+5:30)
+    assert run['downloadName'].endswith('.json')
