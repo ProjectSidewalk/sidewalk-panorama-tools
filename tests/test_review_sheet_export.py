@@ -70,9 +70,16 @@ def test_export_carries_the_rubric_text_and_builder(tmp_path):
     # only a data: URI counts, as an attribute value or a CSS url(), in any case; prose that says "data:" does not
     # (review 1 S1: a substring match swapped "Metadata: ..." for its hash)
     for html_ in ('<p>Ex <img alt="x" src = \'DATA:image/png;base64,AA\'></p>', '<div style="background: url( data:image/png;base64,AA)"></div>',
-                  '<img srcset=data:image/png;base64,AA alt="x">'):
+                  '<img srcset=data:image/png;base64,AA alt="x">',
+                  # review 2 (second review, finding 2): a later srcset candidate, an entity-quoted url(), a <style>
+                  '<img srcset="a.jpg 1x, data:image/png;base64,AA 2x" alt="x">',
+                  '<div style="background:url(&quot;data:image/png;base64,AA&quot;)"></div>',
+                  '<style>.x { background: url(data:image/png;base64,AA) }</style><p class="x">ex</p>'):
         assert 'reference_sha256' in json.loads(_cfg(sheet(reference_html=html_))['exportFields']['rubric']['text']), html_
-    for prose in ('<p>Metadata: taken 2025. No images here.</p>', '<p>Raw data: none</p>', '<a href="ref/data:x.html">ref</a>'):
+    for prose in ('<p>Metadata: taken 2025. No images here.</p>', '<p>Raw data: none</p>', '<a href="ref/data:x.html">ref</a>',
+                  # review 2 A1: data: inside a URL's query, and "= data:" in prose
+                  '<a href="https://example.com/view?type=data:foo">ref</a>', '<p>Set mode = data: see notes</p>',
+                  '<p>In CSS, url(data:...) inlines an image.</p>'):
         t = json.loads(_cfg(sheet(reference_html=prose))['exportFields']['rubric']['text'])
         assert t.get('reference_html') == prose and 'reference_sha256' not in t, prose
     t3 = json.loads(_cfg(sheet())['exportFields']['rubric']['text'])

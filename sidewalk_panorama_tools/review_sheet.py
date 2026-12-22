@@ -33,6 +33,7 @@ import hashlib
 import html
 import json
 import re
+from html.parser import HTMLParser
 from importlib import resources
 from pathlib import Path
 
@@ -88,9 +89,51 @@ def code_sha256_16():
     return _code_sha(_builder_files())
 
 
-# A data: URI where markup can load one: an attribute's value (quoted or not), or a CSS url(). Not the bare
-# text "data:", which prose has ("Metadata: ...") and must keep its wording in the rubric (review 1 S1).
-_DATA_URI = re.compile(r'''(?:[\w:-]+\s*=\s*["']?|url\(\s*["']?)\s*data:''', re.IGNORECASE)
+_CSS_DATA_URL = re.compile(r'''url\(\s*["']?\s*data:''', re.IGNORECASE)
+
+
+class _DataUriFinder(HTMLParser):
+    """Finds a data: URI where markup loads one: an attribute value that is one (or, in srcset, a candidate that
+    is), or a CSS url(data:...) in a style attribute or a <style> element. Attribute values arrive with entities
+    decoded, so url(&quot;data:...&quot;) counts. Text, and data: anywhere else in a value (a URL's query), does
+    not: prose keeps its wording in the rubric (#278 review 1 S1, review 2 A1)."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.found = False
+        self._in_style = False
+
+    def handle_starttag(self, tag, attrs):
+        self._in_style = tag == 'style'
+        for name, value in attrs:
+            v = (value or '').strip()
+            if v.lower().startswith('data:') or (name == 'style' and _CSS_DATA_URL.search(v)):
+                self.found = True
+            elif name == 'srcset' and any(c.strip().lower().startswith('data:') for c in v.split(',')):
+                self.found = True
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        self._in_style = False
+
+    def handle_endtag(self, tag):
+        self._in_style = False
+
+    def handle_data(self, data):
+        if self._in_style and _CSS_DATA_URL.search(data):
+            self.found = True
+
+
+def _has_data_uri(markup):
+    """Whether markup loads a data: URI (_DataUriFinder).
+
+        >>> _has_data_uri('<img src="data:image/png;base64,AA" alt="x">'), _has_data_uri('<p>Metadata: none</p>')
+        (True, False)
+    """
+    f = _DataUriFinder()
+    f.feed(markup)
+    f.close()
+    return f.found
 
 
 def _rubric(question, verdicts, hints, intro_html, reference_title, reference_html, version):
@@ -107,7 +150,7 @@ def _rubric(question, verdicts, hints, intro_html, reference_title, reference_ht
         vs.append(d)
     body = {'question': str(question), 'verdicts': vs, 'intro_html': str(intro_html),
             'reference_title': str(reference_title)}
-    if reference_html is not None and _DATA_URI.search(str(reference_html)):
+    if reference_html is not None and _has_data_uri(str(reference_html)):
         body['reference_sha256'] = hashlib.sha256(str(reference_html).encode('utf-8')).hexdigest()
     else:
         body['reference_html'] = None if reference_html is None else str(reference_html)
