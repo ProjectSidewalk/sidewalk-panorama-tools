@@ -13,8 +13,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sidewalk-panorama-tools"
-version = "1.4.0"
-description = "Project Sidewalk panorama geometry: perspective views of a label from an equirectangular pano, with rig-tilt correction; the pano store layout, the front end's click math, label vote arithmetic, the GSV tile fetcher ([gsv] extra); Depth Anything V2 metric depth and the depth-sized crop rule ([depth] extra)."
+version = "1.5.0"
+description = "Project Sidewalk panorama geometry: perspective views of a label from an equirectangular pano, with rig-tilt correction; the pano store layout, the front end's click math, label vote arithmetic, the GSV tile fetcher ([gsv] extra); Depth Anything V2 metric depth and the depth-sized crop rule ([depth] extra); the review-sheet page builder for ground-truth rating."
 readme = "docs/geometry.md"
 requires-python = ">=3.9"
 # Since 1.4.0 the wheel also carries upstream Depth Anything V2's model code, vendored verbatim in
@@ -53,6 +53,13 @@ packages = [
     "sidewalk_panorama_tools._vendor.depth_anything_v2.util",
 ]
 py-modules = ["pano_pose"]
+
+# The review-sheet page builder's assets (1.5.0, #276): the page template and the two scripts it inlines, data
+# beside review_sheet.py (no __init__.py), read with importlib.resources. Globs do not cross a "/", so the vendor
+# subfolder has its own; tests/test_review_sheet_package.py fails an asset no glob matches, and the CI wheel step
+# builds the golden pages from the installed wheel.
+[tool.setuptools.package-data]
+sidewalk_panorama_tools = ["_review_sheet/*.js", "_review_sheet/*.html", "_review_sheet/vendor/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
