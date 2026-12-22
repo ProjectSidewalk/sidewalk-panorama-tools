@@ -516,12 +516,13 @@ function rsBack(state, order, fromId) {
 }
 
 /**
- * The hidden cards while Back to last rated shows a card: the hide pass, less that card. The next Back, or the
- * rater moving on (a hide pass, or another card becoming current), hides it again.
+ * The hidden cards while one decided card is held shown: the hide pass, less that card. It is the card Back to
+ * last rated went to, or the rater's current card when another tab decides it. The next Back, or the rater moving
+ * on (a hide pass, or another card becoming current), hides it again.
  * @param {object} state
  * @param {string[]} order
  * @param {boolean} hideOn
- * @param {string} id - The card Back moved to.
+ * @param {string} id - The card held shown.
  * @returns {string[]}
  */
 function rsBackHidden(state, order, hideOn, id) {
@@ -1781,15 +1782,16 @@ function rsMount(cfg) {
   document.addEventListener('visibilitychange', () => time((t) => t.visibility()));
   window.addEventListener('pagehide', () => time((t) => t.pagehide()));
   setInterval(() => time((t) => t.tick()), RS_TIME_TICK_MS);
-  /** The current card for timing: the zoom view's card, else the grid card holding focus (if shown), else none. */
+  /** The card the rater is on: the zoom view's card, else the grid card holding focus (if shown), else null. */
+  function currentCard() {
+    if (dialog.open) return zoomId;
+    const ae = document.activeElement;
+    const el = ae && ae.closest ? ae.closest('.rs-card') : null;
+    return el && !el.hidden ? el.dataset.id : null;
+  }
+  /** Tells the timing which card is current. */
   function timeCurrent() {
-    let id = null;
-    if (dialog.open) id = zoomId;
-    else {
-      const ae = document.activeElement;
-      const el = ae && ae.closest ? ae.closest('.rs-card') : null;
-      id = el && !el.hidden ? el.dataset.id : null;
-    }
+    const id = currentCard();
     time((t) => t.current(id));
   }
   window.addEventListener('focusin', timeCurrent, true);
@@ -1962,8 +1964,13 @@ function rsMount(cfg) {
     if (id != null) $('card-' + id).classList.add('rs-active');
   }
 
-  function hidePass() {
-    hidden = new Set(rsHidePass(state, order, hideOn));
+  // A decided card held shown with Hide decided on (Back went to it, or another tab decided it while the rater was
+  // on it), until the rater moves on.
+  let heldId = null;
+  /** Hides every decided card (with Hide decided on) but keep, if given, which stays shown until the rater moves on. */
+  function hidePass(keep) {
+    heldId = keep != null && rsDecided(state, keep) ? keep : null;
+    hidden = new Set(rsBackHidden(state, order, hideOn, heldId));
     order.forEach((id) => { $('card-' + id).hidden = hidden.has(id); });
     if (active != null && hidden.has(active)) setActive(null);
   }
@@ -2015,13 +2022,11 @@ function rsMount(cfg) {
     });
   }
 
-  // Back to last rated: the card it showed, hidden again (with Hide decided on) once the rater moves on.
-  let backId = null;
-  /** Another card is now current: the card Back showed goes back under the hide pass. */
-  function leaveBack(id) {
-    if (backId == null || id === backId) return;
-    const was = backId;
-    backId = null;
+  /** Another card is now current: the held card goes back under the hide pass. */
+  function leaveHeld(id) {
+    if (heldId == null || id === heldId) return;
+    const was = heldId;
+    heldId = null;
     if (hideOn && rsDecided(state, was)) {
       hidden.add(was);
       $('card-' + was).hidden = true;
@@ -2034,9 +2039,7 @@ function rsMount(cfg) {
       announce('No earlier rated card.');
       return;
     }
-    hidden = new Set(rsBackHidden(state, order, hideOn, id));
-    order.forEach((x) => { $('card-' + x).hidden = hidden.has(x); });
-    backId = id;
+    hidePass(id);
     announce(`Back to ${byId.get(id).label}: ${rsView(state, byId.get(id), 'card', cfg).stateText}.`);
     if (dialog.open) openZoom(id);
     else focusCard(id);
@@ -2066,7 +2069,7 @@ function rsMount(cfg) {
   for (const id of order) {
     const el = $('card-' + id);
     el.addEventListener('focusin', () => {
-      leaveBack(id);
+      leaveHeld(id);
       setActive(id);
     });
     // A click that leaves focus outside the card (its heading, or Safari, which does not focus a
@@ -2294,7 +2297,7 @@ function rsMount(cfg) {
     gen += 1;
     destroyViewer();
     lookPhase = 'photo';
-    leaveBack(id);
+    leaveHeld(id);
     zoomId = id;
     setActive(id);
     const views = card.views || null;
@@ -2544,7 +2547,10 @@ function rsMount(cfg) {
     const s = rsOnStorage(e.newValue, pending, aliases);   // this tab's unsaved changes stay on top
     if (s) {
       state = s;
-      if (hideOn) hidePass();   // a card the other tab decided hides here too, silently
+      // A card the other tab decided hides here too, silently, but never the one the rater is on (or Back's, with
+      // focus in the bar): that would drop focus and their place.
+      const on = currentCard();
+      if (hideOn) hidePass(on != null ? on : heldId);
       paintAll();
     }
   });

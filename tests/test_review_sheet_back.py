@@ -74,9 +74,9 @@ assert.deepEqual(rs.rsBackHidden(s, order, false, 'e'), []);
     mount = _mount()
     back = mount[mount.index('function doBack('):]
     back = back[:back.index('\n  }\n')]
-    assert 'rsBackHidden(' in back
-    # moving on to another card hides the one Back showed (leaveBack), in the grid and in the zoom view
-    assert mount.count('leaveBack(') >= 3
+    assert 'hidePass(id)' in back and 'rsBackHidden(' in mount
+    # moving on to another card hides the one Back showed (leaveHeld), in the grid and in the zoom view
+    assert mount.count('leaveHeld(') >= 3
 
 
 def test_back_leaves_the_undo_stack_alone():

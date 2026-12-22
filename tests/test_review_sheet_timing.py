@@ -401,11 +401,12 @@ def test_input_listeners_use_capture():
 
 def test_storage_event_rehides_decided_cards():
     """Another tab's rating repaints this tab; with Hide decided on, the hide pass runs first, so a card the
-    other tab decided hides here too (silently: no announcement)."""
+    other tab decided hides here too (silently: no announcement), but not the card the rater is on, or the one
+    Back holds (test_review_sheet_browser.py drives this)."""
     mount = _mount()
     handler = mount[mount.index("window.addEventListener('storage', (e) => {"):]
     handler = handler[:handler.index('\n  });\n')]
-    assert re.search(r'state = s;\n\s*if \(hideOn\) hidePass\(\);[^\n]*\n\s*paintAll\(\);', handler), handler
+    assert re.search(r'state = s;\n.*if \(hideOn\) hidePass\(on != null \? on : heldId\);\n\s*paintAll\(\);', handler, re.S), handler
     assert 'announce(' not in handler
 
 

@@ -11,7 +11,8 @@ what the page stored and exported. It checks the wiring that the pure-function t
 * Back to last rated is enabled once a card is rated, shows the card it reaches, and hides it again on moving on;
 * the lockout cue marks every verdict button while a press is dropped, and clears;
 * the clock stops past the idle limit and an input starts it again; Back in the zoom view stays in the zoom view;
-* the export carries `timing` and the version-2 fields.
+* the export carries `timing` and the version-2 fields;
+* a card another tab decides hides here, but not the card the rater is on, which hides once they move on.
 
 Chrome runs with virtual time (``--virtual-time-budget``), so the page's timers run in about a second of real time.
 Without Chrome the test skips locally and fails under CI: the GitHub ubuntu-24.04 image ships Google Chrome, so
@@ -32,10 +33,12 @@ from sidewalk_panorama_tools import review_sheet as rs
 SHEET = 'browser_check'
 BIND = 'rater=rater1'
 CARDS = ['a', 'b', 'c', 'd', 'e']
+CHROME_TIMEOUT_S = 60      # a run takes about 2 s
 EARLIER = 'reviewsheet-time:%s:00000000000000ee' % SHEET     # an earlier build's timing key, same sheet and bind
 CARRIED_START = '2026-01-01T00:00:00.000Z'
 
-DRIVER = r'''
+# A driver is HEAD + its steps + TAIL: the steps fill `out`, which the page prints for the test to read.
+HEAD = r'''
 <pre id="rs-test-result">PENDING</pre>
 <script>
 (async () => {
@@ -47,7 +50,17 @@ DRIVER = r'''
   const vis = () => [...document.querySelectorAll('.rs-card')].filter((c) => !c.hidden).map((c) => c.dataset.id);
   const time = () => JSON.parse(localStorage.getItem(window.RS_TEST.timeKey));
   try {
-    out.boot = time();
+'''
+
+TAIL = r'''  } catch (e) {
+    out.error = String(e && e.stack || e);
+  }
+  $('rs-test-result').textContent = 'RESULT' + JSON.stringify(out) + 'END';
+})();
+</script>
+'''
+
+DRIVER = HEAD + r'''    out.boot = time();
     out.backDisabledAtStart = $('rs-back').disabled;
     if (!$('rs-hide').checked) $('rs-hide').click();
     $('open-a').focus();
@@ -120,13 +133,50 @@ DRIVER = r'''
     $('rs-export').click();
     await sleep(50);
     out.export = blob ? JSON.parse(await blob.text()) : null;
-  } catch (e) {
-    out.error = String(e && e.stack || e);
-  }
-  $('rs-test-result').textContent = 'RESULT' + JSON.stringify(out) + 'END';
-})();
-</script>
-'''
+''' + TAIL
+
+# A second tab's verdicts, in a Chrome run of their own: after the first driver's Esc (its close event can come late
+# under virtual time) or its export (an asynchronous read, while which the virtual clock runs on), these steps flake.
+OTHER_TAB = HEAD + r'''    if (!$('rs-hide').checked) $('rs-hide').click();
+    $('open-a').focus();
+    await sleep(600);
+    key('1');                                               // rates a, moves to b
+    await sleep(600);
+    key('2');                                               // rates b, moves to c
+    await sleep(600);
+    // another tab changes a card: what that tab stored, and the storage event the browser sends this one
+    const other = (id, verdict) => {
+      const k = window.RS_TEST.verdictKey;
+      const s = JSON.parse(localStorage.getItem(k));
+      s.cards[id] = Object.assign({}, s.cards[id], {verdict, rated_at: verdict ? new Date().toISOString() : null});
+      const v = JSON.stringify(s);
+      localStorage.setItem(k, v);
+      window.dispatchEvent(new StorageEvent('storage', {key: k, newValue: v}));
+    };
+    const at = () => {
+      const c = document.activeElement && document.activeElement.closest('.rs-card');
+      return {vis: vis(), focus: c ? c.dataset.id : null};
+    };
+    $('open-c').focus();
+    await sleep(600);
+    other('c', 'yes');                                      // the focused card
+    out.otherRatesFocused = at();
+    out.otherVerdictShown = document.querySelectorAll('#card-c button[data-verdict="yes"][aria-pressed="true"]').length;
+    key('b');                                               // Back to b, then focus goes to the bar
+    $('rs-next').focus();
+    other('d', 'yes');                                      // b stays (Back holds it), d hides
+    out.otherRatesWhileBack = at();
+    $('open-e').focus();                                    // moving on: b hides
+    out.otherMovedOn = at();
+    $('rs-next').focus();
+    other('e', 'yes');                                      // e is highlighted but has no focus: hides
+    out.otherRatesUnfocused = at();
+    other('e', null);
+    $('open-e').click();
+    await sleep(600);
+    other('e', 'yes');                                      // the card open in the zoom view
+    out.otherRatesZoomed = {vis: vis(), open: $('rs-zoom').open, title: $('rs-zoom-title').textContent};
+''' + TAIL
 
 
 def _chrome():
@@ -142,8 +192,8 @@ def _chrome():
     return mac if os.path.exists(mac) else None
 
 
-def _page():
-    """A five-card page, its storage seeded before rsMount runs, with the driver appended."""
+def _page(driver):
+    """A five-card page, its storage seeded before rsMount runs, with driver appended."""
     page = rs.build_card_sheet(sheet=SHEET, title='Browser check', intro_html='<p>Rubric</p>', question='Is it level?',
                                verdicts=[('yes', 'Yes'), ('no', 'No'), ('cant_tell', "Can't tell")], bind=BIND,
                                cards=[{'id': c, 'label': 'Card ' + c, 'img': 'img/%s.png' % c, 'alt': 'photo ' + c}
@@ -166,11 +216,11 @@ Storage.prototype.setItem = function (k, v) {{ window.RS_TEST.writes.push(k); re
 <script>
 rsMount('''
     assert page.count('<script>\nrsMount(') == 1
-    return page.replace('<script>\nrsMount(', seed, 1).replace('</body>', DRIVER + '</body>', 1)
+    return page.replace('<script>\nrsMount(', seed, 1).replace('</body>', driver + '</body>', 1)
 
 
-@pytest.fixture(scope='module')
-def run(tmp_path_factory):
+def _drive(tmp_path_factory, driver):
+    """What driver put in `out`, from one headless Chrome run of the page."""
     chrome = _chrome()
     if chrome is None:
         if os.environ.get('CI'):
@@ -178,22 +228,41 @@ def run(tmp_path_factory):
         pytest.skip('Chrome not installed')
     d = tmp_path_factory.mktemp('browser')
     page = d / 'page.html'
-    page.write_text(_page(), encoding='utf-8')
+    page.write_text(_page(driver), encoding='utf-8')
     # Reduced motion and a window taller than the page: nothing scrolls, smoothly or late, so no stray scroll event
     # (an input to the timing clock) lands in the idle window.
     args = [chrome, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
             '--force-prefers-reduced-motion', '--window-size=1280,8000',
-            '--user-data-dir=' + str(d / 'profile'), '--virtual-time-budget=240000', '--dump-dom', page.as_uri()]
+            '--virtual-time-budget=240000', '--dump-dom', page.as_uri()]
     if sys.platform.startswith('linux') and os.environ.get('CI'):
         args.insert(1, '--no-sandbox')    # unprivileged user namespaces are restricted on ubuntu-24.04 runners
     # A zone with no daylight saving and a positive offset, so the export's tz_offset_min sign is checked in CI too.
     env = dict(os.environ, TZ='Asia/Kolkata')
-    r = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', timeout=180, env=env)
+    # Headless Chrome now and then never exits (about 1 launch in 50 on a busy Mac, whatever the page): one more try,
+    # with a new profile, for that only. A wrong or missing result is never retried.
+    for attempt in (1, 2):
+        try:
+            r = subprocess.run(args[:-1] + ['--user-data-dir=' + str(d / ('profile%d' % attempt)), args[-1]],
+                               capture_output=True, text=True, encoding='utf-8', timeout=CHROME_TIMEOUT_S, env=env)
+            break
+        except subprocess.TimeoutExpired:
+            if attempt == 2:
+                raise
     m = re.search(r'<pre id="rs-test-result">RESULT(.*?)END</pre>', r.stdout, re.S)
     assert m, (r.returncode, r.stdout[-2000:], r.stderr[-2000:])
     out = json.loads(html.unescape(m.group(1)))
     assert 'error' not in out, out['error']
     return out
+
+
+@pytest.fixture(scope='module')
+def run(tmp_path_factory):
+    return _drive(tmp_path_factory, DRIVER)
+
+
+@pytest.fixture(scope='module')
+def other_tab(tmp_path_factory):
+    return _drive(tmp_path_factory, OTHER_TAB)
 
 
 def test_timing_carries_even_when_the_verdict_key_exists(run):
@@ -228,6 +297,19 @@ def test_back_is_enabled_shows_the_card_and_hides_it_again(run):
     assert run['visAfterFocusMove'] == ['c', 'd', 'e']
     assert run['visOnBackAgain'] == ['b', 'c', 'd', 'e']
     assert run['visAfterNext'] == ['c', 'd', 'e']
+
+
+def test_another_tabs_verdict_never_hides_the_card_the_rater_is_on(other_tab):
+    """With Hide decided on, a card another tab decides stays shown here, with its verdict and its focus, while the
+    rater is on it (focused, open in the zoom view, or shown by Back with focus in the bar) and hides when they move
+    on; any other card hides at once, a highlighted one without focus included."""
+    assert other_tab['otherRatesFocused'] == {'vis': ['c', 'd', 'e'], 'focus': 'c'}
+    assert other_tab['otherVerdictShown'] == 1
+    assert other_tab['otherRatesWhileBack'] == {'vis': ['b', 'e'], 'focus': None}
+    assert other_tab['otherMovedOn'] == {'vis': ['e'], 'focus': 'e'}
+    assert other_tab['otherRatesUnfocused'] == {'vis': [], 'focus': None}
+    assert other_tab['otherRatesZoomed']['vis'] == ['e'] and other_tab['otherRatesZoomed']['open'] is True
+    assert 'Card e' in other_tab['otherRatesZoomed']['title']
 
 
 def test_a_card_step_in_the_zoom_view_makes_the_new_card_current(run):

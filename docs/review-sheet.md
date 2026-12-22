@@ -66,6 +66,10 @@ on a sheet that loads it on demand. Keys never act in a text field, on a key rep
 shown while it is current and hidden again when you move on. It changes nothing: Undo still undoes the last
 verdict change, wherever you are.
 
+**Two tabs on one page.** A verdict given in one tab shows in the other. With Hide decided on, a card another tab
+decides hides here too, except the one you are on (it has focus, is open in the zoom view, or is the one Back went
+to): that one shows its new verdict and hides when you move on.
+
 **The input lockout.** For 400 ms after a card is shown (`input_lock_ms`), a verdict click or key is ignored, so a
 double-click or a held key cannot rate the next card too. While it is on, the verdict buttons fade and their
 border turns dashed, and they carry `aria-disabled="true"`; nothing is announced.
