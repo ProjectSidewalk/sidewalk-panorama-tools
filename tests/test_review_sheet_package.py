@@ -2,8 +2,8 @@
 
 Three checks, each closing a way the move could go wrong without any other test noticing:
 
-* the shipped assets are the source commit's files (their git blob ids, pinned here as literals, so a fixture
-  rebuilt from the moved files cannot confirm itself);
+* the asset still shipped unchanged, the vendored script, is the source commit's file (its git blob id, pinned here
+  as a literal, so a fixture rebuilt from the moved files cannot confirm itself);
 * a page built here equals, byte for byte, the page the source module built from the same inputs
   (tests/fixtures/review_sheet/golden/, made by make_golden.py from the source repo's own files), everywhere
   but the module's own script, which has changed since (golden_compare.py: template, cards, the vendored script,

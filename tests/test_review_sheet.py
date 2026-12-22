@@ -2,8 +2,9 @@
 _review_sheet/review_sheet.js and page template, plus the vendored Project Sidewalk image-adjustment
 class. Moved from sidewalk-auto-labeler at 43debb8 (#276); issue numbers below are that repo's.
 
-The JS tests run the module's pure functions under node; there is no DOM stub and no
-browser harness. Without node they skip locally and fail under CI.
+The JS tests run the module's pure functions under node; there is no DOM stub (the page's
+wiring is driven in headless Chrome by test_review_sheet_browser.py). Without node they
+skip locally and fail under CI.
 """
 import hashlib
 import json

@@ -101,8 +101,8 @@ Since 1.5.0 (`export_version: 2`) the export also has, after those and before `m
 - `export_version`: `2`. An export without it is version 1.
 - `rubric`: `{version, sha256, text}`, what the rater was asked. `text` is canonical JSON (sorted keys, compact,
   UTF-8) of the question, the answers (`{value, label, hint?}`), `intro_html`, `reference_title` and
-  `reference_html`; reference examples carrying a `data:` URI (an attribute value or a CSS `url()`) are recorded by their sha256
-  (`reference_sha256`) instead. `sha256` is the full sha256 of `text`, so it can be recomputed from the export
+  `reference_html`; reference examples carrying a `data:` URI (in a URL attribute such as `src`, or a CSS `url()`)
+  are recorded by their sha256 (`reference_sha256`) instead. `sha256` is the full sha256 of `text`, so it can be recomputed from the export
   alone. `version` is `build_card_sheet`'s optional `rubric_version` (else `null`). The page builds all of it: a
   caller passes nothing new.
 - `bind_sha256_16` (`bind_sha(bind)`, or `null`), `n_items` (the number of cards on the page) and `builder`:
@@ -157,9 +157,10 @@ they read on any ground. Smooth scrolling is off under `prefers-reduced-motion`.
 
 ## Tests
 
-`tests/test_review_sheet.py` and `tests/test_review_sheet_parity.py` run the module's JavaScript under node (there
-is no browser harness; without node they skip locally and fail under CI) and check the built HTML.
-`tests/test_review_sheet_package.py` holds the move to its source: the shipped assets' git blob ids, pages built
+`tests/test_review_sheet.py`, `_parity.py`, `_timing.py`, `_export.py` and `_back.py` run the module's JavaScript
+under node, as pure functions, and check the built HTML. `tests/test_review_sheet_browser.py` drives a built page in
+headless Chrome, for the wiring those cannot reach. Without node or Chrome they skip locally and fail under CI.
+`tests/test_review_sheet_package.py` holds the move to its source: the vendored script's git blob id, pages built
 here against pages the source module built (`tests/fixtures/review_sheet/golden/`, made by its `make_golden.py`
 from the source repo's own files), and the `package-data` globs. The CI wheel step builds the same golden pages
 from the installed wheel.

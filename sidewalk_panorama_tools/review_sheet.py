@@ -92,11 +92,16 @@ def code_sha256_16():
 _CSS_DATA_URL = re.compile(r'''url\(\s*["']?\s*data:''', re.IGNORECASE)
 
 
+# The attributes whose value is a URL markup loads or links to (srcset is a list, read apart). Any other attribute is
+# text: alt="Data: 2024 capture" is prose (#278 closing check C1).
+_URL_ATTRS = frozenset(('src', 'href', 'xlink:href', 'poster', 'data', 'background'))
+
+
 class _DataUriFinder(HTMLParser):
-    """Finds a data: URI where markup loads one: an attribute value that is one (or, in srcset, a candidate that
-    is), or a CSS url(data:...) in a style attribute or a <style> element. Attribute values arrive with entities
-    decoded, so url(&quot;data:...&quot;) counts. Text, and data: anywhere else in a value (a URL's query), does
-    not: prose keeps its wording in the rubric (#278 review 1 S1, review 2 A1)."""
+    """Finds a data: URI where markup loads one: a URL attribute (_URL_ATTRS) whose value is one, a srcset candidate
+    that is, or a CSS url(data:...) in a style attribute or a <style> element. Attribute values arrive with entities
+    decoded, so url(&quot;data:...&quot;) counts. Text, a text attribute (alt, title), and data: anywhere else in a
+    value (a URL's query) do not: prose keeps its wording in the rubric (#278 review 1 S1, review 2 A1)."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -107,7 +112,9 @@ class _DataUriFinder(HTMLParser):
         self._in_style = tag == 'style'
         for name, value in attrs:
             v = (value or '').strip()
-            if v.lower().startswith('data:') or (name == 'style' and _CSS_DATA_URL.search(v)):
+            if name in _URL_ATTRS and v.lower().startswith('data:'):
+                self.found = True
+            elif name == 'style' and _CSS_DATA_URL.search(v):
                 self.found = True
             elif name == 'srcset' and any(c.strip().lower().startswith('data:') for c in v.split(',')):
                 self.found = True
@@ -139,8 +146,8 @@ def _has_data_uri(markup):
 def _rubric(question, verdicts, hints, intro_html, reference_title, reference_html, version):
     """The export's ``rubric``: {version, sha256, text}. text is canonical JSON (sorted keys, compact, UTF-8) of what
     the rater was shown as the task: the question, the answers with their hints, the intro and the reference
-    section. reference_html carrying an inline ``data:`` URI (an attribute value or a CSS ``url()``) is embedded by its sha256 (reference_sha256) instead,
-    to keep the page and the export small. sha256 is the full sha256 of text's UTF-8 bytes, so a reader recomputes
+    section. reference_html carrying an inline ``data:`` URI (in a URL attribute such as src, or a CSS ``url()``) is
+    embedded by its sha256 (reference_sha256) instead, to keep the page and the export small. sha256 is the full sha256 of text's UTF-8 bytes, so a reader recomputes
     it from the export alone (verify_export)."""
     vs = []
     for v, label in verdicts:
