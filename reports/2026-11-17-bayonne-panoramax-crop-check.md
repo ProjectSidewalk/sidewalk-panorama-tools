@@ -356,10 +356,23 @@ python reports/scripts/bayonne_crop_check.py measure --store "$B/store/bayonne-f
 snapshot's sha256 say whether that moved.
 
 **Judging the crops again.** The marked crops are not kept, so a second reader has to cut them again, from the 40
-panos downloaded again (from Panoramax, 63.8 MB in all; ask before running it). Use the committed label set, not the
-server's current one: skip `snapshot`, unzip `cvmetadata.json.gz` to `$B/out/cvmetadata.json`, and pass that file with
-`-f` to the first `CropRunner` run too. Then compare hashes before judging anything: each stored pano's sha256 with
-`panos.csv`, and each unmarked crop's with `file_sha256` in `crops.csv`. If a pano's bytes differ, its crops are not
-the pixels judged here, and its verdicts have to be made afresh. If only a crop's differ, the JPEG encoder may be a
-different version: compare the window in `crop_provenance.csv` with `crops.csv`. Run `measure` without `--write`, so
-that the committed run stays as it was.
+panos downloaded again (from Panoramax; ask before running it). Use the committed lists, not the server's current
+ones: skip `snapshot`, and write the label list and the pano list from the repo.
+
+```bash
+D=reports/data/2026-11-17-bayonne-panoramax-crop-check; mkdir -p "$B/out"
+gzip -dc $D/cvmetadata.json.gz > "$B/out/cvmetadata.json"
+gzip -dc $D/panos.json.gz > "$B/out/panos.json"
+python -c "import sys, pandas; pandas.read_json(sys.argv[1], dtype=False).to_csv(sys.argv[2], index=False)" \
+    "$B/out/panos.json" "$B/out/panos.csv"
+python DownloadRunner.py sidewalk-bayonne.cs.washington.edu "$B/store/bayonne-fr" -c "$B/out/panos.csv" \
+    --skip-depth --max-runtime 30
+```
+
+With `-c` the download is the 40 labelled panos of 2026-11-17, 63.8 MB as served then. Without it, `DownloadRunner`
+takes every pano that has a label on the server that day, which may be more than 40 panos and 63.8 MB. Pass
+`cvmetadata.json` with `-f` to the first `CropRunner` run too. Then compare hashes before judging anything: each
+stored pano's sha256 with `panos.csv`, and each unmarked crop's with `file_sha256` in `crops.csv`. If a pano's bytes
+differ, its crops are not the pixels judged here, and its verdicts have to be made afresh. If only a crop's differ,
+the JPEG encoder may be a different version: compare the window in `crop_provenance.csv` with `crops.csv`. Run
+`measure` without `--write`, so that the committed run stays as it was.
