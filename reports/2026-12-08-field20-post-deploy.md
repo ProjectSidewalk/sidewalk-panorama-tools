@@ -486,9 +486,9 @@ Provisional decisions (section 9; Jon has not answered them, and the work procee
 
 ## Open questions and follow-ups
 
-* **A rule 11 count net of photo-host answers** (follow-up, proposed): seattle-wa's 13 warn every night the rule can
+* **A rule 11 count net of photo-host answers** (since filed as [#266](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/266)): seattle-wa's 13 warn every night the rule can
   see 7 known nights, and no floor separates them from the multi-pano sets the rule exists for.
-* **Timestamps in `scrape.log`** (follow-up, proposed): a raise line still cannot be dated on its own; this read
+* **Timestamps in `scrape.log`** (since filed as [#267](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/267)): a raise line still cannot be dated on its own; this read
   dates them by pairing runs with `log.csv`, which a mature city's identical nightly counts cannot always pin
   (taichung-tw).
 * Jon's two annotations above.

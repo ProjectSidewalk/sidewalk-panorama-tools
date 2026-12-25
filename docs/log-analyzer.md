@@ -158,7 +158,7 @@ bayonne-fr's 5-night set would not have reached it, but `images-no-success` fail
 nights 2026-11-18 to 2026-12-07 every raise in the fleet was a photosphere the photo host answered 404. Both constants
 stay. seattle-wa's 13 such photospheres warn on every night the rule can see 7 known nights: field 20 counts them,
 though `images-no-success` sets them aside, and no floor separates 13 from the multi-pano sets the rule is for. A
-count net of photo-host answers is the named follow-up.
+count net of photo-host answers is [#266](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/266).
 
 ## The depth backfill
 

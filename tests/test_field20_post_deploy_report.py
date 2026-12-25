@@ -998,6 +998,13 @@ class TestTheStampTiming:
         h = fpd.blackhole(lines)
         assert (h['lines'], h['stamp_runs'], h['stamp_min_seconds']) == (1, 0, None)
 
+    def test_a_run_that_did_not_fail_is_not_timed(self):
+        """U bounds a request that never connects; a clean 60 s city on the same night is not one."""
+        lines = ['2026-11-21 19:00:01,000 INFO a: starting: x', '2026-11-21 19:01:01,000 INFO a: ok (exit 0) in 1.0 min',
+                 '2026-11-21 19:01:02,000 INFO b: starting: x', '2026-11-21 19:04:33,000 ERROR b: failed (exit 1) in 3.5 min']
+        h = fpd.blackhole(lines)
+        assert (h['lines'], h['stamp_runs'], h['stamp_min_seconds'], h['stamp_max_seconds']) == (1, 1, 211.0, 211.0)
+
 
 @pytest.fixture(scope='module')
 def fallback_fleet(tmp_path_factory):
