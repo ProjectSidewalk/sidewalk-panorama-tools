@@ -726,7 +726,8 @@ class TestScrapeLogLinesCarryTheirOwnTime:
 
     def test_the_traceback_kept_on_the_record_is_the_redacted_one(self, monkeypatch):
         """logging keeps the rendered traceback on the record for the next handler. A stack_info is redacted in
-        the line only: it is the caller's own string, which no formatter writes back."""
+        the line only: it is text already on the record (logging's own rendering of the frames, which holds no
+        values), and no formatter writes it back."""
         monkeypatch.setenv(downloaders.mapillary.TOKEN_ENV_VAR, 'test-token-xyz')
         try:
             try:

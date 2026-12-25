@@ -45,11 +45,12 @@ host's wall clock **with its UTC offset**, 32 characters and a space, then `LEVE
   offsets. It is a wall clock, so for how long something took read the `(after S s)` suffix.
 * `refetch.log` and `crop.log` have no stamps.
 
-Every failed pano in the fleet between 01:00 and 03:59 on one night, city folder first (a pattern that starts with a
-date finds stamped lines only, and a night that began before midnight spans two dates):
+Every failed attempt at a pano in the fleet between 01:00 and 03:59 on one night, city folder first (one line per
+raise, so a pano that raised twice is there twice; a pattern that starts with a date finds stamped lines only, and a
+night that began before midnight spans two dates):
 
 ```bash
-grep -E '^2026-12-08 0[1-3]:.*Failed to download pano' */scrape.log*
+grep -HE '^2026-12-08 0[1-3]:.*Failed to download pano' */scrape.log*
 ```
 
 ### Display copies of wide panoramas
