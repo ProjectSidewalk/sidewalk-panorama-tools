@@ -150,10 +150,15 @@ STEADY_RAISE_MIN_RAISED  = 3    # field 20 (#182) on every night of the window b
                                 # 25-night fleet read (reports/2026-11-05-field20-fleet-raisers.md): above the
                                 # one-pano sets (seattle-wa, houston-tx, sao-paulo-brazil: one photosphere each)
                                 # and below every multi-pano set seen (4, 10, 15, 16, 276). All of them were real,
-                                # fixable faults (#223's photospheres, #220's Panoramax redirect).
+                                # fixable faults (#223's photospheres, #220's Panoramax redirect). Kept by the re-read
+                                # after #227 (reports/2026-12-08-field20-post-deploy.md): the one set at or above it,
+                                # seattle-wa's 13 photo-host 404s, warns nightly, and no floor separates it from the
+                                # multi-pano sets; the remedy is a count net of photo-host answers (a follow-up).
 STEADY_RAISE_NIGHTS      = 7    # consecutive calendar nights, each known and at least the floor - #182's "steady".
                                 # The trade: bayonne-fr's 5-night set (15 a night) would not have reached it, but
                                 # `images-no-success` failed the night the first time. One unknown night resets it.
+                                # Kept by the same re-read (reports/2026-12-08-field20-post-deploy.md): no set in it
+                                # lasted 7 to 9 nights and then ended on its own.
 
 
 # ---------------------------------------------------------------------------

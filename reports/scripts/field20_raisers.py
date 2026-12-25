@@ -1,7 +1,8 @@
 """#182: a 25-night fleet read of `log.csv` field 20 (`image_raised`), the measurement the analyzer's steady-raiser
 rule is sized from.
 
-    # 1. On the store host, stream the run logs off the store (read-only; see fleet_logs_pull.sh), decode into <raw-dir>
+    # 1. On any host that sees the store as a directory, stream the run logs off it (read-only; see
+    #    fleet_logs_pull.sh), decode into <raw-dir>
     # 2. Pack them with the 10-06 report's packer under this pull's prefix (redacts any Mapillary token):
     python reports/scripts/fleet_thresholds.py pack <raw-dir> --prefix 2026-11-05- --since 2026-10-06 --no-dc-ledger
     # 3. Reduce the committed extracts (makes no request, reads nothing but reports/data/):
