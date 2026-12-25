@@ -447,14 +447,19 @@ G2a 3, G2b 1, G2c 1, G2d 3, R22a 18, G3a 2, G3b 1, G4 1; the rewritten F1 5, F2 
 
 **After the closing check.** Seven mutants of the memory fix in 5b7708b (what its `finally` clears) were run against the
 two image_tilt test files: all killed, by one or two tests each. With that fix's three tests the four files collect 428.
-One mutant of the next review's survives: the failure counts in the "no candidate frame" message replaced by `{}`. No
-test pins those counts.
+One mutant of the next review's survived: the failure counts in the "no candidate frame" message replaced by `{}`. Two
+tests pin those counts since 2026-12-24, and both fail on it.
 
 The thin ones are the wrapper's (M16, M17, X2, X3, X7: one test each), which is what those tests are for: each pins one
 step of the study's tensor conversion or one refusal, and nothing else in the suite sees it.
 
 ## Wrong turns
 
+- **One test sat on a four-way tie, and failed on Apple silicon** (2026-12-24).
+  `test_the_final_up_is_pass_two_in_the_levelled_frame` leaned all four views by one angle, 5.7 degrees, each toward its
+  own forward. Their summed angles then tie, the rejection keeps only the medoid, and the last bit picked another view
+  than on Windows and on CI's Linux. The four views now lean by different angles. The estimator is unchanged: its
+  medoid keeps the study's behaviour on a tie of three or four views (the open J4 question).
 - **The J5 section first said the study sealed its estimates before the cards were rated.** The study calls them sealed
   because they were set aside before being joined to the verdicts, not before the rating. They were computed after it,
   by code frozen before the ratings were exported (the J5 section has the times). The counts are unchanged, but the

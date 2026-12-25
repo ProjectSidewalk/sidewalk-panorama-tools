@@ -650,11 +650,16 @@ class TestFrameSelection:
     def test_the_final_up_is_pass_two_in_the_levelled_frame(self):
         sig = [[9.0] * 4] * 9
         sig[1] = [1.0] * 4                                       # (45, 0)
-        lean = Study.unit([0.0, -math.cos(0.1), math.sin(0.1)])   # each view: up leans 5.7 deg toward its forward
-        est = self.run(sig, pass2=([lean] * 4, [0.01] * 4, [0.01] * 4))
+        # Each view's up leans toward its own forward, by a different angle (1.1 to 5.7 deg). With one angle for all
+        # four the summed angles tie, the 6 degree rejection keeps the medoid alone, and which view that is falls to
+        # the last bit: it differed on Apple silicon.
+        leans = [Study.unit([0.0, -math.cos(a), math.sin(a)]) for a in (0.1, 0.02, 0.05, 0.03)]
+        est = self.run(sig, pass2=(leans, [0.01] * 4, [0.01] * 4))
         G = it.rotation_taking(it.LEVEL_UP_RFU, np.array(est.pass1_up_rfu))
-        views = [G @ it.camera_up_to_rfu(lean, y) for y in it.VIEW_YAWS]
+        views = [G @ it.camera_up_to_rfu(lean, y) for lean, y in zip(leans, it.VIEW_YAWS)]
         want, s, n = it.combine_ups(views, [math.degrees(0.01)] * 4)
+        assert n == 4
+        assert angle(want, est.pass1_up_rfu) > 0.5               # so an answer that ignores pass 2 fails below
         assert np.allclose(est.up_rfu, want, atol=1e-12)
         assert est.sigma_deg == pytest.approx(s, abs=1e-12) and est.views_used == n
 
@@ -773,6 +778,7 @@ class TestFailures:
             it.estimate_tilt(small_pano(), Scripted(errors))
         assert e.value.__cause__ is errors[0]
         assert 'RuntimeError: Expected all tensors to be on the same device' in str(e.value)
+        assert "'frame_raised': 9, 'frame_empty': 0" in str(e.value)     # how many frames, and how they failed
 
     def test_a_raised_error_is_named_over_an_earlier_empty_frame(self):
         # Review 2 of PR 271, G1: an empty first frame used to be the one named and chained, hiding the model's error
@@ -782,6 +788,7 @@ class TestFailures:
         with pytest.raises(it.TiltEstimationError, match='RuntimeError: CUDA out of memory') as e:
             it.estimate_tilt(small_pano(), Scripted([nan] + [boom] * 8))
         assert e.value.__cause__ is boom
+        assert "'nonfinite_up': 4, 'frame_raised': 8, 'frame_empty': 1" in str(e.value)
 
     def test_the_first_raised_error_is_kept_even_if_it_is_falsy(self):
         # `first or e` replaced an exception whose __bool__ (or __len__) is false with a later one (review 2 nit).
