@@ -969,7 +969,7 @@ def frame_covers_pano(pano_id, width, height, zoom):
     answers, its reported levels already say whether the app's frame is one of them. /adminapi/panos is not
     always Google's current number (#74, #121). refetch_panos.py needs it for every pano, because it fetches
     at the frame the STORED file has, which is a scrape-time archive - and part of it was stitched at the
-    13312x6656 the app recorded for every pano before SidewalkWebpage evolution 135 (2022-03), so a 16384x8192
+    downloader's own 13312x6656 non-Seattle default before 2022-03 (#274), so a 16384x8192
     pano can sit on the store as its own top-left 81% (the likely reading of most of the 4.6% store-vs-app
     mismatch measured in reports/2026-08-10-store-coverage.md; Google does not re-serve a pano larger, #217).
     Fetching a 26x13 grid for a pano Google holds at 32x16 does not return a smaller version of the pano; it

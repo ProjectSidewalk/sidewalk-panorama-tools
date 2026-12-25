@@ -7,7 +7,7 @@ copying it. The geometry is numpy-only and has no I/O; since 1.1.0 the package a
 since 1.2.0 [the GSV tile fetcher](#fetching-a-gsv-panorama--sidewalk_panorama_toolsgsv_tiles) (one call since
 1.3.0), the one that touches the network (behind the `[gsv]` extra), and since 1.4.0
 [monocular depth and the depth-sized crop](#monocular-depth-and-the-crop--sidewalk_panorama_toolsmono_depth) (the model
-behind the `[depth]` extra), and since 1.5.0 [a pano's tilt from the image](#tilt-from-the-image--sidewalk_panorama_toolsimage_tilt)
+behind the `[depth]` extra), and since 1.6.0 [a pano's tilt from the image](#tilt-from-the-image--sidewalk_panorama_toolsimage_tilt)
 (GeoCalib, behind the `[tilt]` extra). Two projects use the geometry:
 
 * **sidewalk-validator-ai**, the training pipeline, which cuts its training views with it.
@@ -183,7 +183,8 @@ for pano_file in walk_store_panos("/mnt/panostore/seattle-wa"):
 * **`read_pano(path, expected_width=None, expected_height=None)`** checks the header against the label's
   `pano_width`/`pano_height` and raises `PanoDimsMismatch` **before decoding** when they differ, then
   returns the loaded `PIL.Image`. It is the cropper's dims preflight (`docs/cropper.md`): a stored file whose
-  frame is not the pano's, most often one stitched at the 13312×6656 the app hardcoded until 2022-03, would put
+  frame is not the pano's, most often one stitched at the downloader's own 13312×6656 non-Seattle default before
+  2022-03 ([#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)), would put
   every label in the wrong place. The check is `jpeg_dimensions`, so a refusal never touches Pillow, and the
   expected values are read as CropRunner reads them (`int(float(x))`, so `"64.0"` is 64; a value that is not a
   positive number raises `ValueError`, never `PanoDimsMismatch`). A header over `MAX_PANO_PIXELS`
@@ -678,13 +679,25 @@ that they match), tag it, and say in the release what a consumer will see change
 
 **Releases.**
 
-* **1.5.0** (#270): adds `image_tilt`, a pano's world up measured from the image with GeoCalib, the GeoCalib path of
+* **1.6.0** (#270): adds `image_tilt`, a pano's world up measured from the image with GeoCalib, the GeoCalib path of
   sidewalk-auto-labeler's tilt study ported (`TiltEstimator`, `TiltEstimate`, `estimate_tilt` with any model behind
   one function, `fetch_checkpoint`, `combine_ups`, the frame helpers), the `[tilt]` extra (`torch>=2.6`,
   torchvision, kornia; GeoCalib at a pinned commit and OpenCV are installed separately), and
   `pano_pose.up_from_pose` / `pose_from_up` (also in `pose`). The base dependencies are unchanged, and nothing in
-  `geometry`, `torch_geometry`, `store`, `ps_math`, `labels`, `gsv_tiles` or `mono_depth` changed, so a consumer
-  re-pinning sees the same views byte for byte. The module decides nothing: no threshold ships.
+  `geometry`, `torch_geometry`, `store`, `ps_math`, `labels`, `gsv_tiles`, `mono_depth` or `review_sheet` changed, so
+  a consumer re-pinning sees the same views byte for byte. The module decides nothing: no threshold ships.
+* **1.5.0** (#276): adds `review_sheet`, the rating-page builder (`build_card_sheet`, `pano_script`, `items_sha`,
+  `bind_sha`, `newest_export`), moved from sidewalk-auto-labeler's `scripts/review_sheet.py` at `43debb8` with its
+  page template and scripts as package data in `_review_sheet/`; standard library only, and never imported by
+  `__init__`. Outside its own script, a page built with it equals the page the source module built from the same
+  inputs, byte for byte. New since the move: per-card timing in its own storage key, and a version-2 export that
+  adds `timing`, `export_version`, the `rubric`'s wording and hash, `bind_sha256_16`, `n_items` and `builder`
+  (with `verify_export` and `code_sha256_16`; the first seven keys are unchanged); a Back to last rated button and
+  key, no maximum on the number of answers (keys still stop at nine), and a visible cue during the input lockout.
+  The template gained only that button and the cue's CSS rule.
+  What a consumer replacing its copy sees change: the import is `sidewalk_panorama_tools.review_sheet`, and the
+  `vendor` command and `main()` are gone. The base dependencies are unchanged, and nothing in `geometry`, `pose`,
+  `torch_geometry`, `store`, `ps_math`, `labels`, `gsv_tiles` or `mono_depth` changed.
 * **1.4.0** (#222 step 3): adds `mono_depth`, the Depth Anything V2 metric wrapper (`DepthEstimator`,
   `fetch_checkpoint`, the three pinned vkitti checkpoints, `vitb` by default) and the `6100 / depth` crop rule
   (`centre_depth_m`, `crop_half_px`, `crop_box`, `resized_dims`, and with OpenCV `centre_crop` and

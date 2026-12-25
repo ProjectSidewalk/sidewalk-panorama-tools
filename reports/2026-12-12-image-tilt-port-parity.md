@@ -507,7 +507,8 @@ step of the study's tensor conversion or one refusal, and nothing else in the su
 ## What changed
 
 `sidewalk_panorama_tools/image_tilt.py`, `pano_pose.up_from_pose` / `pose_from_up` (also in `pose`), the `[tilt]` extra,
-version 1.5.0, the three test files, the fixtures, the CI steps (the package job runs both image_tilt test files at
+version 1.6.0 (1.5.0 until #276's review sheet was released under that number; `run.json` records the version the J5 run
+used), the three test files, the fixtures, the CI steps (the package job runs both image_tilt test files at
 Python 3.10 and checks the base install in the wheel step; the weekly job installs GeoCalib at the pin and requires the
 contract test), the docs and the guidance: the commits on the PR for #270 PR A.
 

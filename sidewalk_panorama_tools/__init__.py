@@ -27,6 +27,9 @@ Nine modules:
   OpenCV) and, with the ``[depth]`` extra, :class:`~sidewalk_panorama_tools.mono_depth.DepthEstimator`: Depth
   Anything V2 metric depth from pinned checkpoints, with upstream's model code vendored in ``_vendor/``. Never
   imported here.
+* :mod:`sidewalk_panorama_tools.review_sheet` - one self-contained HTML page of image cards to rate (verdict
+  buttons, notes, a zoom view, browser storage, a JSON export), standard library only; its page template and
+  scripts are package data in ``_review_sheet/``. Never imported here. See ``docs/review-sheet.md``.
 * :mod:`sidewalk_panorama_tools.image_tilt` - a panorama's tilt measured from the image itself (numpy; the model
   needs the ``[tilt]`` extra, GeoCalib at a pinned commit and OpenCV): ``TiltEstimator`` returns world up in the
   pano's frame, ported from the auto-labeler's tilt study. Never imported here.
@@ -40,4 +43,4 @@ Usage::
     crop = render_view(pano, view, tilt)
 """
 
-__version__ = '1.5.0'
+__version__ = '1.6.0'
