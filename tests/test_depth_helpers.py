@@ -215,11 +215,10 @@ class TestWriteDepthArtifact:
             assert float(d['roll']) == pytest.approx(1.5)
 
     @posix_only
-    def test_shard_dir_created_with_group_perms(self, tmp_path):
+    def test_shard_dir_lets_the_group_write_and_others_read(self, tmp_path, umask_077):
         storage = str(tmp_path)
         write_artifact(storage, 'abcdef', make_pano(np.zeros((1, 1))))
-        mode = os.stat(os.path.join(storage, 'ab')).st_mode
-        assert mode & 0o2777 == 0o2775
+        assert os.stat(os.path.join(storage, 'ab')).st_mode & 0o777 == 0o775
 
     def test_unmirrors_streetlevels_x_order(self, tmp_path):
         """streetlevel's decoder x-mirrors the payload (compute_depth_map writes column x to w-1-x), so the
@@ -270,37 +269,6 @@ class TestWriteDepthArtifact:
         # interposes, this test would otherwise degrade into a passing no-op.
         assert guard_called == [os.path.join(storage, 'ab')]
         assert os.path.isfile(os.path.join(storage, 'ab', 'abcdef' + gsv.DEPTH_ARTIFACT_SUFFIX))
-
-    def test_losing_the_race_to_another_users_dir_is_not_an_error(self, tmp_path, monkeypatch):
-        """The cross-user variant of the shard-dir race: the winner owns the dir, so the loser's chmod raises
-        PermissionError. exist_ok already absorbed the makedirs collision; the chmod must not turn the same
-        race into a failed pano (#51 review)."""
-        storage = str(tmp_path)
-        shard_dir = os.path.join(storage, 'ab')
-        os.makedirs(shard_dir)
-        real_isdir, guard_called = os.path.isdir, []
-
-        def racy_isdir(path):
-            if not guard_called:
-                guard_called.append(path)
-                return False
-            return real_isdir(path)
-
-        real_chmod = os.chmod
-
-        def other_users_dir_chmod(path, mode, **kwargs):
-            # Only the shard dir belongs to the other user; the .part file chmod must keep working.
-            if os.path.normpath(path) == os.path.normpath(shard_dir):
-                raise PermissionError(1, 'Operation not permitted', path)
-            return real_chmod(path, mode, **kwargs)
-
-        monkeypatch.setattr(gsv.os.path, 'isdir', racy_isdir)
-        monkeypatch.setattr(gsv.os, 'chmod', other_users_dir_chmod)
-
-        write_artifact(storage, 'abcdef', make_pano(np.zeros((1, 1))))
-
-        assert guard_called == [shard_dir]
-        assert os.path.isfile(os.path.join(shard_dir, 'abcdef' + gsv.DEPTH_ARTIFACT_SUFFIX))
 
     def test_part_file_is_cleaned_up_when_the_write_fails(self, tmp_path, monkeypatch):
         """Nothing else ever sweeps .part files, so a failed write must not leave one on the store."""

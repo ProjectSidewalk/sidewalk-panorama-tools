@@ -2596,7 +2596,8 @@ class TestTheFetchIsPlainHttps:
             ur.build_opener = real
 
         assert [e['city_id'] for e in entries] == ['seattle-wa']
-        assert seen['url'] == 'https://host.example' + roster_mod.ROSTER_PATH
+        # Tagged so the app's admin API Analytics page counts the call as ours, not outside use (#268).
+        assert seen['url'] == 'https://host.example/v3/api/cities?utm_source=team'
         assert seen['headers'].get('User-agent') == roster_mod.ROSTER_USER_AGENT
         assert 'Authorization' not in seen['headers']
         assert seen['timeout'] == roster_mod.ROSTER_TIMEOUT_SECONDS

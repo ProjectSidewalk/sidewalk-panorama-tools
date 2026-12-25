@@ -65,7 +65,8 @@ CONDITION_FRAME_DISAGREEMENT = 'frame-disagreement'
 # One or more GSV stitches were SAVED with an exact-black band deeper than common.EDGE_BAND_MAX_FRACTION along
 # the bottom or right edge (#179): ledgered downloaded=1, so a pano fires this once, the night it is
 # downloaded. Its own code, not an exclusion from a frame-disagreement count (#213 review, S2): a band is not
-# a frame disagreement, the limit is uncalibrated, and the detail names the first pano for the morning.
+# a frame disagreement, the limit is the store calibration's (reports/2026-11-22-edge-band-calibration.md), and
+# the detail names the first pano for the morning.
 CONDITION_EDGE_BAND = 'edge-band'
 # pano_id_log.csv could not be read, or csv could not parse it (a field over csv.field_size_limit(): a crash that
 # wrote binary junk), so the image phase - or the store pull - sat the run out without attempting a pano (#203).
@@ -2002,13 +2003,7 @@ def main(argv=None):
     # it prevents is silent - a warning per pano, then no sidecar on precisely the widest images.
     raise_decompression_bomb_ceiling()
 
-    try:
-        os.makedirs(args.s)
-    except FileExistsError:
-        pass  # the operator's folder, or a concurrent run's: its modes are theirs to set
-    else:
-        # Like the shard folders: other lab users can add shards, and they inherit the store's group.
-        common.make_group_writable(args.s)
+    common.make_shared_dir(args.s)  # other lab users can add shards to a new city
 
     # scrape.log lives on the pano store next to log.csv, NOT the CWD: cron runs this from whatever directory
     # it likes, so a relative path scatters the log - and every per-pano failure detail - somewhere nobody

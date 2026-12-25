@@ -1,0 +1,51 @@
+{
+ "plain": {
+  "sheet": "tilt_check",
+  "title": "Is this panorama level?",
+  "intro_html": "<p>Rate each panorama.</p>",
+  "question": "is the panorama level?",
+  "verdicts": [["level", "level"], ["slight_tilt", "slight tilt"], ["cant_tell", "can't tell"]],
+  "cards": [
+   {"id": "p1", "label": "Card 1", "img": "img/p1.jpg", "alt": "Card 1: the whole panorama, flattened", "pano_id": "p1"},
+   {"id": 7, "label": "Card </ScRiPt><!--", "img": "img/7.jpg", "alt": "x\"y"}
+  ],
+  "export_label": "rater1"
+ },
+ "full": {
+  "sheet": "ns_full-1",
+  "title": "Every <feature>",
+  "intro_html": "<p>Rubric with <b>markup</b>.</p>",
+  "question": "is there a sidewalk?",
+  "verdicts": [["yes", "yes", "a sidewalk is visible"], ["no", "no"], ["cant_tell", "can't tell", "too dark or blocked"]],
+  "cards": [
+   {"id": "c:1.a", "label": "Card 1", "notice": "Low light", "aside_html": "<svg viewBox=\"0 0 10 10\"><line data-rs-view=\"1\" x1=\"0\" y1=\"0\" x2=\"10\" y2=\"10\"/></svg>",
+    "views": [
+     {"img": "img/c1_1.jpg", "alt": "Photo 1: the street ahead", "caption": "ahead, 12 m", "pano_id": "pano_A",
+      "yaw": -37.5, "pitch": -4, "zoom_img": "big/c1_1.jpg", "zoom_img_clean": "big/c1_1_clean.jpg",
+      "marks": [{"kind": "polyline", "points": [[10, 80], [50.123456, 60], [90, 80]], "role": "line"},
+                {"kind": "polyline", "points": [[50, 20], [50, 90]], "role": "post"},
+                {"kind": "polyline", "points": [[20, 20], [30, 30]], "role": "arrow"},
+                {"kind": "label", "x": 52, "y": 18, "text": "A <&>"}],
+      "pins": [{"yaw": 12, "pitch": -5, "text": "A, 6 m"}, {"yaw": -20, "text": "B, 14 m"}]},
+     {"img": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+      "alt": "Photo 2: a data image", "caption": "behind"}
+    ]},
+   {"id": "c2", "label": "Card 2", "img": "img/c2.jpg", "alt": "Card 2: a crossing", "caption": "conf 0.62 <b>",
+    "pano_id": "pano_B", "yaw": 90, "pitch": 3.5, "zoom_img": "big/c2.jpg", "zoom_img_clean": "big/c2_clean.jpg"},
+   {"id": "c3", "label": "Card 3", "img": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "alt": "Card 3: a data image"}
+  ],
+  "export_label": "rater 1/a",
+  "reference_html": "<p>Examples <img src=\"ref/a.jpg\" alt=\"a sidewalk\"></p>",
+  "reference_title": "What counts <here>",
+  "level_grid": true,
+  "card_min_px": 640,
+  "verdict_aliases": {"sidewalk": "yes", "none": "no"},
+  "bind": "rater=rater1;rubric=v2",
+  "export_meta": {"rater": "rater1", "rubric_version": 2, "nested": {"a": [1, 2]}},
+  "look_on_demand": true,
+  "carry_over": true,
+  "legacy_import": {"key": "cw274-rate-rater1", "shape": "cw274_v1"},
+  "input_lock_ms": 250
+ }
+}

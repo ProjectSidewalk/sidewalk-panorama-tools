@@ -93,7 +93,7 @@ NAMED_SOURCES = GUIDANCE_FILES + [
     os.path.join('downloaders', 'gsv.py'), os.path.join('downloaders', 'mapillary.py'),
     os.path.join('downloaders', 'panoramax.py'),
     os.path.join('downloaders', 'common.py'), os.path.join('log_analyzer', 'analyze.py'),
-    os.path.join('assets', 'make_banner.py'),
+    os.path.join('assets', 'make_banner.py'), os.path.join('sidewalk_panorama_tools', 'review_sheet.py'),
 ]
 
 # Everything that may cite a docs page in a comment, a docstring, or a paragraph.
@@ -655,6 +655,8 @@ FUNCTION_SCOPE_REPORT_READERS = {
     'tests/test_crop_runner.py': '.claude/rules/cropper.md',
     # The 2026-08-07 pano-y histogram is checked against the tile contract's band edges.
     'tests/test_gsv_tile_contract.py': '.claude/rules/downloader.md',
+    # The 2026-11-22 edge black-band calibration's decision pins EDGE_BAND_MAX_FRACTION (#179).
+    'tests/test_black_bands.py': '.claude/rules/store-repair.md',
 }
 
 

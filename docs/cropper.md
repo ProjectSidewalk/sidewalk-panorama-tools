@@ -524,10 +524,11 @@ Two checks reject a label rather than emit a quietly wrong crop.
 **Pano dimensions (`dims_mismatch`).** If the label metadata's pano dimensions disagree with the image on
 disk, the label is skipped with a warning. This is a **store-integrity** check: the metadata records the
 pano's frame (a record that can itself be wrong, see [#217](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/217)), the
-image was stitched to whatever the API reported when it was downloaded, so a disagreement most often means the
-stored file's frame is not the pano's — for example one stitched at the 13312×6656 the app hardcoded for every
-pano until 2022-03 (or, on the Mapillary path, that `thumb_original_url` served a
-different size than was recorded). Measured over 438,410 labels / 172,790 panos, no pano carries two frames,
+image was stitched at whatever frame the downloader chose when it was downloaded, so a disagreement most often
+means the stored file's frame is not the pano's — for example one stitched at the downloader's own 13312×6656
+non-Seattle default before 2022-03
+([#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)) (or, on the Mapillary path,
+that `thumb_original_url` served a different size than was recorded). Measured over 438,410 labels / 172,790 panos, no pano carries two frames,
 and a pano's frame does not change ([#217](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/217)).
 What it does **not** detect is a label whose `pano_x`/`pano_y` were recorded in a frame other than the
 pano's true one: the dimensions are a per-pano value, so such a row looks perfectly consistent. Separating
@@ -537,6 +538,14 @@ Dimensions are read from `pano_width`/`pano_height`, or from `width`/`height` fo
 (`samples/metadata-seattle.csv`). Those latter names are generic — if you supply your own CSV where
 `width`/`height` mean something else, a canvas or a bounding box, **every row is skipped as a dimension
 mismatch**. The skip is loud and counted, so this surfaces as a number rather than as bad crops.
+
+**No recorded dimensions (`dims_unverified`).** A label with no pano dimensions — null for a third-party
+photosphere, absent from a `labeldata.csv` — cannot be checked, so a stored file in the wrong frame (a
+truncated 13312×6656 file of a 16384×8192 pano,
+[#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)) is cropped without a word. Such
+a label is still cropped, and counted `dims_unverified`: an annotation, not a bucket, counted for every label
+that reaches the check (a `skipped_existing` one included, so a re-run reports the same number). `crop.log`
+gets one `dims_unverified` line per pano, and the summary one line on both channels.
 
 **Label position (`out_of_frame`).** A `pano_y` outside the image is skipped, because there is no way to
 recover it: the poles are not adjacent, so clamping produces clean imagery of a place the label is not in.
@@ -617,7 +626,7 @@ bands instead ([Ops → Edge black bands](ops.md#edge-black-bands), #179): it li
 they are deeper than 5% of the frame (`EDGE_BAND_MAX_FRACTION`); a band under 5% is neither flagged nor
 listed unless the sweep is run with `--min-band 0`. The downloader saves such a stitch but flags it (the
 `edge-band` run condition), and `scan_black_bands.py` lists the stored panos that have one, which are the
-panos whose crops to re-cut.
+panos whose crops to re-cut. On a Mapillary folder the list is mostly camera caps: the [calibration](../reports/2026-11-22-edge-band-calibration.md) measured exact-black caps at 0.174 of the height (juneau-ak) and 0.1875 (richmond-va), just past the H/6 (0.167) at which this check withholds a label.
 
 **Not an error.** `black_content` is like `dims_mismatch`: the run refused to trust the imagery rather than
 getting anything wrong, so it does not move the exit code or the `SYSTEMIC FAILURE` alarm. It *is* said: one
@@ -640,7 +649,7 @@ known limit. The pano-level check is on the downloader side, not here
 decode plus a full-frame luma copy (~134 MB at 16384×8192) per pano. The GSV downloader saves a new stitch
 with a deep edge band but flags it (the `edge-band` run condition), and `scan_black_bands.py` lists the panos
 on the store that have one.
-The cropper does not read that list; a person deletes the listed panos' crops and re-runs to re-cut them.
+The cropper does not read that list; a person deletes the listed panos' crops and re-runs to re-cut them. On a Mapillary folder the list is mostly camera caps: the [calibration](../reports/2026-11-22-edge-band-calibration.md) measured exact-black caps at 0.174 of the height (juneau-ak) and 0.1875 (richmond-va), just past the H/6 (0.167) at which this check withholds a label.
 
 ## Outcomes, exit code, and re-runs
 
@@ -651,8 +660,9 @@ path, including re-runs:
 success + skipped_existing + missing_pano + dims_mismatch + out_of_frame + black_content + no_pose + errors == total
 ```
 
-(`shifted_vertically` and `recut` annotate a success, and `stale_kept` annotates a label `--force` did not
-write — see below — so they are deliberately not in that sum.)
+(`shifted_vertically` and `recut` annotate a success, `stale_kept` annotates a label `--force` did not
+write — see below — and `dims_unverified` a label whose pano had no recorded dimensions to check, so they are
+deliberately not in that sum.)
 
 The run writes a rotating `crop.log` into the city's store, prints a per-outcome summary, and **exits 1 if
 any label errored** — a corrupt pano, a malformed metadata row, a failed write — so a cron wrapper can alert.
@@ -706,7 +716,8 @@ flood's own lines with it. Two bounds now apply, and both are needed:
   `crop_failed` (a failed write: a full or read-only store), `cannot_open` (a pano that exists but will not
   open: a dead mount that still answers a stat; or whose body cannot be decoded — a truncated file behind a
   good header — one line per pano), `dims_mismatch` (a stored file whose frame is not the pano's),
-  `out_of_frame`, `black_content` (a window withheld by the content check), and `provenance_unrecorded` (a crop whose manifest row could not be written). Each has its
+  `out_of_frame`, `black_content` (a window withheld by the content check), `dims_unverified` (labels with no
+  recorded dimensions, one line per pano), and `provenance_unrecorded` (a crop whose manifest row could not be written). Each has its
   own budget, so a flood of one cannot hide the first lines of another, which may be the actual cause.
 
 **Suppression drops lines, never counts.** Every label is still counted in its bucket, so the summary, the
@@ -1017,7 +1028,10 @@ can disagree slightly for a label near a band's edge; well inside a band both re
 never withheld ([the numbers](#the-content-check-black_content)), so a stricter threshold, such as 0.25, is
 the consumer's to choose. Alternatively, drop every crop whose pano is on `scan_black_bands.py`'s work-list
 ([Ops → Edge black bands](ops.md#edge-black-bands)). That also drops the D4 crops that are clean but
-mis-scaled, which no per-crop filter can see.
+mis-scaled, which no per-crop filter can see. But on a Mapillary folder it drops most of the folder: the
+[calibration](../reports/2026-11-22-edge-band-calibration.md) found exact-black camera caps at 0.174 of the height
+on juneau-ak's 8000x4000 panos and 0.1875 on richmond-va's 11000x5500 ones, beside the H/6 (0.167) the content
+check withholds at, so labels inside those caps are already withheld and the rest of the pano is imagery.
 
 **You will likely want to filter out labels where `disagree_count > agree_count`.** These come from human
 validations by other Project Sidewalk users; the cropper does **not** filter them by default. A stricter

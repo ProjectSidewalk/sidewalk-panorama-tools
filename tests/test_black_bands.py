@@ -319,9 +319,10 @@ def pano_file(tmp_path):
 class TestTheDownloaderSavesAndFlagsADeepEdgeBand:
     """#179 item 2 as #213's review resolved it (S1): a stitch with a deep edge band is SAVED, ledgered
     downloaded=1, and said loudly on both channels - never refused. The store is an archive: a refused pano
-    that Google later retires is lost for good, the limit is uncalibrated, and since #181/#214 both arms
-    refuse a frame larger than served before the fan-out, so what reaches this check is the unmeasured
-    class the calibration needs to see. Because the file is the resume marker, a flagged pano is said once,
+    that Google later retires is lost for good, the store calibration found no GSV band under 0.0745 and no cap
+    on a GSV stitch while its rule D1 could not confirm the limit (reports/2026-11-22-edge-band-calibration.md),
+    and since #181/#214 both arms refuse a frame larger than served before the fan-out, a refusal here would
+    guard nothing known. Because the file is the resume marker, a flagged pano is said once,
     ever. It is NOT a frame disagreement (S2): no exception, no FrameDisagreementError subclass, which #207
     counts by isinstance."""
 
@@ -901,3 +902,228 @@ class TestTheSweepsCommandLine:
     def test_min_band_must_be_a_fraction(self, tmp_path, value):
         with pytest.raises(SystemExit):
             scan_black_bands.main([str(tmp_path), '--min-band', value])
+
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def test_the_limit_is_the_committed_calibrations_decision():
+    """EDGE_BAND_MAX_FRACTION is the limit rule D1 of the #179 calibration returned on the committed run
+    (reports/2026-11-22-edge-band-calibration.md). It lives here, beside the constant, so a later and separately
+    decided change edits this one line and leaves the dated report alone. The synthetic D1 tests in
+    tests/test_edge_band_calibration_report.py are what keep the decision from being read back from its own output.
+    """
+    import json
+    with open(os.path.join(REPO_ROOT, 'reports', 'data', '2026-11-22-edge-band-calibration.json'),
+              encoding='utf-8') as f:
+        decision = json.load(f)['decision']
+    assert common.EDGE_BAND_MAX_FRACTION == decision['limit']
+
+
+# --- The seam measurement (#274 post-mortem) -------------------------------------------------------------------
+
+SAMPLE_PANO = os.path.normpath(os.path.join(FIXTURES, '..', '..', '..', 'samples', 'sample_pano.jpg'))
+
+
+def wrapping_pano(width=1024, height=512):
+    """A frame whose luma is periodic in x with period `width`, so its left and right edges are neighbours -
+    what a whole 360-degree equirectangular pano is - with a vertical ramp so no row is uniform."""
+    import math
+    image = Image.new('L', (width, height))
+    image.putdata([int(64 + 60 * math.sin(2 * math.pi * x / width) + 100 * y / height)
+                   for y in range(height) for x in range(width)])
+    return image.convert('RGB')
+
+
+class TestTheSeamMeasurement:
+    """#274: a 13312x6656 file of a 16384x8192 pano is a valid, whole JPEG of the top-left 81% of the pano. Every
+    check at the time judged the record or the container, never the picture, and it went unnoticed from 2020 to
+    2026. A whole pano wraps - its first and last columns are neighbours on the sphere - and a corner does not,
+    so seam_mae sees the corruption from the pixels alone, whatever stale field or code path caused it."""
+
+    def test_a_whole_pano_closes_and_its_corner_does_not(self):
+        whole = wrapping_pano()
+        corner = whole.crop((0, 0, int(1024 * 0.8125), int(512 * 0.8125)))   # 26/32 of each axis
+
+        # Not 0: the first and last reduced columns average eight stored columns each, on opposite slopes of
+        # the sine, so they differ as any two neighbouring reduced columns do (~3 here).
+        assert common.seam_mae(whole) < 5.0
+        assert common.seam_mae(corner) > 30.0
+
+    def test_the_real_sample_pano_closes_and_its_cut_corner_does_not(self, tmp_path):
+        """samples/sample_pano.jpg is a real 13312x6656 GSV stitch, through the file path the sweep uses.
+        Measured 2026-12-21: 4.96 whole, 32.1 for the 81% corner, and no tile-boundary cut under 16.95 (cuts
+        between tile boundaries can read lower); the figures are pinned in
+        reports/2026-12-21-truncated-panos-postmortem.md."""
+        common.raise_decompression_bomb_ceiling()
+        with Image.open(SAMPLE_PANO) as image:
+            corner = image.crop((0, 0, 10816, 5408))
+            corner.save(str(tmp_path / 'corner.jpg'), quality=90)
+
+        whole_seam = common.edge_band_report_from_file(SAMPLE_PANO).seam
+        corner_seam = common.edge_band_report_from_file(str(tmp_path / 'corner.jpg')).seam
+
+        assert whole_seam < 8.0 and corner_seam > 3 * whole_seam
+
+    def test_the_in_memory_and_file_paths_agree(self, tmp_path):
+        frame = wrapping_pano()
+        frame.save(str(tmp_path / 'p.jpg'), quality=95)
+
+        from_file = common.edge_band_report_from_file(str(tmp_path / 'p.jpg')).seam
+
+        assert from_file == pytest.approx(common.seam_mae(frame), abs=1.0)
+
+    def test_the_right_strip_is_mirrored_to_meet_the_left_across_the_seam(self, monkeypatch):
+        """With two columns a side, column 0 must meet W-1 and column 1 meet W-2: the order they sit in
+        across the seam. An unmirrored strip compares 0 with W-2 and 1 with W-1."""
+        monkeypatch.setattr(common, 'SEAM_COLUMNS', 2)
+        luma = Image.new('L', (8, 4))
+        for y in range(4):
+            for x, value in zip(range(8), (10, 200, 0, 0, 0, 0, 200, 10)):
+                luma.putpixel((x, y), value)
+
+        assert common._seam_mae_of_luma(luma) == 0.0
+
+    def test_a_frame_with_no_two_sides_is_refused(self):
+        with pytest.raises(ValueError):
+            common._seam_mae_of_luma(Image.new('L', (1, 4)))
+
+    def test_the_sweep_ledgers_it_and_reads_it_back(self, tmp_path):
+        store = build_store(tmp_path)
+        scan_black_bands.scan_store(str(store))
+
+        rows = read_rows(store / scan_black_bands.LEDGER_FILENAME)
+        assert rows and all(float(r['seam_mae']) >= 0 for r in rows)
+        loaded, skipped = scan_black_bands.load_ledger(str(store / scan_black_bands.LEDGER_FILENAME))
+        assert skipped == 0 and len(loaded) == len(STORE_PANOS)
+
+    def test_a_ledger_from_before_the_seam_column_is_kept_aside(self, tmp_path):
+        """The production ledgers on the store were written with nine columns. Appending ten-column rows under
+        that header would put every seam under None and make each row unsound, so the file is set aside."""
+        store = build_store(tmp_path)
+        ledger = store / scan_black_bands.LEDGER_FILENAME
+        nine = [f for f in scan_black_bands.LEDGER_FIELDS if f != 'seam_mae']
+        ledger.write_text(','.join(nine) + '\n')
+
+        summary = scan_black_bands.scan_store(str(store))
+
+        assert (store / (scan_black_bands.LEDGER_FILENAME + '.stale-1')).is_file()
+        assert summary.scanned == len(STORE_PANOS) and summary.current == 0
+
+    def test_the_difference_is_absolute_not_a_net_sum(self):
+        """'Mean absolute': one row brighter on the left and one darker must not cancel. Every other fixture's
+        differences are one-signed, so sum-then-abs passed them all (review 1, S3)."""
+        luma = Image.new('L', (2, 2))
+        luma.putdata([10, 20,     # row 0: left - right = -10
+                      20, 10])    # row 1: left - right = +10
+
+        assert common._seam_mae_of_luma(luma) == 10.0
+
+    def test_the_ledgered_seam_is_the_files_own_measurement(self, tmp_path):
+        """The column must carry seam_mae, not a constant and not another measurement. The fixture panos'
+        seams are not all distinct from their bands, so a pano that wraps with a known non-zero seam is added
+        (review 1, S3)."""
+        store = build_store(tmp_path)
+        (store / 'wr').mkdir()
+        corner = wrapping_pano().crop((0, 0, 832, 416))
+        corner.save(str(store / 'wr' / 'wrPanoAAAAAAAAAAAAAAAA.jpg'), quality=95)
+
+        scan_black_bands.scan_store(str(store))
+
+        rows = {r['pano_id']: r for r in read_rows(store / scan_black_bands.LEDGER_FILENAME)}
+        for pano_id, row in rows.items():
+            path = str(store / pano_id[:2] / (pano_id + '.jpg'))
+            assert float(row['seam_mae']) == pytest.approx(
+                common.edge_band_report_from_file(path).seam, abs=1e-4), pano_id
+        assert float(rows['wrPanoAAAAAAAAAAAAAAAA']['seam_mae']) > 30.0
+
+    def test_a_row_with_a_blank_or_torn_seam_is_not_trusted(self, tmp_path):
+        """A ten-column row whose seam is blank or not a number is not a verdict: it is skipped and its pano
+        scanned again, like any other unsound row (review 1, S3)."""
+        ledger = tmp_path / 'black_bands.csv'
+        sound = ['pAAAAAAAAAAAAAAAAAAAAA', '1', '2', '8', '4', '0.0', '0.0', '0.0', '0.0', '1.5']
+        lines = [','.join(scan_black_bands.LEDGER_FIELDS), ','.join(sound),
+                 ','.join(['qAAAAAAAAAAAAAAAAAAAAA'] + sound[1:-1] + ['']),
+                 ','.join(['rAAAAAAAAAAAAAAAAAAAAA'] + sound[1:-1] + ['x'])]
+        ledger.write_text('\n'.join(lines) + '\n')
+
+        rows, skipped = scan_black_bands.load_ledger(str(ledger))
+
+        assert list(rows) == ['pAAAAAAAAAAAAAAAAAAAAA'] and skipped == 2
+
+    def test_a_report_without_a_seam_is_ledgered_as_nan_and_the_sweep_goes_on(self, tmp_path, monkeypatch):
+        """EdgeBandReport.seam is None for a frame with no two sides, and by default for a hand-built report.
+        Formatting it raised TypeError past the per-pano `except ValueError` and stopped the sweep (review 1,
+        N5); the pano is now ledgered with its bands and `nan` for its seam - "no seam", which a reader of the
+        ledger must skip (review 2, N7). `nan` parses, so the row is sound and not rescanned every run."""
+        store = build_store(tmp_path)
+        bands = common.EdgeBands(0.0, 0.0)
+        monkeypatch.setattr(common, 'edge_band_report_from_file',
+                            lambda path, dims=None: common.EdgeBandReport(bands, bands))
+
+        summary = scan_black_bands.scan_store(str(store))
+
+        assert summary.failed == 0 and summary.clean == len(STORE_PANOS)
+        rows = read_rows(store / scan_black_bands.LEDGER_FILENAME)
+        assert len(rows) == len(STORE_PANOS) and {r['seam_mae'] for r in rows} == {'nan'}
+        loaded, skipped = scan_black_bands.load_ledger(str(store / scan_black_bands.LEDGER_FILENAME))
+        assert skipped == 0 and len(loaded) == len(STORE_PANOS)
+
+    @pytest.mark.parametrize('size', [(1, 1), (4, 4), (8, 64)])
+    def test_a_jpeg_too_narrow_for_a_seam_keeps_its_bands(self, tmp_path, size):
+        """At 1/8, a JPEG 8 px wide or narrower is one reduced column: no two sides. Before the seam it read as
+        zero bands, and it still does; only its seam is None (review 1 and 2, N7). Through the sweep it is
+        ledgered with `nan`, clean, not FAILED - so it no longer exits 1 on every run."""
+        path = tmp_path / 'tiny.jpg'
+        Image.new('RGB', size, (120, 120, 120)).save(str(path), quality=95)
+
+        report = common.edge_band_report_from_file(str(path))
+        assert report.seam is None and report.exact == common.EdgeBands(0.0, 0.0)
+        assert common.edge_black_bands_from_file(str(path)) == common.EdgeBands(0.0, 0.0)
+
+        store = tmp_path / 'store'
+        (store / 'ti').mkdir(parents=True)
+        shutil.copy(str(path), str(store / 'ti' / 'tiPanoAAAAAAAAAAAAAAAA.jpg'))
+        summary = scan_black_bands.scan_store(str(store))
+        assert summary.failed == 0 and summary.clean == 1
+        assert read_rows(store / scan_black_bands.LEDGER_FILENAME)[0]['seam_mae'] == 'nan'
+
+    def test_an_ordinary_pano_still_ledgers_its_measured_seam(self, tmp_path):
+        """The no-seam path must not reach a pano that has two sides: the sample pano's row reads 4.9627, the
+        same value 7e0b4a2 ledgered (constraint for review 2's round: the live calibration's values)."""
+        store = tmp_path / 'store'
+        (store / 'sa').mkdir(parents=True)
+        shutil.copy(SAMPLE_PANO, str(store / 'sa' / 'saPanoAAAAAAAAAAAAAAAA.jpg'))
+        common.raise_decompression_bomb_ceiling()
+
+        scan_black_bands.scan_store(str(store))
+
+        assert read_rows(store / scan_black_bands.LEDGER_FILENAME)[0]['seam_mae'] == '4.9627'
+
+
+class TestTheWorklistIsOnlyAsWholeAsTheLedger:
+    """The work-list is rewritten from the ledger, so a run that leaves panos unreached writes a partial one.
+    After this PR every nine-column ledger is set aside, so the first budgeted sweep after the upgrade replaces
+    a complete work-list with a partial one (review 1, S4). Said on stdout, so an operator does not read the
+    shorter file as fewer bands."""
+
+    def test_a_set_aside_ledger_and_an_unfinished_sweep_say_the_worklist_is_partial(self, tmp_path, capsys):
+        store = build_store(tmp_path)
+        scan_black_bands.scan_store(str(store))
+        worklist = store / scan_black_bands.WORKLIST_FILENAME
+        assert len(read_rows(worklist)) == len(FLAGGED)
+        ledger = store / scan_black_bands.LEDGER_FILENAME
+        nine = [f for f in scan_black_bands.LEDGER_FIELDS if f != 'seam_mae']
+        ledger.write_text(','.join(nine) + '\n')
+        capsys.readouterr()
+
+        summary = scan_black_bands.scan_store(str(store), max_runtime_minutes=0)
+
+        assert summary.unreached == len(STORE_PANOS) and read_rows(worklist) == []
+        out = capsys.readouterr().out
+        assert 'work-list is partial' in out and '%d unreached' % len(STORE_PANOS) in out
+
+    def test_a_finished_sweep_says_nothing_about_it(self, tmp_path, capsys):
+        scan_black_bands.scan_store(str(build_store(tmp_path)))
+
+        assert 'work-list is partial' not in capsys.readouterr().out

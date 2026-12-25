@@ -13,11 +13,13 @@ The one place real bytes are used is the recovery measurement, which is pinned a
 """
 
 import csv
+import errno
 import gzip
 import io
 import json
 import logging
 import os
+import re
 import sys
 
 import numpy as np
@@ -319,10 +321,12 @@ class TestDecideWithoutFetching:
         assert self.decide(tmp_path, record) == ('dims_changed', None)
 
     def test_allow_dims_change_fetches_at_the_worklist_frame_instead(self, tmp_path):
-        store_with_pano(tmp_path)
-        record = {'pano_id': PANO, 'width': 16384, 'height': 8192}
+        # Not the 13312x6656 -> 16384x8192 pair: since #274 that one stays dims_changed under this flag and
+        # goes through --recover-truncated's match gate instead (TestRecoverTruncatedDecisions).
+        store_with_pano(tmp_path, dims=(16384, 8192))
+        record = {'pano_id': PANO, 'width': Z5_DIMS[0], 'height': Z5_DIMS[1]}
 
-        assert self.decide(tmp_path, record, allow_dims_change=True) == (None, (16384, 8192))
+        assert self.decide(tmp_path, record, allow_dims_change=True) == (None, Z5_DIMS)
 
     def test_a_worklist_frame_that_agrees_is_not_a_change(self, tmp_path):
         store_with_pano(tmp_path)
@@ -705,8 +709,9 @@ class TestRefetchStore:
                                                                                   monkeypatch):
         """Same rule, the other flag: 72 of Seattle's 7,914 stop at dims_changed under the default, and a
         later pass that opts into re-framing must reach them."""
-        store_with_pano(tmp_path)
-        record = {'pano_id': PANO, 'width': 16384, 'height': 8192}
+        # A non-pair frame change: the 13312x6656 -> 16384x8192 pair is --recover-truncated's since #274.
+        store_with_pano(tmp_path, dims=(16384, 8192))
+        record = {'pano_id': PANO, 'width': Z5_DIMS[0], 'height': Z5_DIMS[1]}
         no_seams(monkeypatch)
         assert rp.refetch_store(str(tmp_path), [record])['dims_changed'] == 1
 
@@ -714,7 +719,7 @@ class TestRefetchStore:
         counts = rp.refetch_store(str(tmp_path), [record], allow_dims_change=True)
 
         assert counts['replaced'] == 1
-        assert fetched == [(PANO, 16384, 8192, 5)]
+        assert fetched == [(PANO, Z5_DIMS[0], Z5_DIMS[1], 5)]
 
     def test_undersized_is_not_ledgered_and_three_in_a_row_stop_the_run(self, tmp_path, monkeypatch):
         """#73's tripwire, made to trip. If `fover` or an equivalent ever comes back, every fan-out returns
@@ -1999,3 +2004,811 @@ class TestARefusedProbeIsTransient:
         assert self.ledger_rows(tmp_path) == [['pano_id', 'status'], [self.RETIRED, 'gone']]
         assert fetched == []
         assert after == before
+
+
+# --- --recover-truncated (#274) ---------------------------------------------------------------------------
+#
+# A stored 13312x6656 file of a pano recorded (and served) at 16384x8192 is the top-left 26x13 tiles of the
+# 32x16 grid. The mode fetches at the RECORDED frame and swaps only when the fresh stitch's top-left
+# 13312x6656 matches the stored file over the horizon band - recompressed against recompressed - so a swap
+# never deletes a picture Google has since re-rendered.
+#
+# The gate decodes pixels, so the forged-SOF fixture cannot reach it. Everything past the zero-request
+# decisions runs at a scaled geometry (the same 26x13-in-32x16 tile shape at 32-px tiles, every edge
+# MCU-aligned) with real, decodable JPEGs of seeded noise; one test runs the shipped geometry end to end.
+
+SMALL_STORED = (832, 416)        # 26 x 13 tiles of 32 px
+SMALL_RECORDED = (1024, 512)     # 32 x 16 tiles
+SMALL_TILE = 32
+SMALL_BAND = (160, 352)          # tile rows 5-10, the scaled BAND_ROWS[8192]
+SMALL_STORED_BAND = (128, 288)   # tile rows 4-8, the scaled BAND_ROWS[6656]: the WRONG band to read
+REAL_STORED, REAL_RECORDED = (13312, 6656), (16384, 8192)
+
+
+@pytest.fixture
+def small_truncation(monkeypatch):
+    """The mode's geometry, scaled down: one table row, as the shipped one is."""
+    monkeypatch.setattr(rp, 'TRUNCATED_FRAMES', {
+        (SMALL_STORED, SMALL_RECORDED): rp.TruncationGeometry(tile=SMALL_TILE, band_rows=SMALL_BAND)})
+
+
+def noise(seed=274, dims=SMALL_RECORDED):
+    """Seeded RGB noise: the worst case for a JPEG round trip, which is what pins the recompression."""
+    rng = np.random.default_rng(seed)
+    return Image.fromarray(rng.integers(0, 256, size=(dims[1], dims[0], 3), dtype=np.uint8), 'RGB')
+
+
+def store_truncated(tmp_path, truth, pano_id=PANO, mtime='2026-01-01', stored=SMALL_STORED):
+    """The stored file: the top-left `stored` corner of `truth`, saved as the old stitcher saved it."""
+    shard = tmp_path / pano_id[:2]
+    shard.mkdir(parents=True, exist_ok=True)
+    path = shard / (pano_id + '.jpg')
+    truth.crop((0, 0) + stored).save(str(path), 'jpeg')
+    stamp = rp._parse_fixed_after(mtime)
+    os.utime(str(path), (stamp, stamp))
+    return str(path)
+
+
+def recorded(pano_id=PANO, dims=SMALL_RECORDED):
+    return {'pano_id': pano_id, 'width': dims[0], 'height': dims[1]}
+
+
+def serve(monkeypatch, fresh, **kwargs):
+    """Stub the seams so the fan-out returns `fresh` (a copy per call)."""
+    return stub_seams(monkeypatch, fetch=lambda p, w, h, z: gsv.StitchedPano(fresh.copy(), 0, False),
+                      **kwargs)
+
+
+def recover(tmp_path, records, **kwargs):
+    return rp.refetch_store(str(tmp_path), records, recover_truncated=True, **kwargs)
+
+
+def ledger_rows(tmp_path):
+    with open(str(tmp_path / rp.LEDGER_FILENAME), newline='') as f:
+        return list(csv.reader(f))
+
+
+class TestRecoverTruncatedConstants:
+    def test_the_new_outcomes_are_registered(self):
+        assert {'not_truncated', 'recovered', 'mismatch'} <= set(rp.OUTCOMES)
+        assert {'recovered', 'mismatch'} <= set(rp.LEDGERED_OUTCOMES)
+        assert {'recovered', 'mismatch'} <= set(rp.FAN_OUT_OUTCOMES)
+        assert 'not_truncated' not in rp.LEDGERED_OUTCOMES
+        assert rp.RECOVER_REOPENS == ('frame_grew',)
+
+    def test_the_shipped_table_is_the_exact_pair_and_its_band_is_the_recorded_heights(self):
+        """D1: the exact pair only. The band comes from the RECORDED height - the tiles are the true pano's -
+        so it is BAND_ROWS[8192] (2560-5632), not BAND_ROWS[6656]."""
+        assert set(rp.TRUNCATED_FRAMES) == {(REAL_STORED, REAL_RECORDED)}
+        geometry = rp.TRUNCATED_FRAMES[(REAL_STORED, REAL_RECORDED)]
+        assert geometry.tile == gsv_tiles.TILE_SIZE == 512
+        assert tuple(geometry.band_rows) == rp.band_pixel_rows(8192)[1] == (2560, 5632)
+
+    def test_the_band_threshold_separates_the_committed_rerender_populations(self):
+        """MATCH_MAX_BAND_MAE is the geometric midpoint of the two populations in
+        reports/data/2026-09-06-rerender-probe.json (same <= 0.0742, re-rendered >= 3.3823, saved against
+        saved). It must lie strictly between them."""
+        with open(os.path.join(REPO_ROOT, 'reports', 'data', '2026-09-06-rerender-probe.json'),
+                  encoding='utf8') as f:
+            records = json.load(f)['records']
+        same = max(r['horizon']['mae'] for r in records if not r['rerendered'])
+        rerendered = min(r['horizon']['mae'] for r in records if r['rerendered'])
+        assert same < rp.MATCH_MAX_BAND_MAE < rerendered
+        assert rp.MATCH_MAX_BAND_MAE == pytest.approx((same * rerendered) ** 0.5, abs=0.01)
+        assert rp.MATCH_MAX_TILE_MAE == 1.5
+
+
+class TestMatchTruncated:
+    """The gate as a pure function: stored luma in, fresh raster in, numbers and a verdict out."""
+
+    def stored_luma(self, truth):
+        buf = io.BytesIO()
+        truth.crop((0, 0) + SMALL_STORED).save(buf, 'jpeg')
+        buf.seek(0)
+        return rp._luma_of_file(buf)
+
+    def test_the_same_picture_matches_at_zero_recompressed_and_well_above_threshold_raw(self):
+        """Recompression is the point: stored-against-raw reads well above 0.5 on the same picture, so a
+        gate that skipped the re-encode would refuse every truncated file."""
+        truth = noise()
+        result = rp.match_truncated(self.stored_luma(truth), truth, SMALL_BAND, SMALL_TILE, detail=True)
+
+        assert result['match'] is True
+        assert result['band_mae'] < 0.01
+        assert result['worst_tile_mae'] < 0.01
+        assert result['band_mae_raw'] > rp.MATCH_MAX_BAND_MAE
+
+    def test_a_different_picture_is_a_mismatch(self):
+        result = rp.match_truncated(self.stored_luma(noise(1)), noise(2), SMALL_BAND, SMALL_TILE)
+
+        assert result['match'] is False
+        assert result['band_mae'] > rp.MATCH_MAX_BAND_MAE
+
+    def test_the_raw_figures_are_computed_only_for_the_record(self):
+        """#275 review S1: band_mae_raw and tile_frac_over_8 each cost a raster, and only --measure reads them."""
+        truth = noise()
+        result = rp.match_truncated(self.stored_luma(truth), truth, SMALL_BAND, SMALL_TILE)
+
+        assert set(result) == {'match', 'band_mae', 'worst_tile_mae'}
+
+    @pytest.mark.parametrize('detail, diffs_per_strip', [(False, 1), (True, 2)])
+    def test_the_raw_diff_is_skipped_unless_asked(self, monkeypatch, detail, diffs_per_strip):
+        """#275 review 2: the key check above passes with the loop's `if detail:` removed, since the result
+        keys are added by a second branch. Counting _abs_diff calls kills that mutant."""
+        truth = noise()
+        stored = self.stored_luma(truth)
+        calls = []
+        real = rp._abs_diff
+        monkeypatch.setattr(rp, '_abs_diff', lambda a, b: calls.append(1) or real(a, b))
+
+        rp.match_truncated(stored, truth, SMALL_BAND, SMALL_TILE, detail=detail)
+
+        assert len(calls) == diffs_per_strip * (SMALL_BAND[1] - SMALL_BAND[0]) // SMALL_TILE
+
+    @pytest.mark.parametrize('band, tile', [
+        ((160, 360), SMALL_TILE),     # the band's height: 200 rows, so 8 would be dropped silently
+        (SMALL_BAND, 48),             # the stored width: 832 is not a multiple of 48
+    ])
+    def test_a_tile_that_does_not_divide_the_band_is_refused(self, band, tile):
+        """A partial strip would silently leave the tile check (second review, finding 3)."""
+        truth = noise()
+        with pytest.raises(ValueError, match='does not divide'):
+            rp.match_truncated(self.stored_luma(truth), truth, band, tile)
+
+    @pytest.mark.parametrize('band, tile', [
+        (SMALL_BAND, 0),                                # tile 0 would be a ZeroDivisionError
+        (SMALL_BAND, -32),
+        ((SMALL_STORED[1] - 64, SMALL_STORED[1] + 32), SMALL_TILE),   # runs past the stored file
+        ((-32, 64), SMALL_TILE),
+        ((SMALL_BAND[0], SMALL_BAND[0]), SMALL_TILE),   # empty
+    ])
+    def test_a_band_or_tile_that_does_not_fit_the_file_is_refused(self, band, tile):
+        """#275 review 2: before, a band past the file's last row made numpy return a short strip, and the
+        error was a reshape's, not one naming the band."""
+        truth = noise()
+        with pytest.raises(ValueError, match='do not fit'):
+            rp.match_truncated(self.stored_luma(truth), truth, band, tile)
+
+    def test_every_table_row_divides_into_whole_tiles(self):
+        for (stored, _recorded), geometry in rp.TRUNCATED_FRAMES.items():
+            top, bottom = geometry.band_rows
+            assert geometry.tile > 0
+            assert stored[0] % geometry.tile == 0 and (bottom - top) % geometry.tile == 0
+            assert 0 <= top < bottom <= stored[1]
+            # Strip edges on 16-px MCU boundaries (4:2:0 is 16x16), so each strip encodes alone as it does
+            # inside the whole band; that is what the strip-at-a-time gate rests on (#275 review 2).
+            assert geometry.tile % 16 == 0 and top % 16 == 0
+
+    def test_it_reports_a_per_tile_grid_over_the_band(self):
+        truth = noise()
+        result = rp.match_truncated(self.stored_luma(truth), truth, SMALL_BAND, SMALL_TILE, detail=True)
+
+        grid = result['tile_frac_over_8']
+        assert len(grid) == (SMALL_BAND[1] - SMALL_BAND[0]) // SMALL_TILE == 6
+        assert all(len(row) == SMALL_STORED[0] // SMALL_TILE == 26 for row in grid)
+
+
+class TestRecoverTruncatedDecisions:
+    """The zero-request half: which rows the mode will fetch, and at what frame."""
+
+    def decide(self, tmp_path, record, recover_truncated=True, allow_dims_change=False, fixed_after='2026-08-07'):
+        return rp.decide_without_fetching(str(tmp_path), record, rp._parse_fixed_after(fixed_after),
+                                          allow_dims_change, recover_truncated=recover_truncated)
+
+    def test_the_pair_is_fetched_at_the_recorded_frame(self, tmp_path):
+        store_with_pano(tmp_path, dims=REAL_STORED)
+
+        assert self.decide(tmp_path, recorded(dims=REAL_RECORDED)) == (None, REAL_RECORDED)
+
+    @pytest.mark.parametrize('stored, listed', [
+        (REAL_RECORDED, REAL_RECORDED),     # already at the recorded frame
+        (REAL_STORED, None),                # no recorded frame in the work-list
+        (REAL_STORED, (14336, 7168)),       # another pair
+        ((8192, 4096), REAL_RECORDED),      # a sub-grid the table does not hold (D1)
+    ])
+    def test_anything_but_the_pair_is_not_truncated_at_zero_requests(self, tmp_path, monkeypatch, stored,
+                                                                     listed):
+        no_seams(monkeypatch)
+        store_with_pano(tmp_path, dims=stored)
+        record = {'pano_id': PANO} if listed is None else recorded(dims=listed)
+
+        assert self.decide(tmp_path, record) == ('not_truncated', None)
+        counts = recover(tmp_path, [record])
+        assert counts['not_truncated'] == 1
+        assert rp.load_ledger(str(tmp_path / rp.LEDGER_FILENAME)) == set()
+
+    def test_absent_is_still_absent(self, tmp_path):
+        assert self.decide(tmp_path, recorded(dims=REAL_RECORDED)) == ('absent', None)
+
+    def test_a_cut_short_file_of_the_right_dims_is_unreadable_and_never_reaches_the_breaker(self, tmp_path,
+                                                                                           monkeypatch):
+        """Its header still says 13312x6656, so only the whole-file check sees it. Zero requests, and one
+        more than the breaker's limit of them must all be decided."""
+        no_seams(monkeypatch)
+        ids = ['p%02d%s' % (i, 'X' * 17) for i in range(rp.MAX_CONSECUTIVE_FAILURES + 1)]
+        for pano_id in ids:
+            path = store_with_pano(tmp_path, pano_id, dims=REAL_STORED)
+            data = open(path, 'rb').read()
+            with open(path, 'wb') as f:
+                f.write(data[:len(data) // 2])
+        assert self.decide(tmp_path, recorded(ids[0], REAL_RECORDED)) == ('unreadable', None)
+
+        counts = recover(tmp_path, [recorded(p, REAL_RECORDED) for p in ids])
+
+        assert counts['unreadable'] == len(ids)
+        assert 'stop_reason' not in counts and not counts['transient_failures']
+
+    def test_the_fixed_after_gate_does_not_apply(self, tmp_path):
+        """A truncated file written after 2026-08-07 is still truncated; `already_clean` would skip it."""
+        store_with_pano(tmp_path, dims=REAL_STORED, mtime='2026-12-01')
+
+        assert self.decide(tmp_path, recorded(dims=REAL_RECORDED)) == (None, REAL_RECORDED)
+
+    def test_allow_dims_change_no_longer_swaps_the_pair_ungated(self, tmp_path, caplog, capsys):
+        """Without the mode, --allow-dims-change used to fetch the pair at 16384x8192 and swap it with no
+        match gate. Now the pair stays dims_changed, with a pointer to the mode on both channels."""
+        store_with_pano(tmp_path, dims=REAL_STORED)
+
+        with caplog.at_level(logging.WARNING):
+            assert self.decide(tmp_path, recorded(dims=REAL_RECORDED), recover_truncated=False,
+                               allow_dims_change=True) == ('dims_changed', None)
+
+        assert '--recover-truncated' in capsys.readouterr().out
+        assert '--recover-truncated' in caplog.text
+
+    def test_allow_dims_change_on_a_non_pair_behaves_as_before(self, tmp_path):
+        store_with_pano(tmp_path, dims=REAL_RECORDED)
+
+        assert self.decide(tmp_path, recorded(dims=REAL_STORED), recover_truncated=False,
+                           allow_dims_change=True) == (None, REAL_STORED)
+
+
+class TestRecoverTruncatedSwap:
+    def test_a_matching_fetch_is_recovered_at_the_recorded_frame(self, tmp_path, monkeypatch, small_truncation):
+        truth = noise()
+        path = store_truncated(tmp_path, truth)
+        fetched = serve(monkeypatch, truth)
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['recovered'] == 1
+        assert fetched == [(PANO, SMALL_RECORDED[0], SMALL_RECORDED[1], 5)]
+        with Image.open(path) as im:
+            assert im.size == SMALL_RECORDED
+        assert ledger_rows(tmp_path) == [['pano_id', 'status'], [PANO, 'recovered']]
+        assert list((tmp_path / PANO[:2]).glob('*.part')) == []
+
+    def test_a_different_picture_is_a_mismatch_and_the_stored_file_survives(self, tmp_path, monkeypatch,
+                                                                            small_truncation, caplog, capsys):
+        path = store_truncated(tmp_path, noise(1))
+        before = open(path, 'rb').read()
+        serve(monkeypatch, noise(2))
+
+        with caplog.at_level(logging.WARNING):
+            counts = recover(tmp_path, [recorded()])
+
+        assert counts['mismatch'] == 1 and not counts['recovered']
+        assert open(path, 'rb').read() == before
+        assert ledger_rows(tmp_path) == [['pano_id', 'status'], [PANO, 'mismatch']]
+        (line,) = [r.getMessage() for r in caplog.records if 'mismatch' in r.getMessage() and PANO in r.getMessage()]
+        assert 'band MAE' in line and 'worst tile MAE' in line
+        assert PANO in capsys.readouterr().out
+
+    def test_a_difference_only_in_the_stored_heights_band_rows_is_still_recovered(self, tmp_path, monkeypatch,
+                                                                                  small_truncation):
+        """Pins the band SOURCE: rows 128-160 are inside the scaled BAND_ROWS[6656] but above the scaled
+        BAND_ROWS[8192]. A gate that read the stored height's band would see this and refuse."""
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        fresh = truth.copy()
+        fresh.paste(noise(9, (SMALL_STORED[0], SMALL_BAND[0] - SMALL_STORED_BAND[0])), (0, SMALL_STORED_BAND[0]))
+        serve(monkeypatch, fresh)
+
+        assert recover(tmp_path, [recorded()])['recovered'] == 1
+
+    # #275 review 2: the first and last tile rows and the last column are where the strip loop's bounds
+    # live; range(rows - 1) and range(1, rows) each pass every interior position.
+    @pytest.mark.parametrize('column, row', [(3, 2), (0, 0), (SMALL_STORED[0] // SMALL_TILE - 1,
+                                                          (SMALL_BAND[1] - SMALL_BAND[0]) // SMALL_TILE - 1)],
+                             ids=['interior', 'first-row', 'last-row-last-column'])
+    def test_one_changed_tile_is_a_mismatch_even_when_the_band_mean_passes(self, tmp_path, monkeypatch,
+                                                                         small_truncation, column, row):
+        truth = noise()
+        path = store_truncated(tmp_path, truth)
+        before = open(path, 'rb').read()
+        fresh = truth.copy()
+        fresh.paste(noise(9, (SMALL_TILE, SMALL_TILE)), (SMALL_TILE * column, SMALL_BAND[0] + SMALL_TILE * row))
+        serve(monkeypatch, fresh)
+        measurements = []
+
+        outcome = rp.refetch_pano(str(tmp_path), recorded(), SMALL_RECORDED, rp.MAX_BLACK_FRACTION, True,
+                                  measurements, recover_truncated=True)
+
+        assert outcome == 'mismatch'
+        assert open(path, 'rb').read() == before
+        (record,) = measurements
+        assert record['band_mae'] < rp.MATCH_MAX_BAND_MAE < rp.MATCH_MAX_TILE_MAE < record['worst_tile_mae']
+
+    def test_a_one_level_shift_fails_the_band_check_alone(self, tmp_path, monkeypatch, small_truncation):
+        """#275 review S3: the band threshold as a gate. +1 on every channel moves luma by one level,
+        on the first 24 of every 32 rows, so the band reads 0.83 and the worst tile 1.25 - under
+        MATCH_MAX_TILE_MAE - and only the band check (0.5) refuses it. Kills `'match': worst_tile <= max_tile_mae`."""
+        truth = noise()
+        path = store_truncated(tmp_path, truth)
+        before = open(path, 'rb').read()
+        pixels = np.asarray(truth, dtype=np.int16).copy()
+        for y in range(0, pixels.shape[0], 32):
+            pixels[y:y + 24] += 1
+        shifted = Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8))
+        serve(monkeypatch, shifted)
+        measurements = []
+
+        outcome = rp.refetch_pano(str(tmp_path), recorded(), SMALL_RECORDED, rp.MAX_BLACK_FRACTION, True,
+                                  measurements, recover_truncated=True)
+
+        assert outcome == 'mismatch'
+        assert open(path, 'rb').read() == before
+        (record,) = measurements
+        assert rp.MATCH_MAX_BAND_MAE < record['band_mae'] < rp.MATCH_MAX_TILE_MAE
+        assert record['worst_tile_mae'] <= rp.MATCH_MAX_TILE_MAE
+
+    def test_a_stored_file_that_will_not_decode_is_unreadable_before_any_request(self, tmp_path, monkeypatch,
+                                                                                 small_truncation):
+        """Header and end marker whole, so stored_jpeg_verdict's cheap check passes it; but its scan names a
+        component the frame does not have, so libjpeg refuses the body. Before the #275 review this failed only
+        after the fan-out, on every run. (A forged-SOF file is no use here: libjpeg pads a premature end with
+        grey and decodes it.)"""
+        path = store_truncated(tmp_path, noise())
+        data = bytearray(open(path, 'rb').read())
+        data[data.index(b'\xff\xda') + 5] = 9          # SOS component selector: no component 9 exists
+        open(path, 'wb').write(bytes(data))
+        assert common.stored_jpeg_verdict(path) == common.STORED_JPEG_COMPLETE
+        no_seams(monkeypatch)
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['unreadable'] == 1 and not counts['transient_failures']
+
+    @pytest.mark.parametrize('error', [PermissionError(errno.EACCES, 'denied'), OSError(errno.EIO, 'I/O error'),
+                                       FileNotFoundError(errno.ENOENT, 'gone')])
+    def test_an_os_error_reading_the_stored_file_is_transient_not_unreadable(self, tmp_path, monkeypatch,
+                                                                             small_truncation, error):
+        """#275 review 2: `unreadable` is a statement about the file's bytes. An OS error (a flaky mount, a
+        permission) says nothing about them, so it is a transient failure, retried next run."""
+        store_truncated(tmp_path, noise())
+        no_seams(monkeypatch)
+
+        def fail(fp):
+            raise error
+        monkeypatch.setattr(rp, '_luma_of_file', fail)
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['transient_failures'] == 1 and not counts['unreadable']
+        assert ledger_rows(tmp_path)[1:] == []
+
+    @pytest.mark.parametrize('outcome_if_unchanged, fresh_seed', [('recovered', None), ('mismatch', 9)])
+    def test_a_stored_file_that_changes_during_the_fetch_is_neither_judged_nor_swapped(
+            self, tmp_path, monkeypatch, small_truncation, outcome_if_unchanged, fresh_seed):
+        """#275 review 2: the luma is decoded before the fetch; a file rewritten while the fan-out ran (another
+        writer, a restore) must not be judged on that stale decode, nor overwritten. Transient, unledgered."""
+        truth = noise()
+        path = store_truncated(tmp_path, truth)
+        fresh = truth if fresh_seed is None else noise(fresh_seed, SMALL_RECORDED)
+
+        def fetch_while_someone_writes(pano_id, w, h, z):
+            stat = os.stat(path)
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10 ** 9))
+            return gsv.StitchedPano(fresh.copy(), 0, False)
+        stub_seams(monkeypatch, fetch=fetch_while_someone_writes)
+        changed = open(path, 'rb').read()
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['transient_failures'] == 1 and not counts[outcome_if_unchanged]
+        assert open(path, 'rb').read() == changed
+        assert ledger_rows(tmp_path)[1:] == []
+
+    def test_a_stored_file_that_changes_while_the_gate_runs_is_not_swapped(self, tmp_path, monkeypatch,
+                                                                         small_truncation):
+        """The second check, just before the swap: the gate takes seconds at the shipped size. Kills its
+        removal, which the test above cannot see (the first check fires there)."""
+        truth = noise()
+        path = store_truncated(tmp_path, truth)
+        serve(monkeypatch, truth)
+        real = rp.match_truncated
+
+        def match_while_someone_writes(*args, **kwargs):
+            stat = os.stat(path)
+            os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns + 10 ** 9))
+            return real(*args, **kwargs)
+        monkeypatch.setattr(rp, 'match_truncated', match_while_someone_writes)
+        before = open(path, 'rb').read()
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['transient_failures'] == 1 and not counts['recovered']
+        assert open(path, 'rb').read() == before
+        assert ledger_rows(tmp_path)[1:] == []
+
+    def test_the_gate_runs_before_any_write(self, tmp_path, monkeypatch, small_truncation):
+        store_truncated(tmp_path, noise(1))
+        serve(monkeypatch, noise(2))
+        monkeypatch.setattr(rp, 'atomic_output_path', lambda *a, **k: pytest.fail('wrote before the gate'))
+        monkeypatch.setattr(rp, 'write_downscaled_sidecar', lambda *a, **k: pytest.fail('copy before the gate'))
+
+        assert rp.refetch_pano(str(tmp_path), recorded(), SMALL_RECORDED, rp.MAX_BLACK_FRACTION, False, [],
+                               recover_truncated=True) == 'mismatch'
+
+    @pytest.mark.parametrize('outcome, seams', [
+        ('gone', dict(resolve=lambda info: None)),
+        ('frame_grew', dict(covers=False)),
+        ('frame_shrank', dict(covers=SHRANK)),
+        ('upscaled', dict(fetch=lambda p, w, h, z: gsv.StitchedPano(noise(3, (w, h)), 0, True))),
+        ('undersized', dict(fetch=lambda p, w, h, z: gsv.StitchedPano(noise(3, (w, h)), 7, False))),
+        ('too_black', dict(fetch=lambda p, w, h, z: gsv.StitchedPano(Image.new('RGB', (w, h)), 0, False))),
+        # The mode's own refusal (#275 review S2): a copy rewritten from a re-rendered stitch beside the kept
+        # pano would read as current for ever.
+        ('mismatch', dict(fetch=lambda p, w, h, z: gsv.StitchedPano(noise(2, (w, h)), 0, False))),
+    ])
+    def test_every_older_refusal_still_leaves_the_file_and_its_copy_alone(self, tmp_path, monkeypatch,
+                                                                          small_truncation, outcome, seams):
+        monkeypatch.setattr(common, 'DOWNSCALED_MAX_WIDTH', 512)
+        path = store_truncated(tmp_path, noise())
+        sidecar = common.downscaled_sidecar_path(path)
+        Image.new('RGB', (512, 256), (200, 20, 20)).save(sidecar, 'JPEG')
+        before, copy_before = open(path, 'rb').read(), open(sidecar, 'rb').read()
+        stub_seams(monkeypatch, **seams)
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts[outcome] == 1
+        assert open(path, 'rb').read() == before
+        assert open(sidecar, 'rb').read() == copy_before
+        assert ([PANO, outcome] in ledger_rows(tmp_path)) == (outcome in rp.LEDGERED_OUTCOMES)
+
+    def test_mismatch_and_recovered_exit_zero(self, tmp_path, monkeypatch, small_truncation, capsys):
+        store_truncated(tmp_path, noise(1), 'aaBBccDDeeFFggHHiiJJ')
+        store_truncated(tmp_path, noise(5), 'zzYYxxWWvvUUttSSrrQQ')
+        stub_seams(monkeypatch, fetch=lambda p, w, h, z: gsv.StitchedPano(noise(5 if p.startswith('zz') else 2),
+                                                                          0, False))
+        worklist = tmp_path / 'w.csv'
+        worklist.write_text('pano_id,width,height\naaBBccDDeeFFggHHiiJJ,1024,512\nzzYYxxWWvvUUttSSrrQQ,1024,512\n')
+
+        assert rp.main([str(tmp_path), '--worklist', str(worklist), '--recover-truncated']) == 0
+
+        out = capsys.readouterr().out
+        assert 'mismatch' in out and 'recovered' in out
+
+
+class TestRecoverTruncatedLedger:
+    def seed_ledger(self, tmp_path, *statuses):
+        (tmp_path / rp.LEDGER_FILENAME).write_text(
+            'pano_id,status\n' + ''.join('%s,%s\n' % (PANO, s) for s in statuses))
+
+    def test_a_prior_frame_grew_does_not_block_the_mode(self, tmp_path, monkeypatch, small_truncation):
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        self.seed_ledger(tmp_path, 'frame_grew')
+        fetched = serve(monkeypatch, truth)
+
+        counts = recover(tmp_path, [recorded()])
+
+        assert counts['recovered'] == 1 and len(fetched) == 1
+        assert not counts['skipped_ledgered']
+
+    @pytest.mark.parametrize('status', ['gone', 'replaced', 'recovered', 'mismatch', 'upscaled', 'too_black'])
+    def test_every_other_ledgered_status_blocks_the_mode_at_zero_requests(self, tmp_path, monkeypatch,
+                                                                          small_truncation, status):
+        store_truncated(tmp_path, noise())
+        self.seed_ledger(tmp_path, 'frame_grew', status)
+        no_seams(monkeypatch)
+
+        assert recover(tmp_path, [recorded()])['skipped_ledgered'] == 1
+
+    def test_without_the_flag_a_frame_grew_row_still_blocks(self, tmp_path, monkeypatch):
+        store_with_pano(tmp_path)
+        self.seed_ledger(tmp_path, 'frame_grew')
+        no_seams(monkeypatch)
+
+        assert rp.refetch_store(str(tmp_path), [{'pano_id': PANO}])['skipped_ledgered'] == 1
+
+    def test_a_second_frame_grew_in_the_mode_does_not_grow_the_ledger(self, tmp_path, monkeypatch,
+                                                                     small_truncation):
+        store_truncated(tmp_path, noise())
+        self.seed_ledger(tmp_path, 'frame_grew')
+        stub_seams(monkeypatch, covers=False)
+
+        assert recover(tmp_path, [recorded()])['frame_grew'] == 1
+        assert ledger_rows(tmp_path).count([PANO, 'frame_grew']) == 1
+
+    def test_load_ledger_statuses_keeps_every_status_per_id(self, tmp_path):
+        self.seed_ledger(tmp_path, 'frame_grew', 'gone', 'teleported')
+
+        assert rp.load_ledger_statuses(str(tmp_path / rp.LEDGER_FILENAME)) == {PANO: {'frame_grew', 'gone'}}
+
+
+class TestRecoverTruncatedDisplayCopy:
+    CAP = 512
+
+    @pytest.fixture
+    def small_cap(self, monkeypatch):
+        monkeypatch.setattr(common, 'DOWNSCALED_MAX_WIDTH', self.CAP)
+
+    def seeded(self, tmp_path, truth, with_copy=True):
+        path = store_truncated(tmp_path, truth)
+        sidecar = common.downscaled_sidecar_path(path)
+        if with_copy:
+            # Cut from the truncated file: the SAME dims a copy of the recovered file has (downscaled_size
+            # gives 512x256 for both 832x416 and 1024x512), so only its pixels can tell it is stale.
+            with Image.open(path) as old:
+                old.resize((self.CAP, self.CAP // 2), Image.BOX).save(sidecar, 'JPEG')
+        return path, sidecar
+
+    def test_an_existing_copy_is_rewritten_from_the_recovered_raster(self, tmp_path, monkeypatch, small_cap,
+                                                                     small_truncation):
+        truth = noise()
+        path, sidecar = self.seeded(tmp_path, truth)
+        stale = np.asarray(Image.open(sidecar).convert('L'), dtype=np.float32)
+        serve(monkeypatch, truth)
+
+        assert recover(tmp_path, [recorded()])['recovered'] == 1
+
+        expected = np.asarray(truth.resize((self.CAP, self.CAP // 2), Image.BOX).convert('L'), dtype=np.float32)
+        with Image.open(sidecar) as copy:
+            assert copy.size == (self.CAP, self.CAP // 2)
+            fresh = np.asarray(copy.convert('L'), dtype=np.float32)
+        assert abs(fresh - expected).mean() < abs(stale - expected).mean() / 2
+
+    def test_no_copy_is_created_where_there_was_none(self, tmp_path, monkeypatch, small_cap, small_truncation):
+        truth = noise()
+        path, sidecar = self.seeded(tmp_path, truth, with_copy=False)
+        serve(monkeypatch, truth)
+
+        assert recover(tmp_path, [recorded()])['recovered'] == 1
+        assert not os.path.exists(sidecar)
+
+    def test_a_failed_rewrite_deletes_the_copy_and_the_swap_stands(self, tmp_path, monkeypatch, small_cap,
+                                                                   small_truncation):
+        truth = noise()
+        path, sidecar = self.seeded(tmp_path, truth)
+        serve(monkeypatch, truth)
+
+        def refuse(*args, **kwargs):
+            raise OSError(28, 'No space left on device')
+
+        monkeypatch.setattr(rp, 'write_downscaled_sidecar', refuse)
+
+        assert recover(tmp_path, [recorded()])['recovered'] == 1
+        assert not os.path.exists(sidecar)
+        with Image.open(path) as im:
+            assert im.size == SMALL_RECORDED
+
+
+class TestRecoverTruncatedMeasure:
+    KEYS = {'mode', 'outcome', 'pano_id', 'band_mae', 'band_mae_raw', 'worst_tile_mae', 'tile_frac_over_8',
+            'below_band_mae', 'max_band_mae', 'max_tile_mae', 'stored_dims', 'recorded_dims', 'old_bytes',
+            'stored_mtime'}
+
+    def records(self, tmp_path):
+        return [json.loads(line) for line in
+                (tmp_path / rp.TRUNCATED_MEASUREMENTS_FILENAME).read_text().splitlines()]
+
+    @pytest.mark.parametrize('outcome', ['recovered', 'mismatch'])
+    def test_both_outcomes_write_a_record(self, tmp_path, monkeypatch, small_truncation, outcome):
+        truth = noise(1)
+        path = store_truncated(tmp_path, truth)
+        old_bytes = os.path.getsize(path)
+        serve(monkeypatch, truth if outcome == 'recovered' else noise(2))
+
+        assert recover(tmp_path, [recorded()], measure=True)[outcome] == 1
+
+        (record,) = self.records(tmp_path)
+        assert self.KEYS <= set(record)
+        assert record['outcome'] == outcome and record['mode'] == 'recover_truncated'
+        assert record['pano_id'] == PANO and record['old_bytes'] == old_bytes
+        assert record['stored_dims'] == list(SMALL_STORED) and record['recorded_dims'] == list(SMALL_RECORDED)
+        assert record['max_band_mae'] == rp.MATCH_MAX_BAND_MAE and record['max_tile_mae'] == rp.MATCH_MAX_TILE_MAE
+
+    def test_no_record_for_a_swap_whose_save_failed(self, tmp_path, monkeypatch, small_truncation):
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        real_save = Image.Image.save
+
+        def only_the_panorama_fails(self, fp, *args, **kwargs):
+            if str(fp).endswith('.jpg.part'):
+                raise OSError(28, 'No space left on device')
+            return real_save(self, fp, *args, **kwargs)
+
+        monkeypatch.setattr(Image.Image, 'save', only_the_panorama_fails)
+        serve(monkeypatch, truth)
+
+        counts = recover(tmp_path, [recorded()], measure=True)
+
+        assert counts['transient_failures'] == 1
+        assert not (tmp_path / rp.TRUNCATED_MEASUREMENTS_FILENAME).exists()
+
+    def test_the_mode_writes_its_own_file_not_the_fover_one(self, tmp_path, monkeypatch, small_truncation):
+        """The two record schemas differ, and reports/scripts/refetch_pilot.py reads the fover file (#275 review)."""
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        serve(monkeypatch, truth)
+
+        recover(tmp_path, [recorded()], measure=True)
+
+        assert rp.TRUNCATED_MEASUREMENTS_FILENAME != rp.MEASUREMENTS_FILENAME
+        assert not (tmp_path / rp.MEASUREMENTS_FILENAME).exists()
+        assert len(self.records(tmp_path)) == 1
+
+    def test_the_numbers_the_pilot_reads_are_pinned_by_value(self, tmp_path, monkeypatch, small_truncation):
+        """#275 review S4: below_band_mae and tile_frac_over_8 are what the pilot sets MATCH_MAX_TILE_MAE and
+        the near-ground question from. One tile in the band and every row below it are replaced with other
+        noise; everything else is the stored picture. Kills `below_mae = 0.0` and a MATCH_PIXEL_DIFF of 80."""
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        fresh = truth.copy()
+        changed = (3, 2)                                   # (column, row) of the changed tile in the band
+        fresh.paste(noise(9, (SMALL_TILE, SMALL_TILE)),
+                    (SMALL_TILE * changed[0], SMALL_BAND[0] + SMALL_TILE * changed[1]))
+        fresh.paste(noise(10, (SMALL_RECORDED[0], SMALL_RECORDED[1] - SMALL_BAND[1])), (0, SMALL_BAND[1]))
+        serve(monkeypatch, fresh)
+
+        assert recover(tmp_path, [recorded()], measure=True)['mismatch'] == 1
+
+        (record,) = self.records(tmp_path)
+        grid = record['tile_frac_over_8']
+        # Two independent uniform noises differ by more than 8 on ~94% of pixels, and by more than 80 on ~40%.
+        assert grid[changed[1]][changed[0]] == pytest.approx(0.94, abs=0.03)
+        assert sum(v for row in grid for v in row) == pytest.approx(grid[changed[1]][changed[0]])
+        # Independent uniform noise: the expected |difference| is ~85 luma levels before JPEG; well above 40.
+        assert record['below_band_mae'] > 40
+        assert record['band_mae_raw'] > rp.MATCH_MAX_BAND_MAE
+
+    def test_an_unchanged_ground_reads_zero(self, tmp_path, monkeypatch, small_truncation):
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        serve(monkeypatch, truth)
+
+        recover(tmp_path, [recorded()], measure=True)
+
+        (record,) = self.records(tmp_path)
+        assert record['below_band_mae'] < 0.01
+        assert all(v == 0 for row in record['tile_frac_over_8'] for v in row)
+
+
+class TestRecoverTruncatedSideEffects:
+    def test_it_never_touches_the_nightly_ledgers_or_the_depth_artifacts(self, tmp_path, monkeypatch,
+                                                                         small_truncation):
+        truth = noise()
+        store_truncated(tmp_path, truth)
+        sentinels = {'pano_id_log.csv': 'pano_id,downloaded,fetched_at\n%s,1,\n' % PANO,
+                     'depth_log.csv': 'pano_id,status\n%s,saved\n' % PANO,
+                     'log.csv': '2026-01-01,0,0,0,0,0\n'}
+        for name, body in sentinels.items():
+            (tmp_path / name).write_text(body)
+        artifact = tmp_path / PANO[:2] / (PANO + '.depth.npz')
+        artifact.write_bytes(b'depth artifact bytes')
+        serve(monkeypatch, truth)
+
+        assert recover(tmp_path, [recorded()])['recovered'] == 1
+
+        for name, body in sentinels.items():
+            assert (tmp_path / name).read_text() == body
+        assert artifact.read_bytes() == b'depth artifact bytes'
+
+
+class TestRecoverTruncatedCommandLine:
+    def worklist(self, tmp_path, text):
+        path = tmp_path / 'work.csv'
+        path.write_text(text, encoding='utf8')
+        return str(path)
+
+    @pytest.mark.parametrize('extra', [['--from-store'], ['--worklist', 'w.csv', '--allow-dims-change']])
+    def test_the_mode_refuses_the_flags_that_would_bypass_it(self, tmp_path, capsys, extra):
+        with pytest.raises(SystemExit) as excinfo:
+            rp.main([str(tmp_path), '--recover-truncated'] + extra)
+
+        assert excinfo.value.code == 2
+        assert '--recover-truncated' in capsys.readouterr().err
+
+    def test_worklist_city_needs_a_worklist(self, tmp_path, capsys):
+        with pytest.raises(SystemExit) as excinfo:
+            rp.main([str(tmp_path), '--from-store', '--worklist-city', 'columbus'])
+
+        assert excinfo.value.code == 2
+
+    def test_the_census_column_spelling_is_read_as_the_recorded_frame(self, tmp_path):
+        path = self.worklist(tmp_path, 'city,pano_id,native_w,native_h,recorded_w,recorded_h,mtime,file_bytes\n'
+                                       'columbus,abc,13312,6656,16384,8192,1700000000,123\n')
+
+        assert rp.read_worklist(path, city='columbus') == [{'pano_id': 'abc', 'width': 16384, 'height': 8192}]
+
+    def test_a_file_with_both_spellings_is_refused(self, tmp_path):
+        path = self.worklist(tmp_path, 'pano_id,width,height,recorded_w,recorded_h\nabc,1,2,3,4\n')
+
+        with pytest.raises(ValueError):
+            rp.read_worklist(path)
+
+    def test_worklist_city_filters_on_the_exact_string(self, tmp_path):
+        path = self.worklist(tmp_path, 'city,pano_id,recorded_w,recorded_h\n'
+                                       'columbus,abc,16384,8192\nColumbus,def,16384,8192\nseattle,ghi,16384,8192\n')
+
+        assert [r['pano_id'] for r in rp.read_worklist(path, city='columbus')] == ['abc']
+
+    def test_a_city_column_without_the_flag_is_refused(self, tmp_path):
+        path = self.worklist(tmp_path, 'city,pano_id,recorded_w,recorded_h\ncolumbus,abc,16384,8192\n')
+
+        with pytest.raises(ValueError) as exc:
+            rp.read_worklist(path)
+        assert '--worklist-city' in str(exc.value)
+
+    def test_a_city_that_matches_no_row_is_refused(self, tmp_path):
+        path = self.worklist(tmp_path, 'city,pano_id,recorded_w,recorded_h\ncolumbus,abc,16384,8192\n')
+
+        with pytest.raises(ValueError) as exc:
+            rp.read_worklist(path, city='columbus-oh')
+        assert 'columbus-oh' in str(exc.value)
+
+    def test_worklist_city_reaches_the_reader_through_main(self, tmp_path, monkeypatch, capsys):
+        """Kills dropping `city=args.worklist_city` from main (#275 review)."""
+        no_seams(monkeypatch)
+        store_with_pano(tmp_path, dims=REAL_STORED)
+        path = self.worklist(tmp_path, 'city,pano_id,recorded_w,recorded_h\n'
+                                       'columbus,%s,16384,8192\nseattle,zzYYxxWWvvUUttSSrrQQ,16384,8192\n' % PANO)
+
+        assert rp.main([str(tmp_path), '--worklist', path, '--worklist-city', 'columbus', '--recover-truncated',
+                        '--dry-run']) == 0
+        assert 'Considering 1 panorama(s)' in capsys.readouterr().out
+
+    @pytest.mark.parametrize('header, city, says', [
+        ('city,pano_id,recorded_w,recorded_h', 'columbus-oh', 'matches no row'),
+        ('pano_id,recorded_w,recorded_h', 'columbus', "no 'city' column"),
+    ])
+    def test_a_city_mistake_is_a_usage_error_not_a_traceback(self, tmp_path, monkeypatch, capsys, header, city,
+                                                             says):
+        no_seams(monkeypatch)
+        row = ('columbus,%s,16384,8192' if header.startswith('city') else '%s,16384,8192') % PANO
+        path = self.worklist(tmp_path, header + '\n' + row + '\n')
+
+        with pytest.raises(SystemExit) as excinfo:
+            rp.main([str(tmp_path), '--worklist', path, '--worklist-city', city, '--recover-truncated', '--dry-run'])
+
+        assert excinfo.value.code == 2
+        err = capsys.readouterr().err
+        assert city in err and says in err
+
+    def test_the_dry_run_prints_the_candidates_mtime_range_and_months(self, tmp_path, monkeypatch, capsys):
+        """D3: no mtime gate. A person reads this against the date the frame checks reached the box."""
+        no_seams(monkeypatch)
+        store_with_pano(tmp_path, 'aaBBccDDeeFFggHHiiJJ', dims=REAL_STORED, mtime='2026-03-14')
+        store_with_pano(tmp_path, 'bbBBccDDeeFFggHHiiJJ', dims=REAL_STORED, mtime='2026-03-20')
+        store_with_pano(tmp_path, 'zzYYxxWWvvUUttSSrrQQ', dims=REAL_STORED, mtime='2026-10-02')
+        path = self.worklist(tmp_path, 'pano_id,recorded_w,recorded_h\n'
+                                       'aaBBccDDeeFFggHHiiJJ,16384,8192\nbbBBccDDeeFFggHHiiJJ,16384,8192\n'
+                                       'zzYYxxWWvvUUttSSrrQQ,16384,8192\n')
+
+        assert rp.main([str(tmp_path), '--worklist', path, '--recover-truncated', '--dry-run']) == 0
+
+        out = capsys.readouterr().out
+        assert 'would_fetch' in out
+        assert '2026-03-14' in out and '2026-10-02' in out
+        assert re.search(r'2026-03\s+2\b', out) and re.search(r'2026-10\s+1\b', out)
+        assert not (tmp_path / rp.LEDGER_FILENAME).exists()
+
+
+class TestRecoverTruncatedAtTheShippedGeometry:
+    """One end-to-end run at 13312x6656 -> 16384x8192, unpatched: the table, the band rows and the tile size
+    are the shipped ones. About 1.0 GB peak RSS per pano at this geometry (953-1,032 MB measured after the #275
+    reviews, from ~2.1 GB; ~1.2 GB with a display copy; a default-mode swap is 709 MB) and some seconds;
+    smooth content keeps the JPEGs small."""
+
+    def test_a_real_size_truncated_file_is_recovered(self, tmp_path, monkeypatch):
+        small = noise(274, (256, 128))
+        truth = small.resize(REAL_RECORDED, Image.BILINEAR)
+        path = store_truncated(tmp_path, truth, stored=REAL_STORED)
+        serve(monkeypatch, truth)
+
+        counts = recover(tmp_path, [recorded(dims=REAL_RECORDED)])
+
+        assert counts['recovered'] == 1
+        assert rp.jpeg_dimensions(path) == REAL_RECORDED
