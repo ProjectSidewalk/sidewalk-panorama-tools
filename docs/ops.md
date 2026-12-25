@@ -15,7 +15,7 @@ Everything lives under the storage root, sharded by the first two characters of 
 | `pano_id_log.csv` | Per-pano image ledger: `pano_id,downloaded,fetched_at` (rows written by a build older than #129 — on the production store, before 2026-09-17 — have no `fetched_at`) |
 | `depth_log.csv` | Per-pano depth ledger: `pano_id,saved\|unavailable` |
 | `log.csv` | One 20-column row per run |
-| `scrape.log` | Rotating run log (10 MB × 3) |
+| `scrape.log` | Rotating run log (10 MB × 3), [each record stamped](#reading-scrapelog) |
 | `refetch_log.csv` | Ledger for the [`fover` repair pass](#repairing-fover-era-panoramas), if one has run here |
 | `refetch.log` | That pass's rotating log |
 
@@ -26,6 +26,32 @@ because none of them can see the ring.
 
 `scrape.log` lives here rather than in the working directory on purpose: cron runs the scraper from whatever
 directory it likes, and a relative path scatters every per-pano failure detail somewhere nobody looks.
+
+### Reading `scrape.log`
+
+```
+2026-12-08 01:30:04.277106-08:00 ERROR:root:IMAGEDOWNLOAD: Failed to download pano <id> due to error … (after 0.4 s)
+```
+
+Each record opens with the moment it was logged, in the format of [`log.csv` column 1](#the-logcsv-columns): the
+host's wall clock **with its UTC offset**, 32 characters and a space, then `LEVEL:name:message`
+([#267](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/267)). Stdout carries no stamp.
+
+* **A file can hold both eras.** Lines written before #267 was deployed start at `LEVEL:` and stay that way, so
+  search for the message rather than anchoring on the start of the line (`^ERROR`). An unstamped `LEVEL:` line is
+  an old one; it cannot be dated from the file.
+* **Only a record's first line is stamped.** The lines of a traceback follow it bare and belong to the stamp above.
+* **Compare stamps as instants, not as text.** On the night daylight saving ends, 01:30 is logged twice, with two
+  offsets. It is a wall clock, so for how long something took read the `(after S s)` suffix.
+* `refetch.log` and `crop.log` have no stamps.
+
+Every failed attempt at a pano in the fleet between 01:00 and 03:59 on one night, city folder first (one line per
+raise, so a pano that raised twice is there twice; a pattern that starts with a date finds stamped lines only, and a
+night that began before midnight spans two dates):
+
+```bash
+grep -HE '^2026-12-08 0[1-3]:.*Failed to download pano' */scrape.log*
+```
 
 ### Display copies of wide panoramas
 
@@ -2054,7 +2080,7 @@ wrapper run?), then `tail ~/heartbeat.log`:
 - `grep -ls "over the viewer ceiling" */scrape.log* */refetch.log*` prints nothing. A hit is [the width
   tripwire](#the-width-tripwire): a source now serves panoramas wider than 8192-class GPUs can render. It never
   fails a night and is never mailed on a clean one, so this grep is the only place it surfaces — and it runs
-  only when someone runs it, here or under [routine checks](#routine-checks). A hit may be old — a line persists until rotation ages it out, so `grep -h` it to read the timestamps.
+  only when someone runs it, here or under [routine checks](#routine-checks). A hit may be old — a line persists until rotation ages it out, so `grep -h` it to read [the stamps](#reading-scrapelog) (`scrape.log` only).
 - The analyzer's fleet block, for the checks it encodes.
 
 ### Routine checks
@@ -2065,7 +2091,8 @@ the fleet, beyond the analyzer:
 
 - `grep -ls "over the viewer ceiling" */scrape.log* */refetch.log*` prints nothing. A hit is [the width
   tripwire](#the-width-tripwire); it is never mailed on a clean night, so this grep is the only place it
-  surfaces. A hit may be old — a line persists until rotation ages it out, so `grep -h` it to read the timestamps.
+  surfaces. A hit may be old — a line persists until rotation ages it out, so `grep -h` it to read
+  [the stamps](#reading-scrapelog) (`scrape.log` only).
 - Raised image attempts per city, and their mean duration, the measurement
   [#178](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/178) sizes `images-no-success` from:
   `grep -hE "Failed to download pano .*\(after [0-9.]+ s\)$" */scrape.log | sed -E 's/.*\(after ([0-9.]+) s\)$/\1/' | awk '{n++; t+=$1} END {print n, (n ? t/n : "n/a")}'`

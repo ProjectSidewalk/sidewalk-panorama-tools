@@ -629,6 +629,9 @@ def test_configure_logging_redacts_the_token_from_scrape_log(tmp_path, monkeypat
     monkeypatch.setenv(downloaders.mapillary.TOKEN_ENV_VAR, 'test-token-xyz')
     log_path = tmp_path / 'scrape.log'
     DownloadRunner.configure_logging(str(log_path))
+    # Asserted directly: since #267 the formatter redacts the text as well, so the file alone cannot show it.
+    assert any(isinstance(f, downloaders.mapillary.TokenRedactionFilter)
+               for handler in logging.getLogger().handlers for f in handler.filters)
 
     logging.error("IMAGEDOWNLOAD: Failed to download pano %s due to error %s",
                   '123456789012345', "InvalidHeader: ...'OAuth test-token-xyz\\n'")
@@ -639,6 +642,123 @@ def test_configure_logging_redacts_the_token_from_scrape_log(tmp_path, monkeypat
     assert 'test-token-xyz' not in contents
     assert '<redacted>' in contents
     assert '123456789012345' in contents  # redaction must not eat the rest of the line
+
+
+class TestScrapeLogLinesCarryTheirOwnTime:
+    """#267: a scrape.log line names its own moment, in log.csv column 1's format, ahead of an unchanged
+    `LEVEL:name:message`. Read back off disk through the real handler, as the redaction test above is."""
+
+    @staticmethod
+    def _log(log_path, created, message='IMAGEDOWNLOAD: Failed to download pano %s due to error %s',
+             args=('pano-A', 'boom'), exc_info=None):
+        """One record stamped `created` (a POSIX time) through the handler configure_logging builds."""
+        if not any(isinstance(h, logging.handlers.RotatingFileHandler) for h in logging.getLogger().handlers):
+            DownloadRunner.configure_logging(str(log_path))
+        record = logging.LogRecord('root', logging.ERROR, __file__, 1, message, args, exc_info)
+        record.created = created
+        logging.getLogger().handle(record)
+        return log_path.read_text(encoding='utf-8').splitlines()
+
+    def test_a_line_opens_with_the_records_own_instant_and_keeps_the_old_shape_after_it(self, tmp_path):
+        """The record's `created`, not the time of formatting: RotatingFileHandler formats every record twice."""
+        moment = datetime(2026, 12, 8, 3, 4, 5, 678901, tzinfo=timezone.utc)
+
+        line, = self._log(tmp_path / 'scrape.log', moment.timestamp())
+
+        stamp, rest = line[:32], line[32:]
+        assert stamp == DownloadRunner.log_timestamp(moment), "the same format as log.csv's column 1"
+        assert datetime.fromisoformat(stamp) == moment and datetime.fromisoformat(stamp).tzinfo is not None
+        assert rest == ' ERROR:root:IMAGEDOWNLOAD: Failed to download pano pano-A due to error boom'
+
+    @pytest.mark.skipif(not hasattr(time, 'tzset'), reason='time.tzset is POSIX only')
+    def test_the_repeated_hour_of_a_dst_change_stays_two_different_moments(self, tmp_path, monkeypatch):
+        """02:00 falls inside the Pacific night window, so one night a year logs 01:30 twice."""
+        first = datetime(2026, 11, 1, 8, 30, tzinfo=timezone.utc).timestamp()
+        with monkeypatch.context() as patched:
+            patched.setenv('TZ', 'America/Los_Angeles')
+            time.tzset()
+            try:
+                self._log(tmp_path / 'scrape.log', first)
+                lines = self._log(tmp_path / 'scrape.log', first + 3600)
+            finally:
+                patched.undo()
+                time.tzset()
+
+        assert [line[:32] for line in lines] == ['2026-11-01 01:30:00.000000-07:00',
+                                                 '2026-11-01 01:30:00.000000-08:00']
+
+    def test_a_log_that_already_holds_unstamped_lines_is_appended_to(self, tmp_path):
+        old = 'ERROR:root:IMAGEDOWNLOAD: Failed to download pano pano-0 due to error boom'
+        (tmp_path / 'scrape.log').write_text(old + '\n', encoding='utf-8')
+
+        lines = self._log(tmp_path / 'scrape.log', 1765163045.5)
+
+        assert lines[0] == old and len(lines) == 2
+        assert lines[1].endswith(' ' + old.replace('pano-0', 'pano-A'))
+
+    def test_a_traceback_is_stamped_once_and_never_carries_the_token(self, tmp_path, monkeypatch):
+        """The filter runs before the Formatter renders a traceback, so the token has to be taken out of the
+        rendered text too - the chained cause included."""
+        monkeypatch.setenv(downloaders.mapillary.TOKEN_ENV_VAR, 'test-token-xyz')
+        try:
+            try:
+                raise ValueError("InvalidHeader: 'OAuth test-token-xyz'")
+            except ValueError as e:
+                raise RuntimeError('gave up: test-token-xyz') from e
+        except RuntimeError:
+            exc_info = sys.exc_info()
+
+        lines = self._log(tmp_path / 'scrape.log', 1765163045.5, 'Run failed', (), exc_info)
+
+        assert lines[0][32:] == ' ERROR:root:Run failed'
+        assert lines[1] == 'Traceback (most recent call last):'
+        assert lines[-1] == 'RuntimeError: gave up: <redacted>'
+        assert "ValueError: InvalidHeader: 'OAuth <redacted>'" in lines
+        assert 'test-token-xyz' not in '\n'.join(lines)
+
+    def test_an_exception_object_passed_as_an_argument_is_redacted_too(self, tmp_path, monkeypatch):
+        """`display copy not written: %r`, e: the filter scrubs only arguments that are already strings."""
+        monkeypatch.setenv(downloaders.mapillary.TOKEN_ENV_VAR, 'test-token-xyz')
+
+        line, = self._log(tmp_path / 'scrape.log', 1765163045.5, args=('pano-A', OSError('at test-token-xyz')))
+
+        assert line.endswith(' due to error at <redacted>')
+
+    def test_the_traceback_kept_on_the_record_is_the_redacted_one(self, monkeypatch):
+        """logging keeps the rendered traceback on the record for the next handler. A stack_info is redacted in
+        the line only: it is text already on the record (logging's own rendering of the frames, which holds no
+        values), and no formatter writes it back."""
+        monkeypatch.setenv(downloaders.mapillary.TOKEN_ENV_VAR, 'test-token-xyz')
+        try:
+            try:
+                raise ValueError('cause: test-token-xyz')
+            except ValueError as e:
+                raise RuntimeError('gave up: test-token-xyz') from e
+        except RuntimeError:
+            record = logging.LogRecord('root', logging.ERROR, __file__, 1, 'Run failed', (), sys.exc_info(),
+                                       sinfo='Stack (most recent call last):\n  test-token-xyz')
+
+        text = DownloadRunner.ScrapeLogFormatter().format(record)
+
+        assert 'test-token-xyz' not in text and text.endswith('Stack (most recent call last):\n  <redacted>')
+        assert 'test-token-xyz' not in record.exc_text
+        assert 'ValueError: cause: <redacted>' in record.exc_text
+        assert 'RuntimeError: gave up: <redacted>' in record.exc_text
+
+    def test_the_stderr_fallback_is_stamped_and_redacted_too(self, tmp_path, monkeypatch, capsys):
+        """A scrape.log that cannot be opened (a directory, on every OS) sends the same lines to stderr."""
+        monkeypatch.setenv(downloaders.mapillary.TOKEN_ENV_VAR, 'test-token-xyz')
+        (tmp_path / 'scrape.log').mkdir()
+
+        DownloadRunner.configure_logging(str(tmp_path / 'scrape.log'))
+        logging.error('IMAGEDOWNLOAD: Failed to download pano %s due to error %s', 'pano-A',
+                      OSError('at test-token-xyz'))
+
+        opening, line = capsys.readouterr().err.splitlines()
+        assert 'logging to stderr for this run' in opening
+        for stamped in (opening, line):
+            assert datetime.fromisoformat(stamped[:32]).tzinfo is not None
+        assert line[32:] == ' ERROR:root:IMAGEDOWNLOAD: Failed to download pano pano-A due to error at <redacted>'
 
 
 def test_main_raises_the_decompression_bomb_ceiling(tmp_path, monkeypatch):
@@ -1696,6 +1816,8 @@ class _WallClockThatJumpsAnHour:
         value = self._next
         self._next = value + timedelta(hours=1)
         return value
+
+    fromtimestamp = staticmethod(datetime.fromtimestamp)    # what scrape.log's formatter reads a record's time with
 
 
 class TestDurationsAreMeasuredOnAClockThatCannotJump:

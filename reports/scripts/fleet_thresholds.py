@@ -14,8 +14,9 @@ re-derives that JSON from the committed extracts and asserts every table cell ap
 
 Why the measurement is built this way, since the obvious route does not exist:
 
-* **scrape.log has no timestamps.** Its handler uses logging.BASIC_FORMAT (`DownloadRunner.configure_logging`),
-  so a raise line cannot be dated on its own. What dates it is the run it sits in: every image phase that
+* **scrape.log had no timestamps.** Until #267 its handler used logging.BASIC_FORMAT, so a raise line in these
+  extracts cannot be dated on its own. (A line written since opens with a stamp; the readers here search for the
+  message, so they take both.) What dates it is the run it sits in: every image phase that
   finishes writes exactly one `IMAGEDOWNLOAD: Final result: Completed X of Y (s success, f fallback success,
   F failed, K skipped)` DEBUG line, and the same run writes exactly one `log.csv` row whose fields 7-11 are
   those same five counts. So the image runs in scrape.log are paired with the image rows of log.csv from the

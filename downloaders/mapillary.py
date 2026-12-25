@@ -41,6 +41,12 @@ def is_token_set():
     return bool(_token())
 
 
+def redact_token(text):
+    """`text` with the live token replaced; unchanged when none is set (the blank case: TokenRedactionFilter)."""
+    token = _token()
+    return text.replace(token, '<redacted>') if token else text
+
+
 class TokenRedactionFilter(logging.Filter):
     """A logging.Filter that rewrites the live Mapillary token to '<redacted>' wherever it appears in a
     record. DownloadRunner.configure_logging wires this onto the run's one log handler - the chokepoint
@@ -64,23 +70,17 @@ class TokenRedactionFilter(logging.Filter):
     """
 
     def filter(self, record):
-        token = _token()
-        if not token:
+        if not is_token_set():
             return True
         if isinstance(record.msg, str):
-            record.msg = record.msg.replace(token, '<redacted>')
+            record.msg = redact_token(record.msg)
         args = record.args
         if isinstance(args, tuple):
-            record.args = tuple(a.replace(token, '<redacted>') if isinstance(a, str) else a for a in args)
+            record.args = tuple(redact_token(a) if isinstance(a, str) else a for a in args)
         elif isinstance(args, dict):
-            record.args = {k: (v.replace(token, '<redacted>') if isinstance(v, str) else v)
-                            for k, v in args.items()}
-        # record.exc_info (and the record.exc_text the Formatter caches from it) are NOT scrubbed here: a
-        # traceback is rendered lazily by the Formatter AFTER filters run, so redacting it would mean
-        # reformatting the whole exception ourselves rather than mutating a string already on the record.
-        # Nothing in this module logs the token via exc_info - str(e) always travels as a %s argument
-        # (DownloadRunner.py:376) - so msg/args is where the invariant needs to hold today; a future
-        # logging.exception() call carrying the token in its traceback would not be covered by this filter.
+            record.args = {k: (redact_token(v) if isinstance(v, str) else v) for k, v in args.items()}
+        # A traceback (record.exc_info) and an argument that is not a string are NOT scrubbed here: the Formatter
+        # turns them into text AFTER filters run. DownloadRunner.ScrapeLogFormatter redacts its finished text.
         return True
 
 
