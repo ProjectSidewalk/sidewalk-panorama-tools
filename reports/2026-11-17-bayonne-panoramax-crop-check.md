@@ -242,8 +242,8 @@ where a vertical offset of a few degrees leaves the dot on cobbles. The one `in-
 paving at its foot. That is the direction a tilt leak would move a stored point, but one crop is an anecdote, not
 the first real-label evidence of the tilt that the plan hoped this cross-tab might give.
 
-**Spot-check list for Jon** (the marked crops are in the scratch root named in the PR; the sheets are
-`sheets/sheet_01.jpg`-`sheet_09.jpg`):
+**Spot-check list for Jon.** The marked crops and the contact sheets judged here were scratch files and no longer
+exist (found gone on 2026-12-06). "Judging the crops again" under [Reproduce](#reproduce) makes them afresh:
 
 * every crop not `on-mark`: `bayonne-fr:44` first, then the 33 `unclear` ones listed in `visual-verdicts.csv`;
 * the six seam crossings: `bayonne-fr:7`, `13`, `14`, `34`, `81`, `84`;
@@ -354,3 +354,12 @@ python reports/scripts/bayonne_crop_check.py measure --store "$B/store/bayonne-f
 
 `B` is any scratch directory outside the repo. A later run sees whatever labels the server serves then; M9 and the
 snapshot's sha256 say whether that moved.
+
+**Judging the crops again.** The marked crops are not kept, so a second reader has to cut them again, from the 40
+panos downloaded again (from Panoramax, 63.8 MB in all; ask before running it). Use the committed label set, not the
+server's current one: skip `snapshot`, unzip `cvmetadata.json.gz` to `$B/out/cvmetadata.json`, and pass that file with
+`-f` to the first `CropRunner` run too. Then compare hashes before judging anything: each stored pano's sha256 with
+`panos.csv`, and each unmarked crop's with `file_sha256` in `crops.csv`. If a pano's bytes differ, its crops are not
+the pixels judged here, and its verdicts have to be made afresh. If only a crop's differ, the JPEG encoder may be a
+different version: compare the window in `crop_provenance.csv` with `crops.csv`. Run `measure` without `--write`, so
+that the committed run stays as it was.
