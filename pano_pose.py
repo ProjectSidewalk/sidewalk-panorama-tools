@@ -113,6 +113,32 @@ def rig_from_gravity(pitch_deg, roll_deg):
     return np.swapaxes(axes, -1, -2)
 
 
+def up_from_pose(pitch_deg, roll_deg):
+    """World up as an RFU vector in the rig frame, for a rig at (pitch, roll): rig_from_gravity(p, r) @ (0, 0, 1)
+    written out, (-cos p sin r, -sin p, cos p cos r). pitch > 0 (nose down) leans it back (u_f < 0); roll > 0
+    (left side up) leans it left (u_r < 0). Scalars give a (3,) array, arrays (..., 3)."""
+    p = np.radians(np.asarray(pitch_deg, dtype=float))
+    r = np.radians(np.asarray(roll_deg, dtype=float))
+    p, r = np.broadcast_arrays(p, r)
+    return np.stack([-np.cos(p) * np.sin(r), -np.sin(p), np.cos(p) * np.cos(r)], axis=-1)
+
+
+def pose_from_up(up_rfu):
+    """(pitch_deg, roll_deg) of a rig whose world up, in its own RFU frame, is ``up_rfu`` (normalised first): the
+    inverse of up_from_pose, p = asin(-u_f), r = atan2(-u_r, u_u), roll in (-180, 180].
+
+    Ill-conditioned near |pitch| = 90 degrees: there roll is the angle about an axis that nearly points along up,
+    and an error in up moves roll by about 1/cos(pitch) times as much (6.4x at 81 degrees). Yaw is not recoverable
+    from up, and is not needed (bearings are relative to forward)."""
+    u = np.asarray(up_rfu, dtype=float)
+    u = u / np.linalg.norm(u, axis=-1, keepdims=True)
+    p = np.degrees(np.arcsin(np.clip(-u[..., 1], -1.0, 1.0)))
+    r = wrap_deg(np.degrees(np.arctan2(-u[..., 0], u[..., 2])))
+    if np.ndim(p) == 0:
+        return float(p), float(r)
+    return p, r
+
+
 def _rotate(bearing_deg, elevation_deg, R):
     v = direction_rfu(bearing_deg, elevation_deg)
     return bearing_elevation(np.einsum('...ij,...j->...i', R, v))

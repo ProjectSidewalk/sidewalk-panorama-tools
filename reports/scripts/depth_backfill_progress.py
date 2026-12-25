@@ -93,9 +93,9 @@ def scan_store(root):
     The census is the honest half of a store scan. A city that failed, was skipped, or stood its depth phase
     down writes no Final result line that night, so its last line is an *earlier* night's - and one whose log
     rotated past its last Final result contributes no row at all. Both used to be silent, and both move every
-    fleet total the reduction reports. The line carries no timestamp (`DownloadRunner` logs at
-    `logging.BASIC_FORMAT`), so a stale row cannot be dated from the file; what can be seen is how many runs
-    each city recorded, and a city with fewer than the fleet's busiest is contributing an older row.
+    fleet total the reduction reports. A line written before #267 carries no timestamp,
+    so a stale row cannot be dated from it, and the scan does not read a later line's; what it reports is how
+    many runs each city recorded, and a city with fewer than the fleet's busiest is contributing an older row.
     (`log.csv` field 19 and `log_analyzer/analyze.py` are the nightly check that *does* carry a date - #124.)
     """
     rows, without, line_counts = [], [], {}

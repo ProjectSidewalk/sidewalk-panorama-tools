@@ -66,6 +66,17 @@ class TestTheReducer:
         assert ft.raise_seconds(old) is None, 'a pre-#178 line has no duration, never 0'
         assert len(ft.split_image_runs([new, old, final(0, 0, 2, 0)])[0]['raise_ids']) == 2
 
+    def test_a_log_that_turns_stamped_partway_reads_as_an_unstamped_one(self):
+        """#267 stamps scrape.log's lines from its deploy on; a file appended across it holds both shapes."""
+        old = [raise_line('A'), FRAME, raise_line('CAoSx', 'cbk probe answered 400, not 200') + ' (after 12.3 s)',
+               final(0, 0, 3, 5)]
+        stamped = ['2026-12-08 01:30:04.277106-08:00 ' + line for line in old]
+        before, after = ft.split_image_runs(old + stamped)
+        for run in (before, after):
+            run['frame'] = [(f['pano_id'], f['kind']) for f in run['frame']]    # `line` is the raw text
+            run.pop('raise_lines', None)                                        # raw text too, where kept (#264)
+        assert before == after and after['raise_seconds'] == [None, 12.3]
+
     def test_a_runs_logged_durations_feed_the_budget_arm_and_unlogged_lines_are_counted(self):
         """#229 review: raise_seconds is the measurement, not decoration. A run whose every raise logged its
         duration is judged on the logged mean; one with a line from before the deploy keeps the upper bound."""
@@ -182,6 +193,36 @@ class TestTheReducer:
         assert runs[0]['edge_band'] == ['P8'] and len(runs[0]['frame']) == 1 and not runs[0]['raise_ids']
         summary = ft.frame_summary([], {'c': [edge, FRAME]})
         assert summary['refusal_lines'] == 1 and summary['edge_band_lines'] == {'c': 1}
+
+
+class TestTheSharedReaderChanges:
+    """#230 section 3: split_image_runs keeps each raise's line; align_runs pairs on field 20 when the row has it."""
+
+    def final(self, failed):
+        return ('DEBUG:root:IMAGEDOWNLOAD: Final result: Completed %d of %d (0 success, 0 fallback success, %d failed, '
+                '0 skipped)' % (failed, failed, failed))
+
+    def test_each_raise_keeps_its_line(self):
+        lines = [raise_line('A', 'boom') + ' (after 0.4 s)', raise_line('B', 'bang'),
+                 self.final(2)]
+        (run,) = ft.split_image_runs(lines)
+        assert run['raise_lines'] == lines[:2] and run['raise_ids'] == ['A', 'B']
+
+    def test_a_20_field_row_pairs_only_with_a_run_of_that_many_raise_lines(self):
+        runs = ft.split_image_runs([raise_line('X'), self.final(2), raise_line('Y'), self.final(2)])
+        fields = ['2026-11-18 19:00:00-08:00', '0', '0', '9', '9', '0', '0', '0', '2', '0', '2', '0'] + [''] * 7
+        good = {'ts': fields[0], 'fields': fields + ['1']}
+        bad = {'ts': fields[0], 'fields': fields + ['2']}
+        pairs, mismatch = ft.align_runs(runs, [good, good])
+        assert len(pairs) == 2 and mismatch is None
+        pairs, mismatch = ft.align_runs(runs, [good, bad])
+        assert pairs == [] and mismatch['field20'] == {'row': 2, 'raise_lines': 1}
+
+    def test_a_19_field_or_blank_field_20_row_pairs_on_the_five_counts_alone(self):
+        runs = ft.split_image_runs([raise_line('X'), self.final(2)])
+        fields = ['2026-11-18 19:00:00-08:00', '0', '0', '9', '9', '0', '0', '0', '2', '0', '2', '0'] + [''] * 7
+        assert len(ft.align_runs(runs, [{'ts': fields[0], 'fields': list(fields)}])[0]) == 1
+        assert len(ft.align_runs(runs, [{'ts': fields[0], 'fields': fields + ['']}])[0]) == 1
 
 
 class TestTheCommittedArtifact:

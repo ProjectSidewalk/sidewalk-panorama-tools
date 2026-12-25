@@ -1,6 +1,6 @@
 """Project Sidewalk panorama geometry, installable (docs/geometry.md).
 
-Nine modules:
+Ten modules:
 
 * :mod:`sidewalk_panorama_tools.geometry` - a perspective (gnomonic) view of a label from its
   equirectangular panorama, with rig-tilt correction. :func:`~sidewalk_panorama_tools.geometry.label_view`
@@ -30,6 +30,9 @@ Nine modules:
 * :mod:`sidewalk_panorama_tools.review_sheet` - one self-contained HTML page of image cards to rate (verdict
   buttons, notes, a zoom view, browser storage, a JSON export), standard library only; its page template and
   scripts are package data in ``_review_sheet/``. Never imported here. See ``docs/review-sheet.md``.
+* :mod:`sidewalk_panorama_tools.image_tilt` - a panorama's tilt measured from the image itself (numpy; the model
+  needs the ``[tilt]`` extra, GeoCalib at a pinned commit and OpenCV): ``TiltEstimator`` returns world up in the
+  pano's frame, ported from the auto-labeler's tilt study. Never imported here.
 
 Usage::
 
@@ -40,4 +43,4 @@ Usage::
     crop = render_view(pano, view, tilt)
 """
 
-__version__ = '1.5.0'
+__version__ = '1.6.0'

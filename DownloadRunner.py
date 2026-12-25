@@ -11,7 +11,7 @@ import random
 import signal
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from os.path import exists
 
 import requests
@@ -98,14 +98,14 @@ IMAGE_LEDGER_UNUSABLE_ERRORS = (OSError, csv.Error, UnicodeDecodeError)
 # only: fail_count is seeded from the ledger's downloaded=0 rows, so seattle's Final result line reads
 # "0 success ... 14603 failed" on a night it attempted nothing (fields 7-11 `0,0,14603,169325,183928`
 # against 183,927 served, 2026-09), and keying on it would alarm every mature city nightly.
-# Measured for the #174 review: richmond-va 1 raise and bayonne-fr 0 in their current scrape.logs.
-# TODO(#161): the GSV fleet is not yet measured - GSV perennial raisers (a stitch persistently >50% black
-# raises every night) are the likelier population; `grep -c "IMAGEDOWNLOAD: Failed to download pano"
-# /mnt/panostore/*/scrape.log` on the box closes it - together with each raise's duration, which since #178
-# step 1 (from the deploy of #229) is the `(after S s)` suffix on that same scrape.log ERROR line (the
-# `--- N seconds ---` line is a print and never reached the file), and which sizes
-# IMAGE_NO_SUCCESS_MIN_MEAN_RAISE_SECONDS below (#174 final review). Lines written before that deploy carry no
-# suffix, so a suffix-less raise line from before it is NOT a frame disagreement.
+# Measured for the #174 review: richmond-va 1 raise and bayonne-fr 0 in their current scrape.logs. Measured
+# across the fleet since, every city and every scrape.log line (reports/2026-12-08-field20-post-deploy.md, #230,
+# nights 2026-11-18 to 2026-12-07): no run had an alarm raise at all - every raise was a photo-host answer, which
+# this condition sets aside - and the earlier reads' nothing-answered runs were each one city's same ids nightly
+# (16, 15, 10, 5). So the floor stays: any higher would have hidden burnaby's 10, a real fault, and lowering it
+# needs a set uncaught by everything else at twice those sizes. Each raise's duration is the `(after S s)` suffix
+# on its scrape.log ERROR line (#178 step 1, from the deploy of #229; the `--- N seconds ---` line is a print and
+# never reaches the file); a suffix-less raise line from before that deploy is NOT a frame disagreement.
 IMAGE_NO_SUCCESS_MIN_RAISED = 10
 
 # The budget arm of `images-no-success` also needs the raises to have taken at least this long ON AVERAGE
@@ -114,9 +114,13 @@ IMAGE_NO_SUCCESS_MIN_RAISED = 10
 # three. Without a duration gate it fired after ONE raise of any length, so a mature city whose few perennial
 # raisers each spend most of a minute in tile retries, and fill the 6-minute image share between them, would
 # alarm every night: fewer than ten raises, and a max-runtime stop. 60 s is under a third of the blackhole's
-# cost and above what the review expects of a slow single pano; it is the reviewer's figure, not a
-# measurement, and the mean is written into the condition's detail on both arms so the floor measurement
-# (the TODO above) can read it off the queue's summary line.
+# cost and above what the #174 review expected of a slow single pano. Checked against the fleet in
+# reports/2026-12-08-field20-post-deploy.md (#230) and left as it is: no raise toward the alarm was seen from
+# 2026-11-18 to 2026-12-07, so there was no slow perennial raiser to size it above (the photo-host answers the
+# condition sets aside took 0.2 s median and 12.2 s at most), while the blackhole it must stay below measured
+# about 211 s a request (each city's pano-list request on 2026-11-21 and 11-22: six attempts at the 30 s connect
+# timeout plus the backoff, the connect retries and timeout the image phase's first request has too). The
+# mean is written into the condition's detail on both arms, and each raise's own seconds onto its scrape.log line.
 IMAGE_NO_SUCCESS_MIN_MEAN_RAISE_SECONDS = 60.0
 
 # The keys every /adminapi/panos record must carry, and the fraction of records lacking one that makes the
@@ -166,6 +170,28 @@ def build_parser():
     return parser
 
 
+class ScrapeLogFormatter(logging.Formatter):
+    """scrape.log's line: log_timestamp's wall-clock stamp, a space, then logging.BASIC_FORMAT as it was (#267).
+
+    The stamp is the record's own `created`. That is an instant and not a wall reading, so the two passes through
+    the hour a DST change repeats get different offsets. Only a record's first line is stamped: a traceback's
+    lines belong to the stamp above them. The token is taken out of the finished text because
+    TokenRedactionFilter runs before a traceback, or an exception passed as an argument, has been turned into text.
+    """
+
+    def __init__(self):
+        super().__init__('%(asctime)s ' + logging.BASIC_FORMAT)
+
+    def formatTime(self, record, datefmt=None):
+        return log_timestamp(datetime.fromtimestamp(record.created, timezone.utc))
+
+    def formatException(self, ei):
+        return mapillary.redact_token(super().formatException(ei))    # logging caches this one on the record
+
+    def format(self, record):
+        return mapillary.redact_token(super().format(record))
+
+
 def configure_logging(log_path):
     """Set up run-wide logging to log_path (scrape.log on the pano store).
 
@@ -186,7 +212,7 @@ def configure_logging(log_path):
     except OSError as e:
         handler = logging.StreamHandler()
         fallback_error = e
-    handler.setFormatter(logging.Formatter(logging.BASIC_FORMAT))
+    handler.setFormatter(ScrapeLogFormatter())
     handler.addFilter(mapillary.TokenRedactionFilter())
     root = logging.getLogger()
     root.setLevel(logging.DEBUG)
@@ -1447,7 +1473,8 @@ IMAGE_RAISED_FIELD = 20
 
 
 def log_timestamp(now=None):
-    """This run's start_time for log.csv: ISO-8601 local time carrying an explicit UTC offset.
+    """ISO-8601 local time carrying an explicit UTC offset: log.csv's column 1 (this run's start_time), the image
+    ledger's fetched_at and every scrape.log line (ScrapeLogFormatter).
 
     It was `str(datetime.now())` - host-local time with nothing to say which clock that is (#101). That was
     only harmless while every scraper host ran UTC. The moment the schedule is pinned to a real timezone, or

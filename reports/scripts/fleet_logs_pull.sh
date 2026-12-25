@@ -5,7 +5,8 @@
 #   sed -n '/BEGIN-PAYLOAD/,/END-PAYLOAD/p' payload.txt | grep -v PAYLOAD | base64 -d | tar xzf - -C <raw-dir>
 #
 # Read-only, and writes nothing on the host it runs on: the archive goes to stdout, so it can be run through
-# a remote shell that only allows a self-removing script. <store-root> is the directory holding .pano-store
+# a remote shell that only allows a self-removing script, or streamed over ssh from any host that sees the
+# store as a directory (`ssh <host> 'bash -s -- <store-root>' < fleet_logs_pull.sh > payload.txt`). <store-root> is the directory holding .pano-store
 # and one directory per city (the queue's --store-root; see docs/ops.md). It has no default on purpose.
 # Takes every city's log.csv and scrape.log*, the queue's scrape_queue.log*, and washington-dc's image ledger.
 set -u

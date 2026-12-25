@@ -25,3 +25,6 @@ tests/fixtures/review_sheet/** -text
 # builder.code_sha256_16 in the review sheet's export (#276) hashes the module's bytes with its assets', so the module
 # must check out as committed too: a CRLF checkout would ship another hash for the same commit.
 sidewalk_panorama_tools/review_sheet.py -text
+# The study's own GeoCalib re-run for J5 (#270): study-rerun-run.json pins it by sha256 as the study's script wrote it
+# (CRLF, on Windows), and tests/test_image_tilt_j5_study.py checks that hash, so git must never normalise it.
+reports/data/2026-12-13-image-tilt-j5/study-rerun-estimates_2026-12-15.csv -text

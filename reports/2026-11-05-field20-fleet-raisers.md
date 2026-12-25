@@ -146,6 +146,9 @@ should drop to 0 in chicago-il, st-louis-mo, burnaby, taipei, seattle-wa, housto
 and the rule should fall silent within a night. **Re-read field 20 after that deploy**: whatever still raises
 then is the population the floor was originally meant for, and the floor should be checked against it.
 
+That re-read is [`2026-12-08-field20-post-deploy.md`](2026-12-08-field20-post-deploy.md): the cbk refusals were
+gone, every raise left was a photo-host answer, and both constants stayed.
+
 ## What changed in the code
 
 * `log_analyzer/analyze.py`: rule 11, `steady_raisers`, the two constants with their reasoning, and the
