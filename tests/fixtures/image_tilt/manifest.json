@@ -1,0 +1,26 @@
+{
+ "what": "Fixtures for sidewalk_panorama_tools.image_tilt (#270): the study's golden tilts, the recorded extras, and the input equirects, all written by capture.py.",
+ "made_by": "python tests/fixtures/image_tilt/capture.py --study <sidewalk-auto-labeler checkout at e959f9a8d71f84ddbe84d58749e171a8624a395f> --out tests/fixtures/image_tilt [--write-pngs]",
+ "inputs": {
+  "samples/sample_pano.jpg": {
+   "bytes": 6084135,
+   "sha256": "3a85e22b22b994986560f45e923c6ad42ec3e62e95a0131da278dc0b69b69706"
+  }
+ },
+ "equirects": "equirect-base.png: lossless PNG of the base array the study and the port read. The four rotations are rebuilt from it by case_arrays() (capture.rotated_equirect); golden_tilts.json, cases.<case>.array_sha256, is the sha256 of each case's RGB bytes and checks the rebuild. At capture the five PNGs were 2,234,154 (base), 2,107,338 (t10-d90), 2,316,487 (t45-d225), 2,563,405 (t81-d-6) and 2,556,274 (t90-d0) bytes, 11,777,658 in all; only the base is committed.",
+ "png_bytes_total": 2234154,
+ "files": {
+  "capture-extras.json": {
+   "bytes": 17612,
+   "sha256": "eb5ef52ba7b601350a04229cac85fcf6b4ed2b7613c048a775abd411be7dc9ae"
+  },
+  "equirect-base.png": {
+   "bytes": 2234154,
+   "sha256": "9b4f68c561795739f319fb739114c0687de8526c2266f23814acdfc091203da1"
+  },
+  "golden_tilts.json": {
+   "bytes": 50485,
+   "sha256": "8aad5dc2148b60b9ee09f50f46bdf24be668c6c701d5d7b1174b31fabbf3b596"
+  }
+ }
+}

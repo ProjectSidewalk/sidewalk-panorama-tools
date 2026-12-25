@@ -95,6 +95,10 @@ Loaded by Claude Code when a file matching the globs above is read. The repo-wid
 - **Changing it is a release.** Consumers pin a tag; bump `version` in `pyproject.toml` and `__version__`
   together (a test checks), and say in the PR what a consumer re-pinning will see change.
 
+- **Tilt from the image** (#270): `sidewalk_panorama_tools.image_tilt` estimates world up from the pixels with
+  GeoCalib, in this file's frame; `pano_pose.up_from_pose`/`pose_from_up` convert between that up and (pitch, roll).
+  Its rules are in `.claude/rules/package.md`.
+
 ## Also easy to get wrong
 
 - **There is small but real Y-axis error in label positions** on the pano — diagnosed as uncorrected per-pano camera tilt in the click→pano mapping (SidewalkWebpage#4784); #54 tracks measuring it at crop level here, with a correction to follow if confirmed.
