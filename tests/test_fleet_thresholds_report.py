@@ -74,6 +74,7 @@ class TestTheReducer:
         before, after = ft.split_image_runs(old + stamped)
         for run in (before, after):
             run['frame'] = [(f['pano_id'], f['kind']) for f in run['frame']]    # `line` is the raw text
+            run.pop('raise_lines', None)                                        # raw text too, where kept (#264)
         assert before == after and after['raise_seconds'] == [None, 12.3]
 
     def test_a_runs_logged_durations_feed_the_budget_arm_and_unlogged_lines_are_counted(self):
