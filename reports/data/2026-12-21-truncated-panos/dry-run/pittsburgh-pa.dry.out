@@ -1,0 +1,6 @@
+Considering 19793 panorama(s) from /home/ubuntu/recover-274/pittsburgh-pa.worklist.csv
+
+Outcomes:
+  absent         1472
+  not_truncated  17925
+  skipped_ledgered 396

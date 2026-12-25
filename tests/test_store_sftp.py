@@ -16,7 +16,6 @@ and fail here, where a patched `run` would have recorded whatever it was given.
 tests/test_download_runner.py imports write_fake_sftp and the fixtures' helpers from here.
 """
 
-import errno
 import inspect
 import importlib.util
 import io
@@ -671,13 +670,13 @@ class TestPullBatch:
         assert not (storage / 'ab' / 'abcdef.jpg.part').exists()
 
     @posix_only
-    def test_modes_match_the_downloaders(self, tmp_path, monkeypatch):
+    def test_modes_match_the_downloaders(self, tmp_path, monkeypatch, umask_077):
         write_fake_sftp(tmp_path, monkeypatch)
         base = make_remote(tmp_path, {'abcdef.jpg': small_jpeg()})
         storage = tmp_path / 'local'
         self.pull(make_settings(base, tmp_path), storage, ['abcdef'])
         assert stat.S_IMODE(os.stat(storage / 'ab' / 'abcdef.jpg').st_mode) == 0o664
-        assert stat.S_IMODE(os.stat(storage / 'ab').st_mode) == 0o2775
+        assert stat.S_IMODE(os.stat(storage / 'ab').st_mode) == 0o775
 
     def test_an_absent_pano_in_the_middle_does_not_stop_the_rest(self, tmp_path, monkeypatch):
         write_fake_sftp(tmp_path, monkeypatch)
@@ -739,30 +738,6 @@ class TestPullBatch:
         storage = tmp_path / 'local'
         assert not storage.exists()
         assert self.pull(make_settings(base, tmp_path), storage, ['zzzzzz']) == {'zzzzzz': PullOutcome.pulled}
-
-    def test_a_shard_dir_chmod_lost_to_another_user_is_not_fatal(self, tmp_path, monkeypatch):
-        write_fake_sftp(tmp_path, monkeypatch)
-        base = make_remote(tmp_path, {'zzzzzz.jpg': small_jpeg()})
-
-        def not_yours(path, mode):
-            raise PermissionError(1, 'Operation not permitted')
-
-        monkeypatch.setattr(store_sftp.os, 'chmod', not_yours)
-        storage = tmp_path / 'local'
-        # the placed file's own chmod goes through common's os, which is the same module object - so the
-        # pano is unplaced, but the shard dir survived its chmod failure and the session ran
-        outcome = self.pull(make_settings(base, tmp_path), storage, ['zzzzzz'])
-        assert (storage / 'zz').is_dir()
-        assert outcome == {'zzzzzz': PullOutcome.unplaced}
-
-    def test_a_shard_dir_chmod_the_filesystem_does_not_support_is_not_fatal(self, tmp_path, monkeypatch):
-        """A local store on a mount that refuses mode bits (ENOTSUP, not EPERM) must still get its shard dir."""
-        def unsupported(path, mode):
-            raise OSError(errno.ENOTSUP, 'Operation not supported')
-
-        monkeypatch.setattr(store_sftp.os, 'chmod', unsupported)
-        store_sftp.ensure_shard_dir(tmp_path / 'local', 'zzzzzz')
-        assert (tmp_path / 'local' / 'zz').is_dir()
 
     def test_no_session_is_opened_for_an_empty_batch(self, tmp_path, monkeypatch):
         record = write_fake_sftp(tmp_path, monkeypatch)

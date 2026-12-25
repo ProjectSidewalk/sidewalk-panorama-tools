@@ -837,7 +837,8 @@ def regenerated(gold, gold_rows):
 # Every key whose value depends on the bootstrap replicates (or, for power, on the simulation).
 INTERVAL_KEYS = {'rule_intervals', 'ceiling_intervals', 'interval', 'clearing_interval', 'fill_p50_interval',
                  'width_intervals', 'verdict', 'control_verdict', 'misses_floor', 'differs', 'per_city_supported',
-                 'p2_5', 'p50', 'p97_5', 'share_5_8', 'share_6_0', 'undefined_replicates', 'power'}
+                 'p2_5', 'p50', 'p97_5', 'share_5_8', 'share_6_0', 'undefined_replicates', 'power',
+                 'reading'}
 
 
 def _split(obj, keep_interval):
@@ -918,7 +919,8 @@ class TestTheArtifactRegenerates:
 def assert_every_key_is_claimed_once(summary):
     pops = summary['populations']
     claimed = (pops['gold']['covers'] + pops['gold_gsv']['covers'] + pops['mapillary_no_pose']['covers']
-               + pops['clamp_census']['covers'] + pops['no_population'])
+               + pops['clamp_census']['covers'] + pops['tagger_all']['covers'] + pops['tagger_test']['covers']
+               + pops['no_population'])
     assert len(claimed) == len(set(claimed)), claimed
     assert set(claimed) == set(summary) - {'meta', 'populations'}
 
@@ -1204,3 +1206,1201 @@ class TestReportMatchesTheArtifact:
 def summary_shift_p90():
     with open(SUMMARY_JSON, encoding='utf-8') as f:
         return json.load(f)['tilt']['shift']['sao_paulo']['abs_dy_deg_p90']
+
+
+# ---------------------------------------------------------------------------------------------------------
+# PR-B: the re-analysis of RampNet's tagger experiment (the plan's section 2.5). Its criteria were committed
+# first: reports/plans/2026-12-08-issue-186-tagger-reanalysis-plan.md.
+
+TAGGER_DIR = os.path.join(DATA_DIR, 'tagger')
+
+
+def _brute_ap(y, s):
+    """sklearn's average precision written out the long way: walk the distinct thresholds from the top, and at
+    each one add (recall gained) x (precision at that threshold). Independent of the script's vectorised one."""
+    pairs = sorted(zip(s, y), key=lambda p: -p[0])
+    total_pos = sum(y)
+    if total_pos == 0:
+        return float('nan')
+    ap, tp, seen, prev_recall, i = 0.0, 0, 0, 0.0, 0
+    while i < len(pairs):
+        j = i
+        while j < len(pairs) and pairs[j][0] == pairs[i][0]:
+            tp += pairs[j][1]
+            seen += 1
+            j += 1
+        recall = tp / total_pos
+        ap += (recall - prev_recall) * (tp / seen)
+        prev_recall = recall
+        i = j
+    return ap
+
+
+def _synthetic_tagger(n_panos=12, per_pano=3, seed=7, arms=('a', 'b'), tags=None):
+    """A small tagger data set in the loader's shape: rows on panos in two cities, truth for every tag with
+    enough positives, logits that rank the truth imperfectly, and committed mAPs equal to the true ones."""
+    tags = list(tags or cs.TAGGER_FIXED_TAGS)
+    rng = np.random.default_rng(seed)
+    n = n_panos * per_pano
+    city = ['c%d' % (i // per_pano % 2) for i in range(n)]
+    pano = ['p%d' % (i // per_pano) for i in range(n)]
+    Y = (rng.random((n, len(tags))) < 0.45).astype(int)
+    Y[:12, :] = 1
+    data = {'uids': ['%s:%d' % (c, i) for i, c in enumerate(city)], 'city': city, 'pano_id': pano,
+            'Y': Y, 'tags': tags, 'leak_free': np.array([i % 2 == 0 for i in range(n)]),
+            'arms': {}}
+    for k, arm in enumerate(arms):
+        z = (2 * Y - 1) * (0.5 + k) + rng.normal(0, 1.5, Y.shape)
+        data['arms'][arm] = {'logits': z}
+    for arm in arms:
+        full = cs.tagger_map(data, arm, np.ones(n, bool), tags)
+        lf = cs.tagger_map(data, arm, data['leak_free'], tags)
+        data['arms'][arm]['scores'] = {'subsets': {'full': {'fixed_tags': {'mAP': round(full, 6)}},
+                                                   'leak_free': {'fixed_tags': {'mAP': round(lf, 6)}}}}
+    return data
+
+
+class TestTaggerLogic:
+    """The tagger re-analysis's own logic, on hand-worked and synthetic cases whose answers are known."""
+
+    def test_ap_groups_tied_scores_hand_worked(self):
+        # Four rows, one score: one threshold, precision 2/4 at recall 1. Ranking the tie best-first gives 1.0,
+        # worst-first 0.4167; tie grouping gives neither.
+        assert cs.tie_grouped_ap(np.array([1, 1, 0, 0]), np.array([0.5] * 4)) == pytest.approx(0.5, abs=1e-15)
+        # A positive and a negative tied at 0.8 after a positive at 0.9 and before a positive at 0.3:
+        # 1/3 x 1 + 1/3 x 2/3 + 1/3 x 3/4. Untied in input order this is (1 + 1 + 3/4) / 3.
+        y, s = np.array([1, 1, 0, 1, 0]), np.array([0.9, 0.8, 0.8, 0.3, 0.1])
+        assert cs.tie_grouped_ap(y, s) == pytest.approx(1 / 3 + 2 / 9 + 1 / 4, abs=1e-15)
+        assert cs.tie_grouped_ap(y, s) != pytest.approx((1 + 1 + 0.75) / 3)
+
+    def test_ap_matches_the_long_way_on_random_tied_scores(self):
+        rng = random.Random(186)
+        for _ in range(50):
+            n = rng.randint(2, 40)
+            y = [rng.random() < 0.4 for _ in range(n)]
+            if not any(y):
+                y[0] = True
+            s = [round(rng.random(), 1) for _ in range(n)]
+            assert cs.tie_grouped_ap(np.array(y, int), np.array(s)) == pytest.approx(_brute_ap(y, s), abs=1e-12)
+
+    def test_weighted_ap_is_the_ap_of_the_expanded_list(self):
+        """A bootstrap replicate's AP: integer weights are copies of a row, and copies tie with each other."""
+        rng = random.Random(1865)
+        n = 30
+        y = np.array([int(rng.random() < 0.4) for _ in range(n)])
+        y[0] = 1
+        s = np.array([round(rng.random(), 1) for _ in range(n)])
+        W = np.array([[rng.choice((0, 0, 1, 1, 2, 3)) for _ in range(n)] for _ in range(6)])
+        W[:, 0] = 1
+        got = cs.tie_grouped_ap(y, s, W)
+        assert got.shape == (6,)
+        for b in range(6):
+            yy = [int(v) for v, w in zip(y, W[b]) for _ in range(w)]
+            ss = [float(v) for v, w in zip(s, W[b]) for _ in range(w)]
+            assert got[b] == pytest.approx(_brute_ap(yy, ss), abs=1e-12)
+
+    def test_ap_with_no_positive_is_undefined_not_zero(self):
+        assert math.isnan(cs.tie_grouped_ap(np.array([0, 0, 0]), np.array([0.1, 0.2, 0.3])))
+        W = np.array([[1, 1, 1, 0], [0, 0, 0, 1]])
+        got = cs.tie_grouped_ap(np.array([0, 0, 0, 1]), np.array([0.1, 0.2, 0.3, 0.4]), W)
+        assert math.isnan(got[0]) and got[1] == 1.0
+
+    def test_the_score_is_a_float32_sigmoid_so_saturated_logits_tie(self):
+        s = cs.float32_sigmoid(np.array([17.0, 40.0, 0.0, -3.0]))
+        assert s[0] == s[1] == 1.0, 'float32 rounds both to 1.0; a float64 sigmoid would separate them'
+        assert s[2] == 0.5
+        assert s[3] == float(np.float32(1.0) / (np.float32(1.0) + np.exp(np.float32(3.0), dtype=np.float32)))
+        assert s.dtype == np.float64
+
+    def test_cross_entropy_is_stable_at_extreme_logits(self):
+        z = np.array([1000.0, -1000.0, 1000.0, -1000.0, 0.3, -2.0])
+        y = np.array([1, 0, 0, 1, 1, 0])
+        got = cs.stable_bce(z, y)
+        assert np.all(np.isfinite(got))
+        assert got[0] == pytest.approx(0.0, abs=1e-300) and got[1] == pytest.approx(0.0, abs=1e-300)
+        assert got[2] == pytest.approx(1000.0) and got[3] == pytest.approx(1000.0)
+        assert got[4] == pytest.approx(-math.log(1 / (1 + math.exp(-0.3))), rel=1e-12)
+        assert got[5] == pytest.approx(-math.log(1 - 1 / (1 + math.exp(2.0))), rel=1e-12)
+
+    def test_label_uid_is_city_and_label_id_and_must_be_unique(self):
+        rows = [{'city': 'seattle-wa', 'label_id': '9'}, {'city': 'oradell-nj', 'label_id': '9'}]
+        cs.add_label_uids(rows)
+        assert [r['label_uid'] for r in rows] == ['seattle-wa:9', 'oradell-nj:9']
+        with pytest.raises(ValueError, match='label_uid'):
+            cs.add_label_uids(rows + [{'city': 'seattle-wa', 'label_id': '9'}])
+        assert cs.recurring_label_ids(rows) == (1, 1)
+
+    def test_a_one_to_one_join_refuses_a_duplicate_or_an_unmatched_row(self):
+        left = [{'k': 'a', 'x': 1}, {'k': 'b', 'x': 2}]
+        right = [{'k': 'b', 'y': 3}, {'k': 'a', 'y': 4}, {'k': 'c', 'y': 5}]
+        pairs = cs.join_one_to_one(left, right, 'k')
+        assert [(l['x'], r['y']) for l, r in pairs] == [(1, 4), (2, 3)]
+        with pytest.raises(ValueError, match='right'):
+            cs.join_one_to_one(left, right + [{'k': 'a', 'y': 6}], 'k')
+        with pytest.raises(ValueError, match='left'):
+            cs.join_one_to_one(left + [{'k': 'a', 'x': 7}], right, 'k')
+        with pytest.raises(ValueError, match='unmatched'):
+            cs.join_one_to_one(left + [{'k': 'z', 'x': 8}], right, 'k')
+        with pytest.raises(ValueError, match='unmatched'):
+            cs.join_one_to_one(left, right, 'k', right_complete=True)
+
+    def test_the_rare_tag_rule_leaves_out_a_tag_under_ten_positives(self):
+        Y = np.zeros((40, 3), int)
+        Y[:10, 0] = 1
+        Y[:9, 1] = 1
+        Y[:25, 2] = 1
+        mask = np.ones(40, bool)
+        included, excluded = cs.included_tags(Y, mask, ['a', 'b', 'c'])
+        assert included == ['a', 'c'] and excluded == {'b': 9}
+        mask[0] = False
+        included, excluded = cs.included_tags(Y, mask, ['a', 'b', 'c'])
+        assert included == ['c'] and excluded == {'a': 9, 'b': 8}
+
+    def test_the_strata_edges(self):
+        windows = np.array([8.0, 37.4999, 37.5, 69.9999, 70.0, 90.0])
+        masks = cs.tagger_stratum_masks(windows)
+        assert list(masks) == [name for name, _, _ in cs.TAGGER_STRATA]
+        got = [next(name for name, m in masks.items() if m[i]) for i in range(len(windows))]
+        lo, mid, hi = (name for name, _, _ in cs.TAGGER_STRATA)
+        assert got == [lo, lo, mid, mid, hi, hi]
+        assert sum(m.sum() for m in masks.values()) == len(windows)
+
+    def test_the_window_is_croprunners_at_the_stored_y(self):
+        rows = [{'pano_y': '5026', 'pano_height': '8192.0'}, {'pano_y': '3700', 'pano_height': '6656.0'}]
+        for rule in ('v2', 'v3'):
+            got = cs.tagger_windows(rows, rule)
+            assert list(got) == [CropRunner.crop_window_fov_deg(5026.0, 8192.0, sizing_rule=rule),
+                                 CropRunner.crop_window_fov_deg(3700.0, 6656.0, sizing_rule=rule)]
+
+    def test_the_gate_refuses_an_arm_that_does_not_reproduce_before_any_stratum(self):
+        data = _synthetic_tagger()
+        block = cs.tagger_gate(data)
+        assert set(block) == {'a', 'b'} and all(v['full']['matches'] and v['leak_free']['matches']
+                                                for v in block.values())
+        data['arms']['b']['scores']['subsets']['full']['fixed_tags']['mAP'] += 1e-6
+        with pytest.raises(cs.TaggerGateError, match='b'):
+            cs.tagger_gate(data)
+        data = _synthetic_tagger()
+        data['arms']['a']['scores']['subsets']['leak_free']['fixed_tags']['mAP'] -= 1e-6
+        with pytest.raises(cs.TaggerGateError, match='leak'):
+            cs.tagger_gate(data)
+
+    def test_the_study_runs_the_gate_first(self, monkeypatch):
+        def refuse(data):
+            raise cs.TaggerGateError('gate')
+
+        def must_not_run(*a, **k):
+            raise AssertionError('a stratum was computed before the gate')
+        monkeypatch.setattr(cs, 'tagger_gate', refuse)
+        monkeypatch.setattr(cs, 'tagger_cell', must_not_run)
+        with pytest.raises(cs.TaggerGateError):
+            cs.tagger_block(TAGGER_DIR, n_boot=3)
+
+    def test_the_sha256_check_refuses_a_changed_file(self):
+        data = b'filename,logit:narrow\nx.jpg,1.0\n'
+        cs.check_sha256('preds', data, hashlib.sha256(data).hexdigest())
+        with pytest.raises(ValueError, match='preds'):
+            cs.check_sha256('preds', data + b' ', hashlib.sha256(data).hexdigest())
+
+    def test_a_cell_at_unit_weights_is_the_point_and_an_arm_against_itself_is_zero(self):
+        data = _synthetic_tagger(arms=('a', 'b', 'a2'))
+        data['arms']['a2'] = copy.deepcopy(data['arms']['a'])
+        n = len(data['uids'])
+        mask = np.ones(n, bool)
+        tags, _ = cs.included_tags(data['Y'], mask, data['tags'])
+        W = np.ones((4, n), int)
+        cell = cs.tagger_cell(data, mask, W, tags, contrasts=(('a_minus_a2', 'a', 'a2'), ('a_minus_b', 'a', 'b')),
+                              arms=('a', 'b', 'a2'))
+        for arm in ('a', 'b'):
+            assert cell['arms'][arm]['mAP']['point'] == pytest.approx(cs.tagger_map(data, arm, mask, tags), abs=1e-12)
+            assert cell['arms'][arm]['mAP']['interval'] == [pytest.approx(cell['arms'][arm]['mAP']['point'])] * 2
+        assert cell['contrasts']['a_minus_a2']['mAP']['interval'] == [0.0, 0.0]
+        assert cell['contrasts']['a_minus_a2']['bce']['point'] == 0.0
+        d = cell['contrasts']['a_minus_b']['mAP']
+        assert d['point'] == pytest.approx(cell['arms']['a']['mAP']['point'] - cell['arms']['b']['mAP']['point'])
+        # Review 1, should-fix 2: the cross-entropy half of the contrast is first minus second too.
+        e = cell['contrasts']['a_minus_b']['bce']
+        a_minus_b = cell['arms']['a']['bce']['point'] - cell['arms']['b']['bce']['point']
+        assert abs(a_minus_b) > 1e-3 and e['point'] == pytest.approx(a_minus_b, abs=1e-12)
+        assert e['interval'] == [pytest.approx(a_minus_b, abs=1e-12)] * 2
+
+    def test_a_contrast_is_paired_on_the_same_replicates(self):
+        """Two arms with identical logits on a resampled set differ by exactly 0 in every replicate; scored on
+        independent draws they would not."""
+        data = _synthetic_tagger(arms=('a', 'b'))
+        data['arms']['b'] = copy.deepcopy(data['arms']['a'])
+        n = len(data['uids'])
+        rows = [{'city': c, 'pano_id': p} for c, p in zip(data['city'], data['pano_id'])]
+        W = cs.pano_bootstrap_weights(rows, 50, 3)
+        mask = np.ones(n, bool)
+        tags, _ = cs.included_tags(data['Y'], mask, data['tags'])
+        cell = cs.tagger_cell(data, mask, W, tags, contrasts=(('a_minus_b', 'a', 'b'),), arms=('a', 'b'))
+        assert cell['contrasts']['a_minus_b']['mAP']['interval'] == [0.0, 0.0]
+        assert cell['arms']['a']['mAP']['interval'][0] < cell['arms']['a']['mAP']['interval'][1]
+
+    def test_the_cross_entropy_averages_rows_and_included_tags(self):
+        data = _synthetic_tagger(arms=('a',))
+        n = len(data['uids'])
+        mask = np.zeros(n, bool)
+        mask[:20] = True
+        tags = data['tags'][:3]
+        cell = cs.tagger_cell(data, mask, np.ones((1, n), int), tags, contrasts=(), arms=('a',))
+        cols = [data['tags'].index(t) for t in tags]
+        z, y = data['arms']['a']['logits'][:20][:, cols], data['Y'][:20][:, cols]
+        expected = np.mean([-math.log(1 / (1 + math.exp(-zz))) if yy else -math.log(1 - 1 / (1 + math.exp(-zz)))
+                            for zz, yy in zip(z.ravel(), y.ravel())])
+        assert cell['arms']['a']['bce']['point'] == pytest.approx(expected, rel=1e-12)
+
+    def test_a_leak_free_cell_is_empty_when_an_included_tag_falls_under_ten(self):
+        data = _synthetic_tagger(arms=('a', 'b'))
+        n = len(data['uids'])
+        mask = np.ones(n, bool)
+        tags, _ = cs.included_tags(data['Y'], mask, data['tags'])
+        out = cs.tagger_leak_free_cell(data, mask, np.ones((2, n), int), tags, contrasts=(('d', 'a', 'b'),),
+                                       arms=('a', 'b'))
+        assert out['n'] == int(data['leak_free'].sum())
+        short = {t: int(data['Y'][data['leak_free'], data['tags'].index(t)].sum()) for t in tags}
+        short = {t: v for t, v in short.items() if v < cs.TAGGER_MIN_POSITIVES}
+        assert out['short_tags'] == short
+        assert out['scored'] == (not short)
+        if short:
+            assert 'arms' not in out and 'contrasts' not in out
+        # Force the empty case: a tag with every leak-free positive removed.
+        data['Y'][data['leak_free'], 0] = 0
+        out = cs.tagger_leak_free_cell(data, mask, np.ones((2, n), int), tags, contrasts=(('d', 'a', 'b'),),
+                                       arms=('a', 'b'))
+        assert out['scored'] is False and out['short_tags'][data['tags'][0]] == 0 and 'arms' not in out
+        # And the scored case: every leak-free row a positive for every tag.
+        data['Y'][data['leak_free'], :] = 1
+        data['Y'][~data['leak_free'], :] = 0
+        data['Y'][1, :] = 1
+        data['Y'][3, :] = 0
+        lf = data['leak_free'].copy()
+        assert lf.sum() >= cs.TAGGER_MIN_POSITIVES
+        data['Y'][np.flatnonzero(lf)[0], :] = 0
+        out = cs.tagger_leak_free_cell(data, mask, np.ones((2, n), int), tags, contrasts=(('d', 'a', 'b'),),
+                                       arms=('a', 'b'))
+        assert out['scored'] is True and out['short_tags'] == {} and set(out['arms']) == {'a', 'b'}
+
+    def test_the_interval_reading(self):
+        assert cs.interval_reading([-0.03, -0.001]) == 'below 0'
+        assert cs.interval_reading([0.001, 0.03]) == 'above 0'
+        assert cs.interval_reading([-0.01, 0.0]) == 'includes 0'
+        assert cs.interval_reading([0.0, 0.01]) == 'includes 0'
+        # Review 1, nit 1: an interval that could not be computed is its own reading, not "includes 0".
+        assert cs.interval_reading([None, None]) == 'undefined'
+        assert cs.interval_reading([None, 0.01]) == 'undefined'
+        # Review 2 (Gemini 1): no path hands it a NaN today (_interval drops them), but a NaN bound is undefined too.
+        assert cs.interval_reading([float('nan'), -0.01]) == 'undefined'
+        assert cs.interval_reading([-0.01, float('nan')]) == 'undefined'
+
+    def test_the_plan_sentence_is_read_on_v2s_widest_stratum_seed_86(self):
+        def strata(seed86, seed87):
+            cells = {name: {'contrasts': {c: {'mAP': {'interval': [0.01, 0.02]}} for c, _, _ in cs.TAGGER_CONTRASTS}}
+                     for name, _, _ in cs.TAGGER_STRATA}
+            wide = cs.TAGGER_STRATA[-1][0]
+            cells[wide]['contrasts']['fov90_minus_fov25']['mAP']['interval'] = seed86
+            cells[wide]['contrasts']['fov90_s87_minus_fov25_s87']['mAP']['interval'] = seed87
+            return {'v2': {'strata': cells}, 'v3': {'strata': copy.deepcopy(cells)}}
+        r = cs.tagger_reading(strata([-0.05, -0.01], [-0.04, -0.002]))
+        assert r['result'] == 'consistent with the data' and r['seed87_agrees'] is True
+        r = cs.tagger_reading(strata([-0.05, -0.01], [-0.04, 0.01]))
+        assert r['result'] == 'consistent with the data' and r['seed87_agrees'] is False
+        r = cs.tagger_reading(strata([-0.05, 0.01], [-0.04, -0.01]))
+        assert r['result'] == 'not supported on this test set' and r['seed87_agrees'] is True
+        # v3's cells never decide it.
+        s = strata([-0.05, 0.01], [-0.04, -0.01])
+        s['v3']['strata'][cs.TAGGER_STRATA[-1][0]]['contrasts']['fov90_minus_fov25']['mAP']['interval'] = [-1, -0.5]
+        assert cs.tagger_reading(s)['result'] == 'not supported on this test set'
+        # An undefined cell supports nothing, and says so in its reading.
+        r = cs.tagger_reading(strata([None, None], [None, None]))
+        assert (r['result'], r['seed86'], r['seed87'], r['seed87_agrees']) == (
+            'not supported on this test set', 'undefined', 'undefined', False)
+
+
+@pytest.fixture(scope='module')
+def tagger_provenance():
+    with open(os.path.join(TAGGER_DIR, cs.TAGGER_PROVENANCE), encoding='utf-8') as f:
+        return json.load(f)
+
+
+@pytest.fixture(scope='module')
+def tagger_data():
+    return cs.load_tagger(TAGGER_DIR)
+
+
+def _gz_rows(name):
+    with gzip.open(os.path.join(TAGGER_DIR, name), 'rt', encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f))
+
+
+class TestTheTaggerExtract:
+    """The committed copy of RampNet's tagger outputs: what it holds, and that each file is the one its arm's
+    scores file names."""
+
+    def test_every_logits_file_is_the_one_its_scores_file_names(self, tagger_provenance):
+        arms = tagger_provenance['arms']
+        assert set(arms) == set(cs.TAGGER_ARMS), 'provenance.json is written with sorted keys, so compare sets'
+        with gzip.open(os.path.join(TAGGER_DIR, cs.TAGGER_SPLIT_CSV), 'rb') as f:
+            split_sha = hashlib.sha256(f.read()).hexdigest()
+        for arm, entry in arms.items():
+            with open(os.path.join(TAGGER_DIR, entry['scores_file']), encoding='utf-8') as f:
+                scores = json.load(f)
+            with gzip.open(os.path.join(TAGGER_DIR, entry['pred_file'] + '.gz'), 'rb') as f:
+                assert hashlib.sha256(f.read()).hexdigest() == scores['pred_sha256'], arm
+            assert scores['split_csv_sha256'] == split_sha, arm
+            assert entry['labels_sha256'] == scores['labels_sha256'], arm
+
+    def test_the_control_truth_is_the_file_its_scores_file_names(self, tagger_provenance):
+        arms = tagger_provenance['arms']
+        assert arms['control']['labels_file'] == 'analysis_out/tag_benchmark_86/hf_curbramp_labels.csv'
+        assert arms['fov25_s87']['labels_file'] == arms['fov25']['labels_file']
+        assert arms['fov90_s87']['labels_file'] == arms['fov90']['labels_file']
+        assert len({a['labels_file'] for a in arms.values()}) == 6
+
+    def test_the_hashes_match_provenance(self, tagger_provenance):
+        assert len(tagger_provenance['rampnet_commit']) == 40
+        assert tagger_provenance['extracts']
+        for name, entry in tagger_provenance['extracts'].items():
+            opener = gzip.open if entry['gzip'] else open
+            with opener(os.path.join(TAGGER_DIR, name), 'rb') as f:
+                data = f.read()
+            assert hashlib.sha256(data).hexdigest() == entry['sha256'], name
+            assert len(data) == entry['bytes'], name
+        on_disk = set(os.listdir(TAGGER_DIR)) - {cs.TAGGER_PROVENANCE}
+        assert on_disk == set(tagger_provenance['extracts'])
+
+    def test_label_id_recurs_across_cities_so_only_label_uid_joins(self):
+        cut = _gz_rows(cs.TAGGER_CUT_CSV)
+        assert len(cut) == 10853
+        assert tuple(cut[0]) == cs.TAGGER_CUT_COLUMNS
+        assert cs.recurring_label_ids(cut) == (1045, 1170)
+        assert all(r['label_uid'] == r['city'] + ':' + r['label_id'] for r in cut)
+        assert len({r['label_uid'] for r in cut}) == len(cut)
+        split = _gz_rows(cs.TAGGER_SPLIT_CSV)
+        with pytest.raises(ValueError):
+            cs.join_one_to_one([dict(r, label_id=r['label_uid'].split(':')[1]) for r in split], cut, 'label_id')
+        pairs = cs.join_one_to_one(split, cut, 'label_uid')
+        assert len(pairs) == len(split) == 10848
+
+    def test_the_counts(self, tagger_data):
+        split = _gz_rows(cs.TAGGER_SPLIT_CSV)
+        assert collections_counter(r['split'] for r in split) == {'train': 8666, 'test': 2182}
+        assert len(tagger_data['uids']) == 2182 and len(set(tagger_data['pano_id'])) == 1868
+        assert int(tagger_data['leak_free'].sum()) == 957
+        truth = _gz_rows(cs.TAGGER_TRUTH_CSV)
+        assert len(truth) == 6 * 2182
+        assert tuple(truth[0]) == cs.TAGGER_TRUTH_COLUMNS
+        assert sorted(tagger_data['uids']) == tagger_data['uids']
+
+    def test_every_label_file_agrees_on_the_test_rows_truth(self):
+        truth = _gz_rows(cs.TAGGER_TRUTH_CSV)
+        by_uid = {}
+        for r in truth:
+            by_uid.setdefault(r['label_uid'], set()).add(tuple(r[t] for t in cs.TAGGER_ALL_TAGS) + (r['pano_in_train'],))
+        assert len(by_uid) == 2182 and all(len(v) == 1 for v in by_uid.values())
+
+    def test_the_logits_reproduce_every_committed_map_to_6_dp(self, tagger_data):
+        """The plan's gate, on the committed data: full-test and leak-free mAP of all eight arms."""
+        block = cs.tagger_gate(tagger_data)
+        assert list(block) == list(cs.TAGGER_ARMS)
+        assert all(v['full']['matches'] and v['leak_free']['matches'] for v in block.values())
+        assert block['fov90']['full']['committed'] == 0.280352
+
+
+def collections_counter(values):
+    out = {}
+    for v in values:
+        out[v] = out.get(v, 0) + 1
+    return out
+
+
+@pytest.mark.skipif(not os.environ.get('RAMPNET_ROOT'),
+                    reason='set RAMPNET_ROOT to a RampNet checkout to regenerate the tagger extract')
+def test_the_tagger_extract_reproduces_from_rampnet(tagger_provenance):
+    """`tagger-extract` against a RampNet checkout at the tagger provenance's commit rebuilds every file, compared
+    uncompressed for the gzipped ones (gzip bytes can differ between zlib builds). Reads committed blobs only."""
+    import subprocess
+    root = os.environ['RAMPNET_ROOT']
+    head = subprocess.run(['git', '-C', root, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+    if head != tagger_provenance['rampnet_commit']:
+        pytest.skip('RAMPNET_ROOT is at %s, not the committed %s' % (head[:7], tagger_provenance['rampnet_commit'][:7]))
+    files = cs.build_tagger_extract(root)
+    assert set(files) == set(tagger_provenance['extracts']) | {cs.TAGGER_PROVENANCE}
+    for name, data in files.items():
+        opener = gzip.open if name.endswith('.gz') else open
+        with opener(os.path.join(TAGGER_DIR, name), 'rb') as f:
+            mine = f.read()
+        assert mine == (gzip.decompress(data) if name.endswith('.gz') else data), name
+
+
+class TestTheTaggerArtifact:
+
+    def test_the_tagger_blocks_are_in_the_artifact_and_regenerate(self, summary, regenerated):
+        for key in ('tagger', 'tagger_census_all', 'tagger_census_test'):
+            assert key in summary and key in regenerated[0], key
+        assert summary['tagger']['gate'] == regenerated[0]['tagger']['gate']
+
+    def test_the_tagger_inputs_are_the_committed_extract(self, summary, tagger_provenance):
+        hashes = summary['meta']['tagger_inputs_sha256']
+        assert set(hashes) == set(tagger_provenance['extracts'])
+        for name, sha in hashes.items():
+            assert tagger_provenance['extracts'][name]['sha256'] == sha, name
+
+    def test_the_populations(self, summary):
+        pops = summary['populations']
+        assert pops['tagger_all']['n'] == 10848 and pops['tagger_test']['n'] == 2182
+        assert summary['tagger_census_all']['n'] == 10848 and summary['tagger_census_test']['n'] == 2182
+        assert pops['tagger_all']['covers'] == ['tagger_census_all']
+        assert set(pops['tagger_test']['covers']) == {'tagger', 'tagger_census_test'}
+
+    def test_every_stratum_lists_what_it_left_out(self, summary):
+        for rule in ('v2', 'v3'):
+            for name, cell in summary['tagger']['rules'][rule]['strata'].items():
+                assert set(cell['included']) | set(cell['excluded']) == set(cs.TAGGER_FIXED_TAGS), (rule, name)
+                assert all(v < cs.TAGGER_MIN_POSITIVES for v in cell['excluded'].values())
+                assert all(cell['positives'][t] >= cs.TAGGER_MIN_POSITIVES for t in cell['included'])
+        n = {rule: sum(c['n'] for c in summary['tagger']['rules'][rule]['strata'].values()) for rule in ('v2', 'v3')}
+        assert n == {'v2': 2182, 'v3': 2182}
+
+
+def _d(e):
+    """A contrast as the report writes it: signed point and interval, minus signs typographic."""
+    return ('%+.4f [%+.4f, %+.4f]' % (e['point'], *e['interval'])).replace('-', '−')
+
+
+class TestTheTaggerReport:
+    """Section 5.11's prose, the Outcome bullet and question 2's answer, transcribed from the artifact."""
+
+    def test_the_counts(self, summary, report):
+        t = summary['tagger']
+        assert 'The test set is {:,} labels on {:,} panos in ten cities, all GSV; {:,} of them are leak-free'.format(
+            t['n_test'], t['n_panos'], t['n_leak_free']) in report
+        assert len(t['cities']) == 10
+        census = summary['tagger_census_test']
+        assert 'v2 cuts 70° or wider for %d of the {:,} test labels; v3 for %d.'.format(census['n']) % (
+            census['v2']['strata']['70_and_wider']['n'], census['v3']['strata']['70_and_wider']['n']) in report
+        assert 'so a join on `label_id` alone would cross-match 1,170 rows' in report
+        assert '1,045 `label_id` values recur across cities' in report
+
+    def test_the_reading(self, summary, report):
+        t = summary['tagger']
+        r = t['reading']
+        assert (r['result'], r['seed86'], r['seed87'], r['seed87_agrees']) == (
+            'consistent with the data', 'below 0', 'includes 0', False)
+        wide = t['rules']['v2']['strata']['70_and_wider']['contrasts']
+        s86, s87 = _d(wide['fov90_minus_fov25']['mAP']), _d(wide['fov90_s87_minus_fov25_s87']['mAP'])
+        assert 'That interval is %s, below 0, so the sentence is **consistent with the data**.' % s86 in report
+        assert '**does not agree**: %s includes 0.' % s87 in report
+        assert 'is **consistent with the data** for seed 86 (%s mAP %s, %d test labels)' % (
+            s86.split(' ')[0], s86.split(' ', 1)[1], t['rules']['v2']['strata']['70_and_wider']['n']) in report
+        assert 'The seed-87 pair does not agree (%s)' % s87 in report
+        assert "seed 86's fixed-90° tagger scores below its fixed-25° one (%s)" % s86 in report
+        assert r['sentence'] in report.replace('*', '')
+
+    def test_the_description(self, summary, report):
+        t = summary['tagger']
+        every = t['all']['contrasts']
+        v2 = t['rules']['v2']['strata']
+        assert 'below 0 on all test rows (%s)' % _d(every['fov90_minus_fov25']['mAP']) in report
+        assert "where v2 cuts its narrowest windows (%s)" % _d(v2['below_37.5']['contrasts']['fov90_minus_fov25']['mAP']) in report
+        below = {k: v2['below_37.5']['contrasts'][k]['mAP']['point'] for k in ('fov90_minus_fov25', 'fov90_s87_minus_fov25_s87')}
+        wide = {k: v2['70_and_wider']['contrasts'][k]['mAP']['point'] for k in below}
+        assert max(wide.values()) < 0 and max(below.values()) < 0, 'the sentence writes them without a sign'
+        assert ('seed 86 %.4f there against %.4f below 37.5°, seed 87 %.4f against %.4f' % (
+            wide['fov90_minus_fov25'], below['fov90_minus_fov25'], wide['fov90_s87_minus_fov25_s87'],
+            below['fov90_s87_minus_fov25_s87'])).replace('-', '−') in report
+        # every cell but v3's widest reads fov90 - fov25 below 0
+        cells = [t['all']] + [t['rules'][r]['strata'][n] for r in ('v2', 'v3') for n, _, _ in cs.TAGGER_STRATA]
+        readings = [c['contrasts']['fov90_minus_fov25']['mAP']['reading'] for c in cells]
+        assert readings == ['below 0'] * 6 + ['includes 0']
+        assert '(fov25px57 − fov90 %s)' % _d(every['fov25px57_minus_fov90']['mAP']) in report
+        assert "In v2's ≥ 70° stratum that contrast is %s" % _d(v2['70_and_wider']['contrasts']['fov25px57_minus_fov90']['mAP']) in report
+        assert 'fov50 has a lower mAP than fov25 on all test rows (%s) and a lower, better cross-entropy (%s)' % (
+            _d(every['fov50_minus_fov25']['mAP']), _d(every['fov50_minus_fov25']['bce'])) in report
+        assert "seed 86's fov90 is far worse on cross-entropy than fov25 (%s) where seed 87's is not distinguishable (%s)" % (
+            _d(every['fov90_minus_fov25']['bce']), _d(every['fov90_s87_minus_fov25_s87']['bce'])) in report
+        c = t['all']['arms']['control']['mAP']
+        assert 'control on all test rows: %.4f [%.4f, %.4f]' % (c['point'], *c['interval']) in report
+
+    def test_the_leak_free_cell_of_the_reading_is_empty(self, summary, report):
+        lf = summary['tagger']['rules']['v2']['strata']['70_and_wider']['leak_free']
+        assert not lf['scored']
+        assert 'its %d leak-free labels cannot be scored (%s)' % (
+            lf['n'], ', '.join('%s %d' % kv for kv in lf['short_tags'].items())) in report
+
+    def test_the_criteria_commit_is_named(self, report):
+        assert 'commit `%s`' % cs.TAGGER_CRITERIA_COMMIT[:7] in report
+        assert cs.TAGGER_CRITERIA_FILE.replace('reports/', '') in report
+
+    def test_the_thin_tags_beside_the_reading(self, summary, report):
+        """Review 1, nit 4: the per-tag figures beside the reading, from the artifact's per-tag APs."""
+        cell = summary['tagger']['rules']['v2']['strata']['70_and_wider']
+        arms, pos = cell['arms'], cell['positives']
+        diff = {t: arms['fov90']['ap'][t] - arms['fov25']['ap'][t] for t in cell['included']}
+        thin = sorted(t for t in cell['included'] if pos[t] < 25)
+        assert thin == ['not-enough-landing-space', 'pooled-water'] and {pos[t] for t in thin} == {11}
+        assert len(cell['included']) == 6 and max(diff, key=lambda t: abs(diff[t])) == 'pooled-water'
+        big = [t for t in cell['included'] if pos[t] >= 25]
+        s87 = np.mean([arms['fov90_s87']['ap'][t] - arms['fov25_s87']['ap'][t] for t in big])
+        assert ("fov90 − fov25 AP %.4f of the six differences' sum of %.4f" % (
+            diff['pooled-water'], sum(diff.values()))).replace('-', '−') in report
+        assert ('the point is %.4f for seed 86 and %.4f for seed 87' % (np.mean([diff[t] for t in big]), s87)).replace('-', '−') in report
+
+    def test_the_seed_check_is_quoted_from_its_output(self, report):
+        """Review 1, nit 2: the one reading that changes with the seed, from the committed seed check."""
+        with open(os.path.join(DATA_DIR, 'review1', 'tagger_seed_check.out.txt'), encoding='utf-8') as f:
+            lines = [l.split() for l in f if l.strip()]
+        px = {int(l[1]): ' '.join(l[-2:]) for l in lines if 'fov25px122_minus_fov50' in l}
+        assert px[1] == 'includes 0' and all(px[s] == 'above 0' for s in (2, 3, 4, 5))
+        reading = [l for l in lines if 'fov90_minus_fov25' in l]
+        assert len(reading) == 6 and all(l[-2:] == ['below', '0'] for l in reading)
+        seed87 = [l for l in lines if 'fov90_s87_minus_fov25_s87' in l]
+        assert len(seed87) == 6 and all(l[-2:] == ['includes', '0'] for l in seed87)
+        assert 'reads "includes 0" at seed 1 and "above 0" at seeds 2 to 5' in report
+
+    def test_the_mutation_record_is_cited_with_its_count(self, report):
+        with open(os.path.join(DATA_DIR, 'mutation_check', 'mutants_tagger.out.txt'), encoding='utf-8') as f:
+            last = f.read().strip().splitlines()[-1]
+        killed, total = (int(x) for x in last.replace('killed ', '').split(' of '))
+        assert '(%d of %d killed' % (killed, total) in report and killed == total
+
+    def test_every_tagger_mutant_still_applies_and_is_recorded(self):
+        """Review 2, nit B: the harness itself. Each tagger mutant's text occurs once in the study script (the
+        harness refuses otherwise, so a stale mutant would stop the run, not pass silently), every name is
+        distinct, and the record holds one verdict line per mutant."""
+        import ast
+        harness = os.path.join(DATA_DIR, 'mutation_check', 'run_mutants.py')
+        with open(harness, encoding='utf-8') as f:
+            tree = ast.parse(f.read())
+        mutants = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node, ast.Assign)
+                       and getattr(node.targets[0], 'id', None) == 'TAGGER_MUTANTS')
+        with open(cs.__file__, encoding='utf-8') as f:
+            script = f.read()
+        assert [name for name, old, _, _ in mutants if script.count(old) != 1] == []
+        names = [name.split(' ')[0] for name, _, _, _ in mutants]
+        assert len(set(names)) == len(names)
+        with open(os.path.join(DATA_DIR, 'mutation_check', 'mutants_tagger.out.txt'), encoding='utf-8') as f:
+            recorded = [l.split(' ')[0] for l in f.read().splitlines()[1:-1]]
+        assert recorded == names
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Review 1 of PR-B: the extract builder's and the loader's refusals, and the code above `tagger_cell`, on
+# synthetic inputs whose answers are known (so a mutant there fails here, not only in the regeneration test).
+
+FAKE_DEPRESSIONS = (10.0, 16.0, 20.0, 27.0, 32.0)
+# Which stratum each depression falls in, by rule: v2 reaches 37.5° from 17.24° and 70° from 24.54°; v3 from
+# 15.33° and 29.48° (the pilot's probe_strata). Pinned against CropRunner in test_the_fake_depressions_straddle.
+FAKE_STRATUM = {'v2': {10.0: 'below_37.5', 16.0: 'below_37.5', 20.0: '37.5_to_70', 27.0: '70_and_wider',
+                       32.0: '70_and_wider'},
+                'v3': {10.0: 'below_37.5', 16.0: '37.5_to_70', 20.0: '37.5_to_70', 27.0: '37.5_to_70',
+                       32.0: '70_and_wider'}}
+FAKE_ARM_LABELS = {'control': 0, 'fov25': 1, 'fov50': 2, 'fov90': 3, 'fov25_s87': 1, 'fov90_s87': 3,
+                   'fov25px57': 4, 'fov25px122': 5}
+
+
+def _csv_text(columns, rows):
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator='\n')
+    w.writerow(columns)
+    for r in rows:
+        w.writerow([r[c] for c in columns])
+    return out.getvalue().encode('utf-8')
+
+
+def _fake_rampnet(n_panos=80, seed=11):
+    """RampNet's tagger outputs in miniature, as `git show` would serve them: {path: bytes}, plus what the test
+    needs to know ({'depression': {label_uid: deg}, 'panos': {label_uid: pano_id}}). Two cities whose label_ids
+    overlap, panos with one or two test labels, some test panos carrying a train label (not leak-free), one
+    depression per pano from FAKE_DEPRESSIONS, eight arms whose committed mAPs are their own."""
+    rng = np.random.default_rng(seed)
+    h = 8192.0
+    cut, split, test = [], [], []
+    for p in range(n_panos):
+        city = ('alpha', 'beta')[p % 2]
+        pano = 'P%03d' % p
+        dep = FAKE_DEPRESSIONS[(p // 2) % len(FAKE_DEPRESSIONS)]
+        y = '%.1f' % (h / 2 + dep / 180.0 * h)
+        n_test = 2 if p % 3 == 0 else 1
+        labels = [('test', (p // 2) * 3 + j) for j in range(n_test)]
+        if p % 4 == 1:
+            labels.append(('train', (p // 2) * 3 + 2))
+        for split_name, lid in labels:
+            row = {'city': city, 'label_id': str(lid), 'label_uid': '%s:%d' % (city, lid), 'pano_id': pano,
+                   'hf_split': split_name, 'pano_y': y, 'pano_width': '16384', 'pano_height': '8192', 'pitch': '0.1'}
+            cut.append(row)
+            split.append(row)
+            if split_name == 'test':
+                test.append(dict(row, dep=dep, in_train='True' if p % 4 == 1 else 'False'))
+    for i in range(10):  # train-only panos
+        row = {'city': 'alpha', 'label_id': str(1000 + i), 'label_uid': 'alpha:%d' % (1000 + i), 'pano_id': 'T%d' % i,
+               'hf_split': 'train', 'pano_y': '5000.0', 'pano_width': '16384', 'pano_height': '8192', 'pitch': '0.0'}
+        cut.append(row)
+        split.append(row)
+    n = len(test)
+    Y = (rng.random((n, len(cs.TAGGER_ALL_TAGS))) < 0.45).astype(int)
+    lf = np.array([t['in_train'] == 'False' for t in test])
+    Y[np.flatnonzero(lf)[:3], :] = 1  # every tag has a positive among the leak-free rows
+    blobs = {cs.TAGGER_SRC + 'cut_input.csv': _csv_text(
+        ('city', 'label_id', 'pano_id', 'hf_split', 'pano_y', 'pano_width', 'pano_height', 'pitch'), cut)}
+    split_raw = _csv_text(('city', 'label_id', 'label_uid', 'hf_split'), split)
+    blobs[cs.TAGGER_SRC + 'split_common.csv'] = split_raw
+    names = {}
+    for k, path in enumerate(cs.TAGGER_LABEL_FILES):
+        names[k] = ['f%d_%s.jpg' % (k, t['label_uid'].replace(':', '_')) for t in test]
+        rows = [dict({'filename': names[k][i], 'city': t['city'], 'label_id': t['label_id'],
+                      'label_uid': t['label_uid'], 'pano_id': t['pano_id']},
+                     **{tag: str(Y[i, j]) for j, tag in enumerate(cs.TAGGER_ALL_TAGS)}) for i, t in enumerate(test)]
+        blobs[path] = _csv_text(('filename', 'city', 'label_id', 'label_uid', 'pano_id') + cs.TAGGER_ALL_TAGS, rows)
+    fixed = [cs.TAGGER_ALL_TAGS.index(t) for t in cs.TAGGER_FIXED_TAGS]
+    for a, (arm, stem) in enumerate(cs.TAGGER_ARMS.items()):
+        k = FAKE_ARM_LABELS[arm]
+        z = (2 * Y[:, fixed] - 1) * (0.4 + 0.15 * a) + rng.normal(0, 1.3, (n, len(fixed)))
+        z = np.array([[float('%.5f' % v) for v in row] for row in z])
+        pred_file = stem + '_test_predictions.csv'
+        pred_raw = _csv_text(('filename',) + tuple('logit:' + t for t in cs.TAGGER_FIXED_TAGS),
+                             [dict({'filename': names[k][i]}, **{'logit:' + t: '%.5f' % z[i, j]
+                                                                 for j, t in enumerate(cs.TAGGER_FIXED_TAGS)})
+                              for i in range(n)])
+        probs = cs.float32_sigmoid(z)
+        maps = {}
+        for subset, mask in (('full', np.ones(n, bool)), ('leak_free', lf)):
+            maps[subset] = round(float(np.mean([cs.tie_grouped_ap(Y[mask][:, c], probs[mask][:, j])
+                                                for j, c in enumerate(fixed)])), 6)
+        blobs[cs.TAGGER_SRC + pred_file] = pred_raw
+        blobs[cs.TAGGER_SRC + stem + '_per_label.csv'] = _csv_text(
+            ('filename', 'city', 'label_id', 'pano_in_train'),
+            [{'filename': names[k][i], 'city': t['city'], 'label_id': t['label_id'], 'pano_in_train': t['in_train']}
+             for i, t in enumerate(test)])
+        blobs[cs.TAGGER_SRC + stem + '_scores.json'] = json.dumps({
+            'pred_file': pred_file, 'pred_sha256': hashlib.sha256(pred_raw).hexdigest(),
+            'split_csv_sha256': hashlib.sha256(split_raw).hexdigest(),
+            'labels_sha256': hashlib.sha256(blobs[cs.TAGGER_LABEL_FILES[k]]).hexdigest(),
+            'subsets': {s: {'fixed_tags': {'mAP': m}} for s, m in maps.items()}}).encode('utf-8')
+    known = {'depression': {t['label_uid']: t['dep'] for t in test}, 'panos': {t['label_uid']: t['pano_id'] for t in test},
+             'n_split': len(split)}
+    return blobs, known
+
+
+def _build_fake(monkeypatch, blobs):
+    monkeypatch.setattr(cs, '_git_head', lambda root: 'f' * 40)
+    monkeypatch.setattr(cs, '_git_show', lambda root, rev, path: blobs[path])
+    return cs.build_tagger_extract('fake-rampnet')
+
+
+def _rescore(blobs, stem, **fields):
+    path = cs.TAGGER_SRC + stem + '_scores.json'
+    scores = json.loads(blobs[path].decode('utf-8'))
+    scores.update(fields)
+    blobs[path] = json.dumps(scores).encode('utf-8')
+
+
+@pytest.fixture
+def fake_extract(monkeypatch, tmp_path):
+    """The fake RampNet run through `tagger-extract` into a directory, and what is known about it."""
+    blobs, known = _fake_rampnet()
+    out = tmp_path / 'tagger'
+    cs.write_extract(_build_fake(monkeypatch, blobs), str(out))
+    return str(out), known
+
+
+def _rewrite_gz_csv(path, change):
+    with gzip.open(path, 'rt', encoding='utf-8', newline='') as f:
+        rows = list(csv.DictReader(f))
+        columns = list(rows[0])
+    change(rows)
+    with open(path, 'wb') as f:
+        f.write(cs.gzip_bytes(_csv_text(columns, rows)))
+
+
+class TestTheTaggerRefusals:
+    """Review 1, should-fix 1: every refusal the criteria promise, handed an input it must refuse."""
+
+    def test_the_fake_extract_builds_and_loads(self, fake_extract):
+        tagger_dir, known = fake_extract
+        data = cs.load_tagger(tagger_dir)
+        assert data['uids'] == sorted(known['depression'])
+        assert len({u.split(':')[1] for u in data['uids']}) < len(data['uids']), 'label_ids must recur across cities'
+        assert 0 < int(data['leak_free'].sum()) < len(data['uids'])
+        assert set(cs.tagger_gate(data)) == set(cs.TAGGER_ARMS)
+
+    def test_the_builder_refuses_logits_that_do_not_hash(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        path = cs.TAGGER_SRC + 'train_fov90_final_test_predictions.csv'
+        blobs[path] = blobs[path].replace(b'\n', b'\n ', 1)
+        with pytest.raises(ValueError, match='fov90 predictions'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_builder_refuses_a_split_that_does_not_hash(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        blobs[cs.TAGGER_SRC + 'split_common.csv'] += b'beta,999,beta:999,test\n'
+        with pytest.raises(ValueError, match='split_common'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_builder_refuses_an_arm_whose_labels_hash_matches_no_file(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        _rescore(blobs, 'train_fov25px57_final', labels_sha256='0' * 64)
+        with pytest.raises(ValueError, match='fov25px57: no labels file'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_builder_refuses_labels_files_that_disagree_on_a_truth(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        path = cs.TAGGER_LABEL_FILES[3]  # fov90's and fov90_s87's
+        lines = blobs[path].decode('utf-8').split('\n')
+        cells = lines[1].split(',')
+        cells[-1] = '1' if cells[-1] == '0' else '0'  # tactile-warning on the first row
+        lines[1] = ','.join(cells)
+        blobs[path] = '\n'.join(lines).encode('utf-8')
+        new = hashlib.sha256(blobs[path]).hexdigest()
+        for stem in ('train_fov90_final', 'train_fov90_s87_final'):
+            _rescore(blobs, stem, labels_sha256=new)
+        with pytest.raises(ValueError, match='disagree on the truth'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_builder_refuses_a_per_label_row_for_another_label(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        path = cs.TAGGER_SRC + 'train_fov50_final_per_label.csv'
+        lines = blobs[path].decode('utf-8').split('\n')
+        cells = lines[1].split(',')
+        cells[1] = 'beta' if cells[1] == 'alpha' else 'alpha'
+        lines[1] = ','.join(cells)
+        blobs[path] = '\n'.join(lines).encode('utf-8')
+        with pytest.raises(ValueError, match='names two labels'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_loader_refuses_logits_that_do_not_hash(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        path = os.path.join(tagger_dir, 'train_fov50_final_test_predictions.csv.gz')
+
+        def change(rows):
+            key = 'logit:' + cs.TAGGER_FIXED_TAGS[0]
+            rows[0][key] = '%.5f' % (float(rows[0][key]) + 1.0)
+        _rewrite_gz_csv(path, change)
+        with pytest.raises(ValueError, match='fov50 predictions'):
+            cs.load_tagger(tagger_dir)
+
+    @pytest.mark.parametrize('column', [cs.TAGGER_FIXED_TAGS[2], 'pano_in_train'])
+    def test_the_loader_refuses_arms_that_disagree_on_a_test_row(self, fake_extract, column):
+        tagger_dir, _ = fake_extract
+
+        def change(rows):
+            row = next(r for r in rows if r['labels_file'] == cs.TAGGER_LABEL_FILES[3])
+            row[column] = {'0': '1', '1': '0', 'True': 'False', 'False': 'True'}[row[column]]
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_TRUTH_CSV), change)
+        with pytest.raises(ValueError, match="fov90: its test rows, truth or leak-free flags differ from control's"):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_test_row_on_another_pano_in_cut_input(self, fake_extract):
+        tagger_dir, known = fake_extract
+        uid = sorted(known['panos'])[0]
+
+        def change(rows):
+            next(r for r in rows if r['label_uid'] == uid)['pano_id'] = 'P999'
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_CUT_CSV), change)
+        with pytest.raises(ValueError, match='pano or city differs'):
+            cs.load_tagger(tagger_dir)
+
+
+class TestTheTaggerStudyOnSyntheticInputs:
+    """Review 1, should-fix 2: what `tagger_block`, `tagger_stratum`, `tagger_leak_free_cell`, `tagger_cell` and
+    `tagger_census` add above the leaf functions, each on an input whose answer is known."""
+
+    def test_the_fake_depressions_straddle_the_strata_edges(self):
+        for rule, strata in FAKE_STRATUM.items():
+            for dep, name in strata.items():
+                window = CropRunner.crop_window_fov_deg(4096.0 + dep / 180.0 * 8192.0, 8192.0, sizing_rule=rule)
+                lo, hi = next((lo, hi) for n, lo, hi in cs.TAGGER_STRATA if n == name)
+                assert lo <= window < hi, (rule, dep, window)
+
+    def test_each_rule_cuts_its_own_strata(self, fake_extract):
+        tagger_dir, known = fake_extract
+        t = cs.tagger_block(tagger_dir, n_boot=20)['tagger']
+        for rule in cs.TAGGER_RULES:
+            expected = {name: 0 for name, _, _ in cs.TAGGER_STRATA}
+            for dep in known['depression'].values():
+                expected[FAKE_STRATUM[rule][dep]] += 1
+            assert {name: c['n'] for name, c in t['rules'][rule]['strata'].items()} == expected, rule
+        assert t['rules']['v2']['strata']['70_and_wider']['n'] != t['rules']['v3']['strata']['70_and_wider']['n']
+
+    def test_the_bootstrap_resamples_panos_within_city(self, fake_extract, monkeypatch):
+        tagger_dir, _ = fake_extract
+        calls = []
+        original = cs.pano_bootstrap_weights
+
+        def spy(rows, n_boot, seed):
+            W = original(rows, n_boot, seed)
+            calls.append((rows, n_boot, seed, W))
+            return W
+        monkeypatch.setattr(cs, 'pano_bootstrap_weights', spy)
+        cs.tagger_block(tagger_dir, n_boot=30)
+        data = cs.load_tagger(tagger_dir)
+        (rows, n_boot, seed, W), = calls
+        assert (n_boot, seed) == (30, cs.TAGGER_BOOT_SEED)
+        assert rows == [{'city': c, 'pano_id': p} for c, p in zip(data['city'], data['pano_id'])]
+        by_pano = {}
+        for i, p in enumerate(data['pano_id']):
+            by_pano.setdefault(p, []).append(i)
+        shared = [cols for cols in by_pano.values() if len(cols) > 1]
+        assert shared, 'the fake must have panos with two test labels'
+        for cols in shared:
+            assert all(np.array_equal(W[:, cols[0]], W[:, c]) for c in cols[1:])
+
+    def test_the_census_is_nearest_rank_and_shares_of_the_rows(self):
+        deps = [2.0, 5.0, 8.0, 11.0, 14.0, 16.0, 18.0, 21.0, 26.0, 33.0]
+        rows = [{'pano_y': 4096.0 + d / 180.0 * 8192.0, 'pano_height': 8192.0} for d in deps]
+        census = cs.tagger_census(rows)
+        assert census['n'] == 10
+        for rule in cs.TAGGER_RULES:
+            windows = sorted(CropRunner.crop_window_fov_deg(r['pano_y'], 8192.0, sizing_rule=rule) for r in rows)
+            assert len(set(windows)) == 10
+            # nearest rank on 10 values: index round(q / 100 * 9), so p10 is the 2nd, p50 the 5th, p90 the 9th
+            got = census[rule]
+            assert (got['window_deg_p10'], got['window_deg_p50'], got['window_deg_p90']) == (
+                windows[1], windows[4], windows[8])
+            masks = cs.tagger_stratum_masks(windows)
+            for name, m in masks.items():
+                assert got['strata'][name] == {'n': int(m.sum()), 'share': cs.num(m.sum() / 10)}
+            assert sum(s['n'] for s in got['strata'].values()) == 10
+
+    def test_a_stratum_scores_only_its_included_tags(self):
+        data = _synthetic_tagger(arms=tuple(cs.TAGGER_ARMS))
+        n = len(data['uids'])
+        mask = np.zeros(n, bool)
+        mask[:24] = True
+        rare = data['tags'][5]
+        data['Y'][:24, 5] = 0
+        data['Y'][:3, 5] = 1  # three positives in the stratum, many outside it
+        W = np.ones((2, n), int)
+        cell = cs.tagger_stratum(data, mask, W)
+        assert cell['excluded'] == {rare: 3} and rare not in cell['included']
+        for arm in cs.TAGGER_ARMS:
+            assert list(cell['arms'][arm]['ap']) == cell['included']
+            assert cell['arms'][arm]['mAP']['point'] == pytest.approx(
+                cs.tagger_map(data, arm, mask, cell['included']), abs=1e-12)
+        assert rare not in cell['leak_free']['positives']
+
+    def test_a_leak_free_cell_counts_only_the_strata_rows(self):
+        data = _synthetic_tagger(arms=('a',), tags=['t0', 't1'])
+        n = len(data['uids'])
+        mask = np.zeros(n, bool)
+        mask[:20] = True
+        data['leak_free'] = np.zeros(n, bool)
+        data['leak_free'][:10] = True
+        data['leak_free'][20:] = True
+        data['Y'][:, 0] = 0
+        data['Y'][:5, 0] = 1     # 5 leak-free positives inside the stratum
+        data['Y'][10:, 0] = 1    # 10 more inside (not leak-free) and every row outside
+        data['Y'][:, 1] = 1
+        cell = cs.tagger_leak_free_cell(data, mask, np.ones((1, n), int), ['t0', 't1'], contrasts=(), arms=('a',))
+        assert (cell['n'], cell['short_tags'], cell['scored']) == (10, {'t0': 5}, False)
+        assert cell['positives'] == {'t0': 5, 't1': 10}
+
+    def test_a_cells_point_is_the_unweighted_one_whatever_the_replicates(self):
+        data = _synthetic_tagger(arms=('a', 'b'))
+        n = len(data['uids'])
+        mask = np.ones(n, bool)
+        tags, _ = cs.included_tags(data['Y'], mask, data['tags'])
+        W = cs.pano_bootstrap_weights([{'city': c, 'pano_id': p} for c, p in zip(data['city'], data['pano_id'])], 25, 5)
+        cell = cs.tagger_cell(data, mask, W, tags, contrasts=(('a_minus_b', 'a', 'b'),), arms=('a', 'b'))
+        cols = [data['tags'].index(t) for t in tags]
+        for arm in ('a', 'b'):
+            assert cell['arms'][arm]['mAP']['point'] == pytest.approx(cs.tagger_map(data, arm, mask, tags), abs=1e-12)
+            # Review 2 (G8a, Gemini 9): the cross-entropy point too is the unweighted mean, not the replicates'.
+            z, y = data['arms'][arm]['logits'][mask][:, cols], data['Y'][mask][:, cols]
+            expected = float(np.mean(np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z)))))
+            assert cell['arms'][arm]['bce']['point'] == pytest.approx(expected, rel=1e-12)
+
+    def test_a_cross_entropy_replicate_is_the_mean_over_its_expanded_list(self):
+        data = _synthetic_tagger(arms=('a',))
+        n = len(data['uids'])
+        mask = np.ones(n, bool)
+        mask[-4:] = False
+        tags = data['tags'][:4]
+        weights = np.array([i % 4 for i in range(n)])
+        cell = cs.tagger_cell(data, mask, weights[None, :], tags, contrasts=(), arms=('a',))
+        cols = [data['tags'].index(t) for t in tags]
+        keep = np.flatnonzero(mask)
+        expanded = np.repeat(keep, weights[keep])
+        z, y = data['arms']['a']['logits'][expanded][:, cols], data['Y'][expanded][:, cols]
+        expected = float(np.mean(np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z)))))
+        assert cell['arms']['a']['bce']['interval'] == [pytest.approx(expected, rel=1e-12)] * 2
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Review 2 of PR-B: the refusals review 1's round left untested (N1-N10, N12), and the wiring of the scored
+# leak-free cell, `tagger_stratum`'s counts and `tagger_block` (S1-S18, S25, S26, G8a), on synthetic inputs.
+
+def _first_test_uid(tagger_dir):
+    with gzip.open(os.path.join(tagger_dir, cs.TAGGER_TRUTH_CSV), 'rt', encoding='utf-8', newline='') as f:
+        return sorted(r['label_uid'] for r in csv.DictReader(f))[0]
+
+
+def _relabel(row, city, label_id):
+    row.update({'city': city, 'label_id': label_id, 'label_uid': '%s:%s' % (city, label_id)})
+
+
+class TestTheTaggerRefusalsReview2:
+    """Every refusal the builder and the loader raise themselves, each handed an input it must refuse."""
+
+    def test_the_loader_refuses_an_extract_with_another_arm_set(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        path = os.path.join(tagger_dir, cs.TAGGER_PROVENANCE)
+        with open(path, encoding='utf-8') as f:
+            provenance = json.load(f)
+        provenance['arms']['fov120'] = dict(provenance['arms']['fov50'])
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(provenance, f)
+        with pytest.raises(ValueError, match="not the plan's"):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_split_that_does_not_hash(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        # Two rows swapped: the same labels, so only the hash can see it.
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_SPLIT_CSV), lambda rows: rows.insert(0, rows.pop(1)))
+        with pytest.raises(ValueError, match=r'split_common\.csv \(control\)'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_truth_row_no_prediction_matches(self, fake_extract):
+        tagger_dir, _ = fake_extract
+
+        def change(rows):
+            extra = dict(next(r for r in rows if r['labels_file'] == cs.TAGGER_LABEL_FILES[2]), filename='extra.jpg')
+            rows.append(extra)
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_TRUTH_CSV), change)
+        with pytest.raises(ValueError, match='right rows unmatched'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_pano_in_train_that_is_not_true_or_false(self, fake_extract):
+        tagger_dir, _ = fake_extract
+
+        def change(rows):
+            next(r for r in rows if r['labels_file'] == cs.TAGGER_LABEL_FILES[0])['pano_in_train'] = 'yes'
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_TRUTH_CSV), change)
+        with pytest.raises(ValueError, match='control: pano_in_train is not True/False'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_arms_that_cover_other_labels(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        uid = _first_test_uid(tagger_dir)
+        city, label_id = uid.split(':')
+
+        def change(rows):
+            # fov90's copy of the first label names another one that sorts in the same place, truth unchanged
+            _relabel(next(r for r in rows if r['labels_file'] == cs.TAGGER_LABEL_FILES[3] and r['label_uid'] == uid),
+                     city, label_id + 'a')
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_TRUTH_CSV), change)
+        with pytest.raises(ValueError, match="fov90: its test rows, truth or leak-free flags differ from control's"):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_label_uid_that_is_not_city_and_label_id(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        uid = _first_test_uid(tagger_dir)
+
+        def change(rows):
+            for r in rows:
+                if r['label_uid'] == uid:
+                    r['label_id'] = r['label_id'] + '0'
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_TRUTH_CSV), change)
+        with pytest.raises(ValueError, match='is not its city:label_id'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_two_test_rows_for_one_label(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        uids = sorted({r['label_uid'] for r in _gz_rows_in(tagger_dir, cs.TAGGER_TRUTH_CSV)})
+        first, second = uids[0], uids[1]
+
+        def change(rows):
+            for r in rows:
+                if r['label_uid'] == second:
+                    _relabel(r, *first.split(':'))
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_TRUTH_CSV), change)
+        with pytest.raises(ValueError, match='is not unique'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_test_row_missing_from_cut_input(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        uid = _first_test_uid(tagger_dir)
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_CUT_CSV),
+                        lambda rows: rows.remove(next(r for r in rows if r['label_uid'] == uid)))
+        with pytest.raises(ValueError, match='left rows unmatched'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_split_label_missing_from_cut_input(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_CUT_CSV),
+                        lambda rows: rows.remove(next(r for r in rows if r['hf_split'] == 'train')))
+        with pytest.raises(ValueError, match='left rows unmatched'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_test_row_in_another_city_in_cut_input(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        uid = _first_test_uid(tagger_dir)
+
+        def change(rows):
+            row = next(r for r in rows if r['label_uid'] == uid)
+            row['city'] = 'gamma'
+        _rewrite_gz_csv(os.path.join(tagger_dir, cs.TAGGER_CUT_CSV), change)
+        with pytest.raises(ValueError, match='pano or city differs'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_loader_refuses_a_test_row_with_no_pano(self, fake_extract):
+        tagger_dir, _ = fake_extract
+        uid = _first_test_uid(tagger_dir)
+        for name in (cs.TAGGER_TRUTH_CSV, cs.TAGGER_CUT_CSV):
+            def change(rows):
+                for r in rows:
+                    if r['label_uid'] == uid:
+                        r['pano_id'] = ''
+            _rewrite_gz_csv(os.path.join(tagger_dir, name), change)
+        with pytest.raises(ValueError, match='has no pano_id'):
+            cs.load_tagger(tagger_dir)
+
+    def test_the_builder_refuses_a_cut_input_with_a_label_twice(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        path = cs.TAGGER_SRC + 'cut_input.csv'
+        lines = blobs[path].decode('utf-8').split('\n')
+        blobs[path] = '\n'.join(lines[:2] + lines[1:]).encode('utf-8')
+        with pytest.raises(ValueError, match='is not unique'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_builder_refuses_a_prediction_its_labels_file_lacks(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        path = cs.TAGGER_LABEL_FILES[2]  # fov50's
+        lines = blobs[path].decode('utf-8').split('\n')
+        blobs[path] = '\n'.join(lines[:1] + lines[2:]).encode('utf-8')
+        _rescore(blobs, 'train_fov50_final', labels_sha256=hashlib.sha256(blobs[path]).hexdigest())
+        with pytest.raises(ValueError, match='left rows unmatched'):
+            _build_fake(monkeypatch, blobs)
+
+    @pytest.mark.parametrize('how', ['extra', 'missing'])
+    def test_the_builder_refuses_a_per_label_file_that_is_not_the_predictions_rows(self, monkeypatch, how):
+        blobs, _ = _fake_rampnet()
+        path = cs.TAGGER_SRC + 'train_fov50_final_per_label.csv'
+        lines = blobs[path].decode('utf-8').rstrip('\n').split('\n')
+        lines = lines + ['extra.jpg,alpha,999,False'] if how == 'extra' else lines[:1] + lines[2:]
+        blobs[path] = ('\n'.join(lines) + '\n').encode('utf-8')
+        with pytest.raises(ValueError, match='right rows unmatched' if how == 'extra' else 'left rows unmatched'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_builder_refuses_a_labels_row_whose_uid_is_not_its_city_and_label_id(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        path = cs.TAGGER_LABEL_FILES[2]
+        lines = blobs[path].decode('utf-8').split('\n')
+        cells = lines[1].split(',')
+        cells[3] = cells[3] + 'x'  # label_uid only
+        lines[1] = ','.join(cells)
+        blobs[path] = '\n'.join(lines).encode('utf-8')
+        _rescore(blobs, 'train_fov50_final', labels_sha256=hashlib.sha256(blobs[path]).hexdigest())
+        with pytest.raises(ValueError, match='fov50: .* names two labels'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_builder_refuses_arms_that_share_a_labels_file_and_disagree_on_its_rows(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        # fov25 and fov25_s87 share labels_fov25; only the s87 arm's per-label file changes
+        path = cs.TAGGER_SRC + 'train_fov25_s87_final_per_label.csv'
+        lines = blobs[path].decode('utf-8').split('\n')
+        cells = lines[1].split(',')
+        cells[3] = 'True' if cells[3] == 'False' else 'False'
+        lines[1] = ','.join(cells)
+        blobs[path] = '\n'.join(lines).encode('utf-8')
+        with pytest.raises(ValueError, match='fov25_s87: arms sharing .* disagree on its test rows'):
+            _build_fake(monkeypatch, blobs)
+
+    def test_the_builder_refuses_per_label_files_that_disagree_on_pano_in_train(self, monkeypatch):
+        blobs, _ = _fake_rampnet()
+        path = cs.TAGGER_SRC + 'train_fov50_final_per_label.csv'
+        lines = blobs[path].decode('utf-8').split('\n')
+        cells = lines[1].split(',')
+        cells[3] = 'True' if cells[3] == 'False' else 'False'
+        lines[1] = ','.join(cells)
+        blobs[path] = '\n'.join(lines).encode('utf-8')
+        with pytest.raises(ValueError, match='disagree on the truth'):
+            _build_fake(monkeypatch, blobs)
+
+
+def _gz_rows_in(tagger_dir, name):
+    with gzip.open(os.path.join(tagger_dir, name), 'rt', encoding='utf-8', newline='') as f:
+        return list(csv.DictReader(f))
+
+
+@pytest.fixture(scope='module')
+def wide():
+    """Eight arms on 180 rows, 3 a pano; the stratum is the first 120 rows (40 panos), leak-free is every row of
+    an even-numbered pano, so the stratum's leak-free rows (60, on 20 panos) differ from both the stratum and the
+    leak-free set (90) in rows and in panos, and keep 10 positives a tag."""
+    data = _synthetic_tagger(n_panos=60, per_pano=3, arms=tuple(cs.TAGGER_ARMS))
+    n = len(data['uids'])
+    data['leak_free'] = np.arange(n) // 3 % 2 == 0
+    mask = np.arange(n) < 120
+    W = cs.pano_bootstrap_weights([{'city': c, 'pano_id': p} for c, p in zip(data['city'], data['pano_id'])],
+                                  20, 3)
+    return data, mask, W, cs.tagger_stratum(data, mask, W, (37.5, 70.0))
+
+
+def test_the_builder_keeps_labels_whose_ids_recur_across_cities(monkeypatch):
+    """Review 2 (L1): built in the test body, not a fixture, so a builder that keys a label by `label_id` alone
+    fails here rather than erroring in setup."""
+    blobs, known = _fake_rampnet()
+    files = _build_fake(monkeypatch, blobs)
+    truth = list(csv.DictReader(io.StringIO(gzip.decompress(files[cs.TAGGER_TRUTH_CSV]).decode('utf-8'))))
+    uids = {r['label_uid'] for r in truth}
+    assert uids == set(known['depression'])
+    assert len({u.split(':')[1] for u in uids}) < len(uids)
+    assert len(truth) == len(cs.TAGGER_LABEL_FILES) * len(uids)
+
+
+class TestTheTaggerWiringOnSyntheticInputs:
+    """What `tagger_stratum` and `tagger_block` put in each block, checked against the data they were handed."""
+
+    def test_the_stratum_counts_its_own_rows(self, wide):
+        data, mask, _, cell = wide
+        assert cell['n'] == 120 and cell['n_panos'] == len({data['pano_id'][i] for i in np.flatnonzero(mask)}) == 40
+        assert cell['positives'] == {t: int(data['Y'][mask, j].sum()) for j, t in enumerate(data['tags'])}
+        assert cell['window_deg'] == [37.5, 70.0]
+        assert cs.tagger_stratum(data, mask, wide[2], (70.0, math.inf))['window_deg'] == [70.0, None]
+
+    def test_each_tags_ap_is_its_own(self, wide):
+        data, mask, _, cell = wide
+        for arm in ('fov25', 'fov90'):
+            probs = cs.float32_sigmoid(data['arms'][arm]['logits'])
+            for t in cell['included']:
+                j = data['tags'].index(t)
+                assert cell['arms'][arm]['ap'][t] == pytest.approx(
+                    cs.tie_grouped_ap(data['Y'][mask, j], probs[mask, j]), abs=1e-12), (arm, t)
+
+    def test_a_scored_leak_free_cell_uses_the_strata_leak_free_rows(self, wide):
+        data, mask, _, cell = wide
+        lf = cell['leak_free']
+        rows = mask & data['leak_free']
+        assert lf['scored'] and lf['n'] == int(rows.sum()) == 60
+        assert lf['n'] not in (int(mask.sum()), int(data['leak_free'].sum()))
+        assert lf['n_panos'] == len({data['pano_id'][i] for i in np.flatnonzero(rows)}) == 20
+        for arm in cs.TAGGER_ARMS:
+            assert lf['arms'][arm]['mAP']['point'] == pytest.approx(
+                cs.tagger_map(data, arm, rows, cell['included']), abs=1e-12), arm
+
+    def test_a_cell_keeps_only_the_arms_it_is_asked_for(self):
+        data = _synthetic_tagger(arms=('a', 'b'))
+        n = len(data['uids'])
+        tags, _ = cs.included_tags(data['Y'], np.ones(n, bool), data['tags'])
+        cell = cs.tagger_cell(data, np.ones(n, bool), np.ones((1, n), int), tags, contrasts=(), arms=('a',))
+        assert list(cell['arms']) == ['a']
+
+    def test_the_block_reports_its_own_data(self, fake_extract):
+        tagger_dir, known = fake_extract
+        blocks = cs.tagger_block(tagger_dir, n_boot=20)
+        t = blocks['tagger']
+        data = cs.load_tagger(tagger_dir)
+        n = len(data['uids'])
+        assert t['n_test'] == n == t['all']['n']
+        assert t['n_panos'] == len(set(data['pano_id'])) < n
+        assert t['n_leak_free'] == int(data['leak_free'].sum()) < n
+        cities = {}
+        for c in data['city']:
+            cities[c] = cities.get(c, 0) + 1
+        assert t['cities'] == cities
+        assert t['reading'] == cs.tagger_reading(t['rules'])
+        assert t['reading'] != cs.tagger_reading({'v2': t['rules']['v3']}), 'the fake must tell v2 from v3 here'
+        assert blocks['tagger_census_test']['n'] == n
+        assert blocks['tagger_census_all']['n'] == known['n_split'] > n

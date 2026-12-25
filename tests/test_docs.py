@@ -93,7 +93,7 @@ NAMED_SOURCES = GUIDANCE_FILES + [
     os.path.join('downloaders', 'gsv.py'), os.path.join('downloaders', 'mapillary.py'),
     os.path.join('downloaders', 'panoramax.py'),
     os.path.join('downloaders', 'common.py'), os.path.join('log_analyzer', 'analyze.py'),
-    os.path.join('assets', 'make_banner.py'),
+    os.path.join('assets', 'make_banner.py'), os.path.join('sidewalk_panorama_tools', 'review_sheet.py'),
 ]
 
 # Everything that may cite a docs page in a comment, a docstring, or a paragraph.

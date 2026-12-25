@@ -10,7 +10,6 @@
 
 import logging
 import os
-import stat
 from urllib.parse import urljoin, urlsplit
 
 from . import common
@@ -325,13 +324,7 @@ def download_single_pano(storage_path, pano_info):
     pano_id = pano_info['pano_id']
 
     destination_dir = os.path.join(storage_path, pano_id[:2])
-    if not os.path.isdir(destination_dir):
-        # exist_ok: concurrent runs race on shard dirs.
-        os.makedirs(destination_dir, exist_ok=True)
-        try:
-            os.chmod(destination_dir, 0o775 | stat.S_ISGID)
-        except PermissionError:
-            pass  # lost the race to another user's process; their dir, their modes — must not fail the pano
+    common.make_shared_dir(destination_dir)
 
     out_image_name = os.path.join(destination_dir, pano_id + ".jpg")
     if os.path.isfile(out_image_name):
