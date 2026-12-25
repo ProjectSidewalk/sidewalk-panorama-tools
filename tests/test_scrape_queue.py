@@ -2666,7 +2666,8 @@ class TestTheRosterIsReadOnPositiveEvidence:
         monkeypatch.setattr(scrape_queue, '_open_url', open_url)
         scrape_queue.fetch_roster('sidewalk-sea.cs.washington.edu')
 
-        assert seen['url'] == 'https://sidewalk-sea.cs.washington.edu/v3/api/cities'
+        # Tagged so the app's admin API Analytics page counts the call as ours, not outside use (#268).
+        assert seen['url'] == 'https://sidewalk-sea.cs.washington.edu/v3/api/cities?utm_source=team'
         assert seen['timeout'] == scrape_queue.ROSTER_TIMEOUT_SECONDS > 0
 
     @pytest.mark.parametrize('error, expected', [
@@ -3239,7 +3240,7 @@ class TestTheCrossCheckEndToEnd:
         code = run_main(tmp_path, three_cities(tmp_path), fake_runner, '--no-rotate')
 
         assert code == 1, capsys.readouterr().out  # alpha failed; the check itself was clean
-        assert calls == ['https://sidewalk-charlie.invalid/v3/api/cities']
+        assert calls == ['https://sidewalk-charlie.invalid/v3/api/cities?utm_source=team']
 
     def test_a_disabled_row_counts_as_present_end_to_end(self, tmp_path, fake_runner, journal, monkeypatch,
                                                          capsys):

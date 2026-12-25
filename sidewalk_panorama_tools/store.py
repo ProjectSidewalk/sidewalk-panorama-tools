@@ -201,8 +201,8 @@ def raise_decompression_bomb_ceiling():
 class PanoDimsMismatch(ValueError):
     """A stored pano whose frame is not the one the label records (``pano_width``/``pano_height``).
 
-    The stored pixel coordinates would land in the wrong frame - most often a file stitched at the 13312x6656
-    the app hardcoded for every pano until 2022-03 (#217) - so the caller skips the label rather than cutting
+    The stored pixel coordinates would land in the wrong frame - most often a file stitched at the downloader's
+    own 13312x6656 non-Seattle default before 2022-03 (#274) - so the caller skips the label rather than cutting
     a mis-centred crop. ``expected`` and ``stored`` are ``(width, height)`` tuples, ``path`` the file.
     CropRunner's ``dims_mismatch`` preflight makes the same comparison (``meta_dims != pano.size``).
     """

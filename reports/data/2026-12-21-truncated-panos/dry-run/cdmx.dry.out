@@ -1,0 +1,13 @@
+Considering 48959 panorama(s) from /home/ubuntu/recover-274/cdmx.worklist.csv
+Stored mtimes of the 6187 candidate(s): 2020-10-21 to 2021-08-24. Per month:
+  2020-10  1
+  2020-11  3
+  2021-05  4
+  2021-06  16
+  2021-07  34
+  2021-08  6129
+
+Outcomes:
+  absent         1186
+  not_truncated  41586
+  would_fetch    6187

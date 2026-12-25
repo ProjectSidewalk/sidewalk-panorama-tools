@@ -35,8 +35,9 @@ from collections import namedtuple
 from urllib.parse import urlsplit
 
 # Every deployment serves this list of every city - city_id, url, visibility - and it is the same list from
-# every host, which is why any host that answers is enough.
-ROSTER_PATH = '/v3/api/cities'
+# every host, which is why any host that answers is enough. utm_source=team is what makes the app's admin API
+# Analytics page count the call as ours rather than outside use (#268).
+ROSTER_PATH = '/v3/api/cities?utm_source=team'
 ROSTER_TIMEOUT_SECONDS = 30.0
 # The most hosts one check asks, in order, before giving up: each dead one costs up to the timeout above, so an
 # unbounded list is minutes of silence before the report ends. The same bound as scrape_queue's.

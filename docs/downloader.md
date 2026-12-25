@@ -192,10 +192,10 @@ Four things to know before a long run:
   conditions, among them "every attempt raised" and `mapillary-token-missing`, are `WARNING` lines and
   entries in `--run-summary-file`; only `scrape_queue.py` turns them into an exit code. Read the output, or
   pass `--run-summary-file`.
-* **Permissions are the copy's to set.** The runner creates shard folders `2775` (group-writable, setgid;
-  not on Windows) and ledgers `664`. A city folder, `log.csv` or log that it creates gets group write added
-  (and setgid, for the folder) to whatever the umask left; one that already existed keeps its modes, and a
-  copy carries the source's.
+* **Permissions are the copy's to set.** Folders the runner creates are `775` and never chmod'ed, so they
+  keep their parent's setgid ([on the store](ops.md#folder-permissions-on-the-store)); ledgers are `664`. A
+  `log.csv` or log it creates gets group write added to whatever the umask left; one that already existed
+  keeps its modes, and a copy carries the source's.
 
 **Copying the folder to the lab pano store** is enough as it is, because the ledgers hold no paths, host or
 city names. Preserve modification times, since for every blank-stamp row the mtime is the only fetch
@@ -464,7 +464,10 @@ Every deployment serves `GET /v3/api/cities`, the same list of every city from e
 the first manifest host that will answer — the ones whose city ran ok tonight first, most recent first, at
 most three — and names every city whose `city_id` has no row, **private ones included**
 ([#143](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/143); the check was public-only
-until 2026-09-19, and 20 of the 59 deployments are private). The report takes one of three shapes:
+until 2026-09-19, and 20 of the 59 deployments are private). The request carries `utm_source=team`, so the
+app's admin API Analytics page counts it as our own use
+([#268](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/268)). The report takes one of
+three shapes:
 
 ```
 [queue] cities missing from the manifest: laurens-ia (sidewalk-laurens.cs.washington.edu), bayonne-fr (sidewalk-bayonne.cs.washington.edu; the manifest calls it 'bayonne', the app reads <store-root>/bayonne-fr), zurich (private; url not published)
