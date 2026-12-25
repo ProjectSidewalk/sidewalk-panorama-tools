@@ -1,9 +1,10 @@
-# The production box's frozen dependency set (#167). Generated, not hand-edited: refresh it with the procedure in
-# docs/ops.md, "Refreshing constraints.txt".
+# The production box's frozen dependency set (#167). Generated, not hand-edited, with one exception recorded
+# here: refresh it with the procedure in docs/ops.md, "Refreshing constraints.txt".
 #
 # Source: `.venv/bin/pip freeze` on the production host, Python 3.12.3, repo at deee721, read 2026-11-24. The
 # venv is built the #237 way (requirements.txt, then streetlevel with --no-deps), so the freeze is these pins
-# and nothing else.
+# and nothing else. One pin was moved by hand since: streetlevel, from 0.12.11 to 0.13.0 in #237 Part 2 (the
+# depth-header fix). The box installs it at that change's deploy, and the next refresh records it.
 #
 # CI's gated job installs with `-c constraints.txt -c constraints-ci.txt`, then streetlevel from
 # requirements-nodeps.txt with --no-deps (#237). A constraint only pins a package something else asks for; it
@@ -29,7 +30,7 @@ pyexiv2==2.16.0
 pyproj==3.7.1
 requests==2.34.2
 scipy==1.15.3
-streetlevel==0.12.11
+streetlevel==0.13.0
 typing_extensions==4.16.0
 urllib3==2.7.0
 yarl==1.24.5
