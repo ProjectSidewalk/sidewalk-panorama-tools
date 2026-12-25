@@ -678,7 +678,7 @@ def _flag_deep_edge_band(image, pano_id):
 # --- A pano Google serves LARGER than the app's frame (#185 Part 2), SWITCHED OFF ---------------------------------
 #
 # A pano's frame never changes (#217), so photometa reporting a top level strictly larger than the app's frame, at
-# the same aspect ratio, means the app's record is wrong and too small (the 13312x6656 hardcoded until 2022-03, or
+# the same aspect ratio, means the app's record is wrong and too small (the 13312x6656 its rows held until 2022-03, or
 # a value inferred by SidewalkWebpage evolution 366 part 1). Today that is a frame-disagreement refusal (#207's
 # condition), retried nightly until the app's record is fixed - and lost for good if Google retires the pano first.
 # With the switch on it is fetched once at Google's frame, kept as <pano_id>.native (a JPEG under a name no lister

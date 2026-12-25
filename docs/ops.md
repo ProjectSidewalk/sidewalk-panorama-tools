@@ -987,7 +987,7 @@ not a level Google serves, when Google's top level is **strictly larger on both 
 no larger than 16384×8192 (`MAX_PANO_PIXELS`), and fetchable natively (the stitcher's zoom for that frame is the
 top level, never assumed). A pano's frame does not change
 ([#217](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/217)), so this is a pano whose app record
-is wrong and too small: the 13312×6656 the app hardcoded until SidewalkWebpage evolution 135 (2022-03), or a value
+is wrong and too small: the 13312×6656 its rows held until SidewalkWebpage evolution 135 (2022-03), or a value
 inferred by evolution 366 part 1. Every other refusal stays a refusal: a non-512 tile size, a pano with no app
 dims (#184), the tile-probe arm, a frame not larger on both axes, another aspect, a frame over the ceiling, a
 pyramid whose top is not fetchable natively.
@@ -1054,7 +1054,9 @@ only, never the original. `verify_store.py --quarantine` moves the `.jpg` and it
 `.native`** (as it leaves the depth artifact); with the switch on, the next scrape rebuilds the copy from it.
 **With the switch off, a quarantine makes an orphan**: the row and the copy are gone, so the next scrape refuses
 the pano nightly while Google serves it, and ledgers it `0` once Google retires it.
-`refetch_panos.py` refuses a pano with an original at zero requests (`kept_original`). `--from-store` pulls
+`refetch_panos.py` refuses a pano with an original at zero requests (`kept_original`), `--recover-truncated`
+included: a 13312×6656 copy whose record was later corrected to 16384×8192 has a truncated file's two frames, but it
+is the whole pano resampled, not a corner of it, so do not read such a pair as truncated when a `.native` is beside it. `--from-store` pulls
 `<pano_id>.jpg` by name, so a collaborator gets the copy only. The cropper reads `<pano_id>.jpg`.
 
 **The orphan, and its repair.** An original with no copy. First look the id up in the city's ledger

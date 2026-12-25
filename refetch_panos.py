@@ -620,6 +620,8 @@ def decide_without_fetching(storage_path, record, fixed_after, allow_dims_change
             return 'not_truncated', None
         if common.stored_jpeg_verdict(path) == common.STORED_JPEG_INCOMPLETE:
             return 'unreadable', None
+        if _has_kept_original(path):    # a copy of the whole pano, not a corner of it (#185)
+            return 'kept_original', None
         return None, listed_dims
 
     if gsv_tiles._pano_max_zoom(stored_dims[0]) < AFFECTED_MIN_ZOOM:

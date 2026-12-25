@@ -2220,6 +2220,28 @@ class TestRecoverTruncatedDecisions:
     def test_absent_is_still_absent(self, tmp_path):
         assert self.decide(tmp_path, recorded(dims=REAL_RECORDED)) == ('absent', None)
 
+    def test_the_pair_beside_a_kept_original_is_never_fetched(self, tmp_path, monkeypatch, capsys):
+        """#185 Part 2: a 13312x6656 copy resampled from a 16384x8192 `.native` has exactly the truncated pair's
+        frames once the app's record is corrected, and it is the whole pano, not a corner. Unrefused it would spend a
+        full fan-out to end as `mismatch`, ledgered for good. Neither mode calls it a truncated file."""
+        no_seams(monkeypatch)
+        path = store_with_pano(tmp_path, dims=REAL_STORED)
+        native = TestDecideWithoutFetching.keep_original_beside(path)
+        before = (open(path, 'rb').read(), open(native, 'rb').read())
+
+        counts = recover(tmp_path, [recorded(dims=REAL_RECORDED)])
+        assert counts['kept_original'] == 1
+        assert self.decide(tmp_path, recorded(dims=REAL_RECORDED), recover_truncated=False,
+                           allow_dims_change=True) == ('kept_original', None)
+        assert 'is a truncated file' not in capsys.readouterr().out
+        assert rp.load_ledger(str(tmp_path / rp.LEDGER_FILENAME)) == set()
+        assert (open(path, 'rb').read(), open(native, 'rb').read()) == before
+
+    def test_a_kept_original_does_not_change_the_cheaper_answers(self, tmp_path, monkeypatch):
+        no_seams(monkeypatch)
+        TestDecideWithoutFetching.keep_original_beside(store_with_pano(tmp_path, dims=REAL_STORED))
+        assert self.decide(tmp_path, recorded(dims=(14336, 7168))) == ('not_truncated', None)
+
     def test_a_cut_short_file_of_the_right_dims_is_unreadable_and_never_reaches_the_breaker(self, tmp_path,
                                                                                            monkeypatch):
         """Its header still says 13312x6656, so only the whole-file check sees it. Zero requests, and one
