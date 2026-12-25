@@ -365,9 +365,11 @@ EdgeBands = collections.namedtuple('EdgeBands', ['bottom', 'right'])
 #: in-memory check stays on exact zero, because the stitcher's canvas is exact zero.
 EDGE_BAND_NEAR_BLACK_LUMA = 2
 
-#: Both measurements of one decode: `exact` is the band of luma 0 (EdgeBands), `near` the band of luma at or
-#: under EDGE_BAND_NEAR_BLACK_LUMA (EdgeBands too). The near band is never shallower than the exact one.
-EdgeBandReport = collections.namedtuple('EdgeBandReport', ['exact', 'near'])
+#: The measurements of one decode: `exact` is the band of luma 0 (EdgeBands), `near` the band of luma at or
+#: under EDGE_BAND_NEAR_BLACK_LUMA (EdgeBands too), and `seam` the seam MAE (seam_mae, #274 post-mortem). The
+#: near band is never shallower than the exact one. `seam` is None for a frame with no two sides, and by default
+#: for callers that build one by hand; scan_black_bands.py ledgers None as `nan`.
+EdgeBandReport = collections.namedtuple('EdgeBandReport', ['exact', 'near', 'seam'], defaults=(None,))
 
 
 def _line_dark_fraction(line, max_luma):
@@ -423,8 +425,10 @@ def edge_black_bands(image):
 
 
 def edge_band_report_from_file(path, dims=None):
-    """Both band measurements of a stored JPEG from ONE decode through draft mode: luma only, at
-    1/EDGE_BAND_SCALE. `exact` is the band of luma 0, `near` the band of luma <= EDGE_BAND_NEAR_BLACK_LUMA.
+    """Both band measurements and the seam MAE of a stored JPEG from ONE decode through draft mode: luma only,
+    at 1/EDGE_BAND_SCALE. `exact` is the band of luma 0, `near` the band of luma <= EDGE_BAND_NEAR_BLACK_LUMA,
+    `seam` is seam_mae's measurement, or None for a frame too small to have two sides (seam_mae itself raises
+    there; this report keeps the bands).
 
     What scan_black_bands.py asks of every stored panorama. The header is read first, with jpeg_dimensions
     (or taken from `dims`, when the caller has already read it), so a file that is not a readable JPEG is
@@ -445,7 +449,13 @@ def edge_band_report_from_file(path, dims=None):
         # A readable header over a truncated or corrupt scan. Pillow raises OSError for most of these and
         # SyntaxError for a few malformed markers.
         raise ValueError('%s is not a readable JPEG: %s' % (path, e)) from e
-    return EdgeBandReport(_edge_bands_of_luma(luma), _edge_bands_of_luma(luma, EDGE_BAND_NEAR_BLACK_LUMA))
+    try:
+        seam = _seam_mae_of_luma(luma)
+    except ValueError:
+        # A frame 8 px wide or narrower is one reduced column: no two sides to compare. Its bands still stand,
+        # as they did before the seam existed (#277 review, N7).
+        seam = None
+    return EdgeBandReport(_edge_bands_of_luma(luma), _edge_bands_of_luma(luma, EDGE_BAND_NEAR_BLACK_LUMA), seam)
 
 
 def edge_black_bands_from_file(path):
@@ -454,6 +464,47 @@ def edge_black_bands_from_file(path):
     @raise ValueError when the file is not a readable JPEG; the caller decides what that means.
     """
     return edge_band_report_from_file(path).exact
+
+
+#: How many reduced columns at each side of the frame the seam measurement compares (#274 post-mortem). The
+#: left-most and right-most column of a whole equirectangular pano are neighbours on the sphere, so the two
+#: strips should look like adjacent columns; a file cut short on the right (the #274 corner, a 26x13 grid of a
+#: 32x16 pano) puts 81% of the way round against 0%, and they do not. One reduced column is 8 stored columns.
+SEAM_COLUMNS = 1
+
+
+def _seam_mae_of_luma(luma):
+    """Mean absolute luma difference between the first and last SEAM_COLUMNS columns of a reduced luma image.
+
+    The last strip is mirrored, so column 0 meets column W-1, column 1 meets W-2 and so on - the order they sit
+    in across the seam.
+    """
+    width, height = luma.size
+    columns = min(SEAM_COLUMNS, width // 2)
+    if columns < 1 or height < 1:
+        raise ValueError('a %dx%d frame has no seam to measure' % (width, height))
+    left = luma.crop((0, 0, columns, height)).tobytes()
+    right = luma.crop((width - columns, 0, width, height)).transpose(Image.FLIP_LEFT_RIGHT).tobytes()
+    return sum(abs(a - b) for a, b in zip(left, right)) / float(len(left))
+
+
+def seam_mae(image):
+    """How far apart the left and right edges of an in-memory frame are, as a mean luma difference (0-255).
+
+    A whole 360-degree equirectangular pano wraps, so this is about what any two neighbouring columns differ
+    by; a frame cut short on the right is a jump between two unrelated parts of the scene. Measured at the
+    same 1/EDGE_BAND_SCALE reduction as the edge-band check. A measurement, not a verdict: no threshold
+    exists until the store calibration sets one (reports/2026-12-21-truncated-panos-postmortem.md).
+
+    Example::
+
+        >>> wrap = Image.linear_gradient('L').resize((1024, 512))   # top-to-bottom ramp, identical at both edges
+        >>> seam_mae(wrap.convert('RGB'))
+        0.0
+
+    @raise ValueError for a frame too small to have two sides.
+    """
+    return _seam_mae_of_luma(image.reduce(EDGE_BAND_SCALE).convert('L'))
 
 
 def deep_edge_bands(bands, limit=None):

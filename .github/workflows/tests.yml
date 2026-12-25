@@ -36,6 +36,12 @@ jobs:
             requirements-nodeps.txt
             constraints.txt
             constraints-ci.txt
+      # The review-sheet tests (#276) run the module's JavaScript under node, and fail under CI without one. Pinned to
+      # the major sidewalk-auto-labeler's CI uses, where the module came from. test_review_sheet_browser.py drives a
+      # built page in the Google Chrome the ubuntu-24.04 image ships (nothing installed for it); it fails under CI without one.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       # -c constraints.txt pins every package the production box has to the versions it runs (#167): it is the
       # box's pip freeze. -c constraints-ci.txt pins what CI installs and the box does not: the pytest runner and
       # the CPU-only torch below (#237). Other dev-only packages resolve fresh. Drift against the latest releases
@@ -53,6 +59,13 @@ jobs:
       # A torch that cannot import would make test_torch_geometry.py skip, not fail, and the coverage gate would
       # still pass without it: fail here instead.
       - run: python -c "import torch; print(torch.__version__)"
+      # tests/test_mono_depth_torch.py and the measured mono_depth.py (#222 step 3) need torchvision and OpenCV too:
+      # torchvision as the CPU wheel with --no-deps (any other way pulls the GPU packages test_constraints.py
+      # forbids), OpenCV headless from PyPI. huggingface_hub is never installed here: the tests stub it.
+      - run: pip install -c constraints.txt -c constraints-ci.txt --no-deps torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -c constraints-ci.txt opencv-python-headless
+      # As for torch: one that cannot import would turn the wrapper and crop tests into skips behind a green check.
+      - run: python -c "import cv2, torchvision; print(cv2.__version__, torchvision.__version__)"
       # What was installed, in the log.
       - run: pip freeze
       # Bare --cov takes its source and omissions from .coveragerc, so there is one place to change them.
@@ -88,14 +101,24 @@ jobs:
           # Not production's 3.12: the package's own floor is lower (pyproject.toml, requires-python), and 3.10 is
           # the oldest Python the pinned test dependencies install on.
           python-version: '3.10'
+      # The review-sheet tests below run its JavaScript under node (#276).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       # tests/conftest.py imports CropRunner for every test, so the runtime requirements come too - all but
       # streetlevel, which the conftest stubs and this job does not need. Then torch's own dependencies from PyPI
       # at the CI pins, and the CPU-only torch wheel at the pinned version with --no-deps: the CPU index does not
       # carry every pinned dependency version.
       - run: pip install -c constraints.txt -c constraints-ci.txt numpy pytest Pillow requests urllib3 aiohttp backoff filelock typing_extensions sympy networkx jinja2 fsspec
       - run: pip install -c constraints.txt -c constraints-ci.txt --no-deps torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -c "import torch; print(torch.__version__)"
+      # mono_depth (#222 step 3): torchvision the same way as torch, OpenCV headless from PyPI, then an import step so a
+      # broken install fails here instead of skipping tests/test_mono_depth_torch.py.
+      - run: pip install -c constraints.txt -c constraints-ci.txt --no-deps torchvision --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -c constraints-ci.txt opencv-python-headless
+      - run: python -c "import cv2, torchvision; print(cv2.__version__, torchvision.__version__)"
       # The package's own tests, so a standard-library call newer than this Python fails here.
-      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py -v
+      - run: python -m pytest tests/test_torch_geometry.py tests/test_geometry.py tests/test_gsv_tiles.py tests/test_gsv_equirect.py tests/test_gsv_stitcher.py tests/test_gsv_tile_contract.py tests/test_labels.py tests/test_mono_depth.py tests/test_mono_depth_torch.py tests/test_pano_pose.py tests/test_ps_math.py tests/test_store.py tests/test_review_sheet.py tests/test_review_sheet_parity.py tests/test_review_sheet_package.py tests/test_review_sheet_timing.py tests/test_review_sheet_export.py tests/test_review_sheet_back.py tests/test_review_sheet_browser.py -v
       - name: Build the wheel and import it from a fresh venv
         run: |
           pip wheel --no-deps -w "$RUNNER_TEMP/dist" .
@@ -103,6 +126,8 @@ jobs:
           # Resolved first: unquoted, `*.whl[gsv]` below would be a glob character class (#222 step 2).
           WHL=$(ls "$RUNNER_TEMP"/dist/sidewalk_panorama_tools-*.whl)
           CONSTRAINTS="$PWD/constraints.txt"
+          VENDOR_MANIFEST="$PWD/tests/fixtures/mono_depth/vendor_manifest.json"
+          REVIEW_GOLDEN="$PWD/tests/fixtures/review_sheet/golden"
           "$RUNNER_TEMP/wheelcheck/bin/pip" install -c "$CONSTRAINTS" "$WHL"
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/wheelcheck/bin/python" -c "
@@ -116,6 +141,52 @@ jobs:
           assert lb.label_uid('seattle-wa', 1) == 'seattle-wa:1'
           print(sidewalk_panorama_tools.__version__, view, tilt is not None, PIL.__version__)
           "
+          # mono_depth (#222 step 3), on the base install: the rule works with no torch, OpenCV or huggingface_hub,
+          # importing it loads none of them nor the vendored tree, and every vendored file and the notice file beside
+          # them is in site-packages with upstream's bytes (vendor_manifest.json), so a file missing from the wheel fails.
+          "$RUNNER_TEMP/wheelcheck/bin/python" -c "
+          import hashlib, json, os, sys
+          import sidewalk_panorama_tools.mono_depth as md
+          assert 'site-packages' in md.__file__, md.__file__
+          heavy = sorted(m for m in sys.modules if m.split('.')[0] in ('torch', 'cv2', 'torchvision', 'huggingface_hub')
+                         or m.startswith('sidewalk_panorama_tools._vendor'))
+          assert not heavy, heavy
+          assert md.crop_half_px(10.0) == 610 and md.crop_box(610, 2048, 2048) == (414, 414, 1634, 1634, False)
+          try:
+              md.DepthEstimator()
+          except ImportError as e:
+              assert '[depth]' in str(e), e
+          else:
+              raise SystemExit('DepthEstimator() ran without torch')
+          manifest = json.load(open(sys.argv[1], encoding='utf-8'))
+          root = os.path.join(os.path.dirname(md.__file__), '_vendor', 'depth_anything_v2')
+          wanted = dict(manifest['files'], **{manifest['notice']['vendored_as']: manifest['notice']})
+          for rel, want in wanted.items():
+              data = open(os.path.join(root, *rel.split('/')), 'rb').read()
+              assert hashlib.sha256(data).hexdigest() == want['sha256'], rel
+          print('mono_depth: rule ok, %d vendored files match' % len(wanted))
+          " "$VENDOR_MANIFEST"
+          # The review sheet (#276): its three assets are in site-packages, and the installed wheel builds both golden
+          # pages, equal to 43debb8's outside the module script (golden_compare.py, which the tests also use), so an
+          # asset missing from package-data, or read from a checkout path, fails here.
+          "$RUNNER_TEMP/wheelcheck/bin/python" -c "
+          import json, os, sys
+          import sidewalk_panorama_tools.review_sheet as rs
+          assert 'site-packages' in rs.__file__, rs.__file__
+          root = os.path.join(os.path.dirname(rs.__file__), '_review_sheet')
+          for rel in ('review_sheet.js', 'review_sheet_page.html', 'vendor/PanoImageAdjustments.js'):
+              assert os.path.isfile(os.path.join(root, *rel.split('/'))), rel
+          golden = sys.argv[1]
+          sys.path.insert(0, golden)
+          import golden_compare
+          inputs = json.load(open(os.path.join(golden, 'inputs.json'), encoding='utf-8'))
+          for name, kwargs in inputs.items():
+              page = rs.build_card_sheet(**kwargs)
+              want = open(os.path.join(golden, name + '_43debb8.html'), 'rb').read().decode('utf-8')
+              problems = golden_compare.check(page, want)
+              assert not problems, (name, problems)
+          print('review_sheet: %d golden pages match outside the module script' % len(inputs))
+          " "$REVIEW_GOLDEN"
           # The tile fetcher (#222 step 2): without the [gsv] extra its import names the extra; with it, it works.
           "$RUNNER_TEMP/wheelcheck/bin/python" -c "
           try:

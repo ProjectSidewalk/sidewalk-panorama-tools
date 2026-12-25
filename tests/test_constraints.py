@@ -196,9 +196,18 @@ class TestTheCiPinFile:
 
     def test_it_pins_the_test_runner_and_torch(self):
         """Why the file exists (#237 D2/D3): the gated job's pytest and its CPU torch stay at tested versions, so
-        a red run means a change in this repo, not a new release. Without these two pins both would float."""
-        missing = sorted({'pytest', 'torch'} - set(_pins(CI_CONSTRAINTS)))
+        a red run means a change in this repo, not a new release. Without these pins they would float; torchvision
+        and OpenCV joined them with mono_depth (#222 step 3), whose numbers depend on both."""
+        missing = sorted({'pytest', 'torch', 'torchvision', 'opencv-python-headless'} - set(_pins(CI_CONSTRAINTS)))
         assert not missing, 'constraints-ci.txt no longer pins %s' % missing
+
+    def test_torchvision_is_the_release_built_for_the_pinned_torch(self):
+        """The gated jobs install torchvision with --no-deps, so pip never checks it against torch: torch 2.N pairs
+        with torchvision 0.(N + 15) (2.13 with 0.28), and a mismatched pair fails at import or at the first op."""
+        pins = _pins(CI_CONSTRAINTS)
+        torch_major, torch_minor = (int(x) for x in pins['torch'].split('.')[:2])
+        tv_major, tv_minor = (int(x) for x in pins['torchvision'].split('.')[:2])
+        assert (torch_major, tv_major, tv_minor) == (2, 0, torch_minor + 15), (pins['torch'], pins['torchvision'])
 
     def test_every_gated_install_line_uses_it(self):
         lines = _install_lines(GATED_WORKFLOW)
@@ -373,6 +382,65 @@ class TestTheWorkflowsInstallStreetlevelWithoutItsDependencies:
         imports = [i for i, line in enumerate(lines) if re.match(r'^\s*-?\s*run:\s*python -c "import torch', line)]
         assert any(i > installs[-1] for i in imports), \
             'the %s job never imports torch after installing it' % job
+
+
+_JOBS_WITH_MONO_DEPTH = [pytest.param(GATED_WORKFLOW, 'pytest', id='tests.yml-pytest'),
+                         pytest.param(GATED_WORKFLOW, 'package', id='tests.yml-package'),
+                         pytest.param(LATEST_WORKFLOW, 'pytest-latest', id='tests-latest.yml')]
+
+
+class TestMonoDepthsDependenciesAreImportedAfterTheyAreInstalled:
+    """tests/test_mono_depth_torch.py starts with importorskip for torch, torchvision and cv2 (#222 step 3), so a
+    broken install would skip the wrapper and crop tests behind a green check. Every job that runs it installs both
+    and then imports both in a step of its own, after the last install."""
+
+    @pytest.mark.parametrize('path, job', _JOBS_WITH_MONO_DEPTH)
+    def test_torchvision_comes_from_the_cpu_index_without_its_dependencies(self, path, job):
+        lines = [line for line in _job_lines(path, job) if re.match(r'^\s*-?\s*run:.*\bpip3? install\b', line)]
+        tv = [line for line in lines if re.search(r'\btorchvision\b', line)]
+        assert tv, 'the %s job installs no torchvision' % job
+        assert all('--no-deps' in line and 'download.pytorch.org/whl/cpu' in line for line in tv), tv
+
+    @pytest.mark.parametrize('path, job', _JOBS_WITH_MONO_DEPTH)
+    def test_cv2_and_torchvision_are_imported_after_they_are_installed(self, path, job):
+        lines = _job_lines(path, job)
+        installs = [i for i, line in enumerate(lines) if re.match(r'^\s*-?\s*run:.*\bpip3? install\b', line)
+                    and re.search(r'\b(torchvision|opencv-python-headless)\b', line)]
+        assert len(installs) >= 2, 'the %s job does not install both torchvision and OpenCV' % job
+        imports = [i for i, line in enumerate(lines)
+                   if re.match(r'^\s*-?\s*run:\s*python -c "import cv2, torchvision\b', line)]
+        assert any(i > installs[-1] for i in imports), \
+            'the %s job never imports cv2 and torchvision after installing them' % job
+
+    @pytest.mark.parametrize('path, job', _JOBS_WITH_MONO_DEPTH[:2])
+    def test_the_gated_jobs_run_both_test_files(self, path, job):
+        runs = [line for line in _job_lines(path, job) if re.match(r'^\s*-?\s*run:\s*python -m pytest\b', line)]
+        assert runs, 'the %s job runs no pytest' % job
+        if job == 'package':    # the step itself, not a comment that names the file
+            assert any('tests/test_mono_depth.py' in line and 'tests/test_mono_depth_torch.py' in line
+                       for line in runs), runs
+        else:
+            assert any(re.search(r'python -m pytest tests(\s|$)', line) for line in runs), runs
+
+    def test_the_weekly_job_installs_and_imports_the_hub(self):
+        """Without huggingface_hub the weekly job's signature check (test 18) is importorskip-ped and the job stays
+        green while checking nothing."""
+        lines = _job_lines(LATEST_WORKFLOW, 'pytest-latest')
+        installs = [i for i, line in enumerate(lines)
+                    if re.match(r'^\s*-?\s*run:.*\bpip3? install\b.*\bhuggingface[-_]hub\b', line)]
+        assert installs, 'tests-latest.yml installs no huggingface_hub'
+        imports = [i for i, line in enumerate(lines)
+                   if re.match(r'^\s*-?\s*run:\s*python -c "import\b.*\bhuggingface_hub\b', line)]
+        assert any(i > installs[-1] for i in imports), 'tests-latest.yml never imports huggingface_hub after installing it'
+
+    def test_the_wheel_step_hashes_every_vendored_file(self):
+        """The package job's wheel check compares each installed vendored file with the manifest's sha256, so a
+        wheel that ships a changed copy fails there and not only in the source-tree tests."""
+        lines = _job_lines(GATED_WORKFLOW, 'package')
+        assert any('tests/fixtures/mono_depth/vendor_manifest.json' in line and not line.lstrip().startswith('#')
+                   for line in lines)
+        # the statement itself, not a commented-out copy (a substring check over the job text passed either way)
+        assert any(line.strip() == "assert hashlib.sha256(data).hexdigest() == want['sha256'], rel" for line in lines)
 
 
 # The documents that show an install: a block that installs requirements.txt must also install

@@ -1,0 +1,11 @@
+{
+ "repo": "ProjectSidewalk/sidewalk-auto-labeler",
+ "commit": "43debb8eb07eedda7dca86bd8b68905f9b8c8a0e",
+ "path": "scripts/",
+ "blobs": {
+  "review_sheet.js": "c08ba4466cc3954c7e026df86e6ed8b7412ce999",
+  "review_sheet.py": "bf5adee1f5f64a01ad923c8fbc22f46d0c80a27e",
+  "review_sheet_page.html": "24cde439b2072418fa6d2d076c9eca656b2423ca",
+  "vendor/PanoImageAdjustments.js": "09a3c55bbbc960af6cf0126acd81d72ec7186b75"
+ }
+}

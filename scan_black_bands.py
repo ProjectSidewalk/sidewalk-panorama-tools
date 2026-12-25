@@ -11,10 +11,17 @@ layout"). It reads each pano and writes two files of its own:
   exact-black band (`bottom_band`, `right_band`, luma 0 - the downloader's own definition) and the NEAR-black
   band (`near_bottom_band`, `near_right_band`, luma <= `EDGE_BAND_NEAR_BLACK_LUMA`), because exact black is
   encoder-dependent and a store of provider bytes can hold a band the exact definition cannot see. The
-  work-list cut below is on the EXACT bands; the near columns are recorded for the calibration. Rows are
-  appended as each verdict lands, so a run that is killed keeps what it did.
+  work-list cut below is on the EXACT bands; the near columns are recorded for the calibration. A fifth
+  measurement from the same decode, `seam_mae` (`downloaders.common.seam_mae`), is how far apart the pano's
+  left and right edges are: a whole 360-degree pano wraps, and a file cut short on the right (#274, the
+  13312x6656 corner of a 16384x8192 pano) does not. It is recorded, never cut on, until a calibration sets a
+  threshold (reports/2026-12-21-truncated-panos-postmortem.md). A frame with no two sides at 1/8 (8 px wide or
+  narrower) has no seam and is ledgered `nan` (NO_SEAM): a reader of the column must skip it. Rows are appended as each verdict lands, so a
+  run that is killed keeps what it did.
 * the **work-list** (default `<storage_path>/black_band_worklist.csv`): the panos with a band deeper than
-  `--min-band` (default `EDGE_BAND_MAX_FRACTION`), rewritten from the whole ledger at the end of every run.
+  `--min-band` (default `EDGE_BAND_MAX_FRACTION`), rewritten from the whole ledger at the end of every run -
+  so it is only as whole as the ledger: a run that leaves panos unreached says the work-list is partial, and
+  the first budgeted sweep after a ledger is set aside (below) replaces a complete work-list with a partial one.
   Its `pano_id,width,height` columns are what `refetch_panos.py --worklist` reads (the stored frame, so the
   refetch pass sees no `dims_changed`), and the same ids name the crops to delete and re-cut, because an
   existing crop is the cropper's resume marker and is never re-cut on its own. On a folder whose panos are the
@@ -50,16 +57,19 @@ from downloaders import common
 from downloaders.common import atomic_output_path, jpeg_dimensions, walk_store_panos
 
 LEDGER_FILENAME = 'black_bands.csv'
+# The `seam_mae` of a pano that has no seam to measure: a frame with no two sides at 1/8 (8 px wide or narrower).
+# It parses as a float, so the row is sound; anything that reads the column (the seam calibration) must skip it.
+NO_SEAM = 'nan'
 WORKLIST_FILENAME = 'black_band_worklist.csv'
 LEDGER_FIELDS = ['pano_id', 'size', 'mtime_ns', 'width', 'height', 'bottom_band', 'right_band',
-                 'near_bottom_band', 'near_right_band']
+                 'near_bottom_band', 'near_right_band', 'seam_mae']
 WORKLIST_FIELDS = ['pano_id', 'width', 'height', 'bottom_band', 'right_band', 'near_bottom_band',
                    'near_right_band', 'side']
 # What a ledger row must parse as to be trusted: a pano id, two ints and the band fractions. A row that does
 # not (a torn last row from a kill mid-write, a repeated header from a concatenation) is skipped and counted,
 # never read as a verdict - and its pano is simply scanned again.
 _LEDGER_INT_FIELDS = ('size', 'mtime_ns')
-_LEDGER_FLOAT_FIELDS = ('bottom_band', 'right_band', 'near_bottom_band', 'near_right_band')
+_LEDGER_FLOAT_FIELDS = ('bottom_band', 'right_band', 'near_bottom_band', 'near_right_band', 'seam_mae')
 # What every version of this ledger has opened with. A file whose header starts otherwise is not a black-bands
 # ledger of any version, so it is nobody's to rename: `--ledger <store>/pano_id_log.csv` is a typo away, and
 # that file is the image phase's resume ledger (#213 review, SF1).
@@ -255,7 +265,11 @@ def scan_store(storage_path, ledger_path=None, worklist_path=None, max_runtime_m
             row = {'pano_id': pano_id, 'size': str(stat.st_size), 'mtime_ns': str(stat.st_mtime_ns),
                    'width': str(dims[0]), 'height': str(dims[1]),
                    'bottom_band': _fmt(bands.bottom), 'right_band': _fmt(bands.right),
-                   'near_bottom_band': _fmt(report.near.bottom), 'near_right_band': _fmt(report.near.right)}
+                   'near_bottom_band': _fmt(report.near.bottom), 'near_right_band': _fmt(report.near.right),
+                   # None = no seam (a frame with no two sides, or a hand-built report): ledgered as `nan`,
+                   # which parses, so the row is sound; '%.4f' % None would raise TypeError past the handler
+                   # above and stop the sweep (#277 reviews, N5 and N7). A reader must skip `nan`.
+                   'seam_mae': NO_SEAM if report.seam is None else _fmt(report.seam)}
             writer.writerow(row)
             ledger_file.flush()
             ledger[pano_id] = row
@@ -265,6 +279,12 @@ def scan_store(storage_path, ledger_path=None, worklist_path=None, max_runtime_m
                 clean += 1
 
     write_worklist(worklist_path, ledger, min_band)
+    if unreached:
+        # The work-list is only as whole as the ledger. On a first budgeted sweep - including the first after
+        # a ledger of another version was set aside, which is every ledger when a column is added - a shorter
+        # work-list means fewer panos read, not fewer bands (#277 review 1, S4).
+        print("WARNING: %d unreached; the work-list is partial: it lists only the %d pano(s) the ledger holds "
+              "until a run reaches the rest" % (unreached, len(ledger)))
     return Summary(scanned, clean, banded, current, failed, unreached)
 
 
