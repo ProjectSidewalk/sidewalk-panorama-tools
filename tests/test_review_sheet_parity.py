@@ -463,7 +463,7 @@ assert.equal('rsRepeatClick' in rs, false);
     assert len(re.findall(r"if \(verdictLocked\(false\)\) return;\n\s+(?:const id = zoomId;\n\s+)?rate\(", mount)) == 2
     # digit keys check it too, and a held Enter / Space on a verdict button is swallowed
     assert "(a.type === 'rate' || a.type === 'clear') && verdictLocked(e.repeat)" in mount
-    assert "e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict]')" in mount
+    assert "e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict], .rs-imgbtn')" in mount
     # the lockout starts when a card is shown: zoom view on a new card, its image loaded, a grid card focused
     for fn in ('function openZoom(', 'function focusCard('):
         body = mount[mount.index(fn):]

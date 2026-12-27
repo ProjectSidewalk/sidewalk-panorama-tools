@@ -1947,7 +1947,7 @@ function rsMount(cfg) {
     if (zoomId == null) return;
     const card = byId.get(zoomId);
     const v = rsView(state, card, 'zoom', cfg);
-    $('rs-zoom-title').textContent = card.views ? `${v.title}, photo ${zoomK} of ${card.views.length}` : v.title;
+    $('rs-zoom-title').textContent = card.views && card.views.length > 1 ? `${v.title}, photo ${zoomK} of ${card.views.length}` : v.title;
     $('rs-zoom-legend').textContent = v.legend;
     $('rs-zoom-notice').textContent = v.notice;
     $('rs-zoom-notice').hidden = !v.notice;
@@ -2244,8 +2244,8 @@ function rsMount(cfg) {
   }
   zimg.addEventListener('load', () => {
     fitMarks();
-    // a newly shown card's image is up: the lockout starts again from here (#246 stage-2 rule)
-    if (lockOnLoad && dialog.open) {
+    // a newly shown card's image is up: the lockout starts again from here (#246 stage-2 rule); endZoom calls it off
+    if (lockOnLoad) {
       lockOnLoad = false;
       lockInput();
     }
@@ -2304,7 +2304,7 @@ function rsMount(cfg) {
    * call came from a control inside the zoom view, which keeps focus (focusZoom).
    */
   function openZoom(id, k, keepFocus) {
-    afterClose();   // reopened before the browser's close event: the last closing ends first
+    endZoom();      // reopened before the browser's close event: end that closing, without going to its card
     const before = document.activeElement;
     const card = byId.get(id);
     const switching = dialog.open;
@@ -2322,6 +2322,7 @@ function rsMount(cfg) {
       openerK = zoomK;
     }
     const shown = views ? views[zoomK - 1] : card;
+    const several = !!views && views.length > 1;    // one photo gets no number and no step buttons
     if (!sameCard) {
       lockInput();
       lockOnLoad = true;
@@ -2330,13 +2331,13 @@ function rsMount(cfg) {
     zimg.alt = shown.alt;
     zimg.hidden = false;
     const aside = $('aside-' + id);
-    const lay = rsZoomLayout({views: !!views, lookOnDemand: !!cfg.lookOnDemand, lookable: !!shown.pano_id,
+    const lay = rsZoomLayout({views: several, lookOnDemand: !!cfg.lookOnDemand, lookable: !!shown.pano_id,
                               aside: !!aside, caption: !!shown.caption});
     viewerEl.tabIndex = lay.viewerTab;
     $('rs-zoom-viewbar').hidden = !lay.viewbar;
-    // A single-image card's own caption shows here too (rsZoomLayout's caption is a photo's).
-    $('rs-zoom-caption').hidden = !(lay.caption || (!views && card.caption));
-    $('rs-zoom-caption').textContent = views ? `Photo ${zoomK}: ${shown.caption}` : (card.caption || '');
+    // A card with one photo shows its caption here too, unnumbered (rsZoomLayout's caption is a numbered photo's).
+    $('rs-zoom-caption').hidden = !(lay.caption || (!several && shown.caption));
+    $('rs-zoom-caption').textContent = several ? `Photo ${zoomK}: ${shown.caption}` : (shown.caption || '');
     markbox.textContent = '';
     if (views) {
       $('rs-view-pos').textContent = `Photo ${zoomK} of ${views.length}`;
@@ -2359,7 +2360,7 @@ function rsMount(cfg) {
     focusZoom(keepFocus, before);
     timeCurrent();
     if (switching && !sameCard) announce(`Now ${card.label}: ${rsView(state, card, 'zoom', cfg).stateText}.`);
-    else if (sameCard && views) announce(`Photo ${zoomK} of ${views.length}.`);
+    else if (sameCard && several) announce(`Photo ${zoomK} of ${views.length}.`);
     if (!lookable) {
       status(views ? 'No look-around for this photo; the photo is all there is.'
                    : 'No look-around for this card; the image is all there is.');
@@ -2497,11 +2498,11 @@ function rsMount(cfg) {
     dialog.close();
     afterClose();
   }
-  /** The close steps, once per closing. Also run on the close event, and before a key or a reopening, for a close
-   *  the browser makes itself. Returns whether they ran. */
-  function afterClose() {
-    if (!rsCloseDue({open: dialog.open, zoomId})) return false;
-    gen += 1;
+  /** Ends the shut zoom view's own state, once per closing: the card it was on and whether to go to Export, or null
+   *  when there is nothing to end. */
+  function endZoom() {
+    if (!rsCloseDue({open: dialog.open, zoomId})) return null;
+    gen += 1;             // a look-around still loading is dropped
     lockOnLoad = false;   // an image that loads after the view closed must not lock the grid (#243 review 3)
     destroyViewer();
     const id = zoomId;
@@ -2509,6 +2510,14 @@ function rsMount(cfg) {
     // Export only if every card is still decided now (an undo, clear or card step since may have changed it).
     const toExport = closeToExport && rsNextUndecided(order, state, id) == null;
     closeToExport = false;
+    return {id, toExport};
+  }
+  /** The close steps: endZoom, then focus and the timing's current card. Also run on the close event, and before a
+   *  key, for a close the browser makes itself. Returns whether they ran. */
+  function afterClose() {
+    const ended = endZoom();
+    if (!ended) return false;
+    const {id, toExport} = ended;
     const target = rsCloseFocus(id, toExport, state, order, hidden);
     if (target === 'open-' + id) {
       // Back to the photo whose button opened the zoom view, not always photo 1 (review 1 N4).
@@ -2516,7 +2525,7 @@ function rsMount(cfg) {
       ($(rsViewDomId('open-', id, k)) || $(target)).focus();
     } else if (target.startsWith('open-')) focusCard(target.slice(5));
     else $(target).focus();
-    timeCurrent();
+    timeCurrent();        // no focus event comes when the browser had already put focus there
     return true;
   }
   $('rs-zoom-close').addEventListener('click', closeZoom);
@@ -2527,8 +2536,9 @@ function rsMount(cfg) {
     // After a close the browser made itself, focus was still on the opener when this key was sent: use where it is now.
     const t = (afterClose() ? document.activeElement : e.target) || {};
     // A held Enter on a focused verdict button clicks it once per repeat, rating card after card (PR 243
-    // review 2): a repeat never activates one. (Space clicks on keyup, once; swallowed here too.)
-    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict]')) {
+    // review 2): a repeat never activates one. (Space clicks on keyup, once; swallowed here too.) Nor a card's photo:
+    // an Enter held on the zoom view's Close button would open the view again.
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict], .rs-imgbtn')) {
       e.preventDefault();
       e.stopPropagation();
       return;
