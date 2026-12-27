@@ -407,11 +407,12 @@ def _views_html(c):
         cap_id = view_dom_id('cap-', cid, k)
         cap = f'\n            <figcaption id="{e(cap_id)}">{e(v["caption"])}</figcaption>' if v['caption'] else ''
         desc = f' aria-describedby="{e(cap_id)}"' if v['caption'] else ''
+        badge = f'<span class="rs-badge" aria-hidden="true">{k}</span>' if n > 1 else ''   # one photo needs no number
         items.append(
             f'''        <li class="rs-view" data-k="{k}">
           <figure>
             <button type="button" class="rs-imgbtn rs-viewbtn" id="{e(view_dom_id('open-', cid, k))}" data-id="{e(cid)}" data-view="{k}"{desc}>
-              <span class="rs-badge" aria-hidden="true">{k}</span><span class="rs-imgwrap"><img id="{e(view_dom_id('img-', cid, k))}" src="{e(v['img'])}" alt="{e(v['alt'])}" loading="lazy">{_marks_svg(v['marks'])}</span><span class="rs-sr">: open photo {k} of {n} in the zoom view</span>
+              {badge}<span class="rs-imgwrap"><img id="{e(view_dom_id('img-', cid, k))}" src="{e(v['img'])}" alt="{e(v['alt'])}" loading="lazy">{_marks_svg(v['marks'])}</span><span class="rs-sr">: open photo {k} of {n} in the zoom view</span>
             </button>{cap}
           </figure>
         </li>''')

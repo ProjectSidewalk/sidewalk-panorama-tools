@@ -303,7 +303,7 @@ assert.equal(rs.rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 0, summary
     assert 'let saveFailed = !boot.writable || carryUnsaved;' in mount and 'carriedMsg = rsCarryMessage(c);' in mount
     assert 'Carrying verdicts over from an earlier version of this page failed' in mount
     # Export at close only if every card is still decided then
-    assert 'const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;' in mount
+    assert 'const toExport = closeToExport && rsNextUndecided(order, state, id) == null;' in mount
 
 
 # --- PR 243 review fixes (Fable 5.2 and Gemini 4 Neon) ----------------------------------------------
@@ -463,7 +463,7 @@ assert.equal('rsRepeatClick' in rs, false);
     assert len(re.findall(r"if \(verdictLocked\(false\)\) return;\n\s+(?:const id = zoomId;\n\s+)?rate\(", mount)) == 2
     # digit keys check it too, and a held Enter / Space on a verdict button is swallowed
     assert "(a.type === 'rate' || a.type === 'clear') && verdictLocked(e.repeat)" in mount
-    assert "e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict]')" in mount
+    assert "e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict], .rs-imgbtn, #rs-export')" in mount
     # the lockout starts when a card is shown: zoom view on a new card, its image loaded, a grid card focused
     for fn in ('function openZoom(', 'function focusCard('):
         body = mount[mount.index(fn):]
