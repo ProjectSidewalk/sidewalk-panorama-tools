@@ -1,6 +1,6 @@
 """Project Sidewalk panorama geometry, installable (docs/geometry.md).
 
-Ten modules:
+Eleven modules:
 
 * :mod:`sidewalk_panorama_tools.geometry` - a perspective (gnomonic) view of a label from its
   equirectangular panorama, with rig-tilt correction. :func:`~sidewalk_panorama_tools.geometry.label_view`
@@ -11,6 +11,9 @@ Ten modules:
   ``.depth.npz`` and ``.w<N>.jpg`` display copy), the one store walker, the JPEG header reader, and
   :func:`~sidewalk_panorama_tools.store.read_pano`, which refuses a stored pano whose frame is not the
   label's (:class:`~sidewalk_panorama_tools.store.PanoDimsMismatch`) before decoding it.
+* :mod:`sidewalk_panorama_tools.view_cutter` - a view cut from a store file: the pano's recorded size is required,
+  the one known truncation (13312x6656 of 16384x8192) is padded back into its frame, each view reports its missing
+  pixels, and any other file is refused by type (:class:`~sidewalk_panorama_tools.store.UnusablePano`).
 * :mod:`sidewalk_panorama_tools.ps_math` - the Project Sidewalk front end's click and POV math
   (``calculatePovIfCentered``, ``calculatePanoXYFromPov`` and its inverse, ``get3dFov``) and the label
   distance blend, ported once (``reports/scripts/pov_replay.py`` re-exports it).
@@ -43,4 +46,4 @@ Usage::
     crop = render_view(pano, view, tilt)
 """
 
-__version__ = '1.6.1'
+__version__ = '1.7.0'

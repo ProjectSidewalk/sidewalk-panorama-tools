@@ -109,8 +109,13 @@ Every convention here is `pano_pose.py`'s (its module docstring is the reference
   `lon = (X - 0.5) * 360` (clockwise from the pano's centre column) and `lat = (0.5 - Y) * 180` (up
   positive). This is the inverse of Project Sidewalk's `calculatePanoXYFromPov`. It is resolution-independent,
   so a stored JPEG at a different resolution from the label's `pano_width` is sampled at the same point.
-* Rays are unit vectors in the RFU frame (right, forward, up). A view is a roll-free pinhole camera, and
-  `fov_h_deg` is always the horizontal angle.
+* Rays are unit vectors in the RFU frame (right, forward, up). A view is a pinhole camera, and `fov_h_deg` is
+  always the horizontal angle. It is level unless it has a `roll_deg` (since 1.7.0), which has the pose's sign:
+  **roll > 0 means left side up**, so the scene in the view turns counter-clockwise.
+* A view pixel and a pano pixel convert both ways, continuous, with pixel *i*'s centre at `i + 0.5`:
+  `view_px_to_pano_px(x, y, view, pano_width, pano_height, tilt)` and its inverse `pano_px_to_view_px` (NaN behind
+  the camera). Pass the `tilt` the view was rendered with. At pixel centres the first is exactly the grid
+  `render_view` samples; the two undo each other to better than 1e-9 px on a 16384-wide pano.
 * **Tilt.** The stored `pano_x`/`pano_y` are in the level frame, because Project Sidewalk's click mapping
   ignores the rig's pose, but the stored JPEG is in the rig frame
   ([the #54 study](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/blob/master/reports/2026-09-26-tilt-error-study.md); SidewalkWebpage#4784). `tilt_matrix` takes a
@@ -199,6 +204,74 @@ for pano_file in walk_store_panos("/mnt/panostore/seattle-wa"):
 labels, checks each label's dims against the one header, and decodes lazily only when a crop is about to be
 written, which a one-shot read cannot express. `downloaders/common.py` re-exports the walker, the sidecar
 predicate, the header reader and the ceiling from this module, so the scraper and the consumers share them.
+
+## Cutting a view from a store file — `sidewalk_panorama_tools.view_cutter`
+
+`geometry.render_view` takes an array it must be able to trust to be the whole sphere. A store file may not be:
+some 13312×6656 files are the top-left 26×13 tiles of a 32×16 grid, of a pano recorded at 16384×8192
+([#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274)). Such a file is 2:1 and opens
+cleanly, and every view cut from it as if it were whole looks at the wrong place, with no error
+(sidewalk-auto-labeler#238, #239). This module is the one call that handles it (#273). It holds no projection of
+its own.
+
+```python
+from sidewalk_panorama_tools.geometry import View, view_px_to_pano_px
+from sidewalk_panorama_tools.store import UnusablePano, pano_path
+from sidewalk_panorama_tools.view_cutter import cut_view, load_pano
+
+try:
+    pano = load_pano(pano_path(store, pano_id, city=city), recorded_width, recorded_height)
+    cut = cut_view(pano, View(yaw_deg=0, pitch_deg=-30, fov_h_deg=90, width=1024, height=1024))
+except UnusablePano as e:
+    ...                                     # skip and count; str(e) says why
+cut.image, cut.missing_share                # the view, and the share of it the file does not hold
+view_px_to_pano_px(x, y, cut.view, pano.width, pano.height, cut.tilt)     # a view pixel, back in the pano
+```
+
+* **`load_pano(path, recorded_width, recorded_height)`** needs the size the pano is *recorded* at (Project
+  Sidewalk's `pano_data`, or a label's `pano_width`/`pano_height`). The file's own size cannot say whether a
+  13312×6656 file is whole: many panos really are that size. The header is checked before anything is decoded.
+  `frame_pano(pixels, recorded_width, recorded_height)` does the same for an array.
+* **The known truncation is padded**: placed at (0, 0) of a black frame of the recorded size. What it lacks is
+  112.5° to 180° right of the centre column, and everything more than 56.25° below the horizon.
+* **`cut_view(pano, view, tilt=None, max_missing=0.25)`** returns `render_view`'s image byte for byte, plus
+  `missing`, True at every pixel whose value took anything from the filler. Every other pixel equals the one a whole
+  file would give. A view with more than `max_missing` missing is refused. A 90° view pitched −30° straight ahead
+  lacks 14%.
+* **Refusals are typed**, and all are `store.UnusablePano` (a `ValueError`):
+
+  | Raised | When |
+  |---|---|
+  | `store.PanoDimsMismatch` | the file is another size than the recorded one and not the known truncation, a half-size copy included: a copy of a truncated file has the same size as a copy of a whole one |
+  | `NotEquirect` | the recorded size is not 2:1 |
+  | `PanoUnreadable` (also an `OSError`) | the bytes do not decode |
+  | `TooMuchMissing` | this view is over `max_missing`; the pano may still be good for others |
+
+  A missing or unreachable file raises the file system's own `OSError`, because that may pass. A recorded size that
+  is absent or not a number is a plain `ValueError`.
+
+Not caught: damage inside a file of the right size. A 1024 px view of a truncated file takes about 2.4 s on an M1 Max
+in numpy once it is loaded, most of it the anti-aliasing reduction, and a 16384×8192 RGB frame is 403 MB. A torch
+consumer renders `pano.pixels` with `torch_geometry` and takes the mask from `missing_pixels(pano, view, tilt)`.
+
+**How the older cutters differ** (each run against this one on a synthetic pano, 2026-12-27). Angles are degrees
+from the centre column, clockwise, and up positive, in all of them.
+
+| Cutter | Pixel centre | Seam | Interpolation | Roll | Against this one |
+|---|---|---|---|---|---|
+| This package | `i + 0.5` | wraps | bilinear in float32, box-reduced first when k > 1 | > 0 is left side up | |
+| auto-labeler `footway_segmentation.py`, vendored in `nosidewalk_columbus_render.py` and `ns_stretch_render.py` | same | wraps | bilinear in float64, no reduction | none | ≤ 1 grey level, on 7 values per million |
+| auto-labeler `image_tilt_study.py` | same | wraps | `cv2.remap` bilinear | by matrix | ≤ 1 grey level |
+| auto-labeler `tilt_review_sheet.py` | same | wraps | nearest at 2×, then Lanczos | **> 0 is right side up, the opposite sign** | ≤ 2 grey levels with the sign flipped |
+| RampNet `crops.py` | same | wraps | bilinear, the caller reduces | none | identical |
+| RampNet `crossview_align_48.py`, `pano_tilt.py` | same | wraps | `cv2.remap` bilinear | none | ≤ 1 grey level |
+| RampNet `sam2_extent_83.py` | same | wraps | bilinear in float64 | none | ≤ 1 grey level |
+| RampNet `equirect_tiling.py` | same | wraps | nearest | none | points equal; pixels up to half a pano pixel off |
+| RampNet `gsv.py` (Stage 1), `download_data.py`, `validator_score_258.py` | `align_corners` | **clamps** | bilinear, then truncated | none | **about one pano row low; a view that is not square has the wrong vertical field of view** |
+| sidewalk-validator-ai, sidewalk-ai-api | this package, through `torch_geometry` | | | | |
+
+Only the auto-labeler's render workers padded truncated files; the others refuse them or do not look. `CropRunner.py`
+is not in the table: its 3:2 crops are windows of the equirect, not camera views, so none is a `View`.
 
 ## The front end's click math — `sidewalk_panorama_tools.ps_math`
 
@@ -679,6 +752,11 @@ that they match), tag it, and say in the release what a consumer will see change
 
 **Releases.**
 
+* **1.7.0** (#273, part of #222): adds `view_cutter` (`load_pano`, `frame_pano`, `cut_view`, `missing_pixels`), which
+  cuts a view from a store file and pads the one known truncation; `geometry.view_px_to_pano_px` and
+  `pano_px_to_view_px`; `View.roll_deg`, last and 0 by default; and `store.UnusablePano`, the new base of
+  `PanoDimsMismatch`, which is still a `ValueError`. The base dependencies are unchanged. What a re-pinning consumer
+  sees change: nothing. A view with no roll is the same byte for byte, in numpy and in torch.
 * **1.6.1**: fixes in `review_sheet`. A key pressed straight after the zoom view closes acts on the card the view
   ended on; before, it changed the card that had opened the view, already rated, without a word (sidewalk-auto-labeler
   fixed its own copy in its PR 267). An Enter held on the zoom view's Close button no longer reopens the view, or,

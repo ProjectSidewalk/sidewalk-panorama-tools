@@ -32,9 +32,9 @@ import os
 import re
 import struct
 
-__all__ = ['MAX_PANO_PIXELS', 'PanoDimsMismatch', 'black_fraction', 'depth_path', 'is_downscaled_sidecar',
-           'jpeg_dimensions', 'pano_path', 'raise_decompression_bomb_ceiling', 'read_pano', 'shard',
-           'sidecar_path', 'walk_store_panos']
+__all__ = ['MAX_PANO_PIXELS', 'PanoDimsMismatch', 'UnusablePano', 'black_fraction', 'depth_path',
+           'is_downscaled_sidecar', 'jpeg_dimensions', 'pano_path', 'raise_decompression_bomb_ceiling', 'read_pano',
+           'shard', 'sidecar_path', 'walk_store_panos']
 
 # The largest panoramas our own downloader writes are 16384 x 8192 = 134 MP, over Pillow's 89 MP
 # DecompressionBombWarning default. A named ceiling rather than None: the store is trusted, but "no limit at
@@ -198,7 +198,13 @@ def raise_decompression_bomb_ceiling():
         Image.MAX_IMAGE_PIXELS = MAX_PANO_PIXELS
 
 
-class PanoDimsMismatch(ValueError):
+class UnusablePano(ValueError):
+    """A stored panorama nothing should be cut from: the base of this package's reasons for skipping one
+    (:class:`PanoDimsMismatch`, and ``view_cutter``'s). Catch it to skip and count; a bad argument is a plain
+    ``ValueError``, never this."""
+
+
+class PanoDimsMismatch(UnusablePano):
     """A stored pano whose frame is not the one the label records (``pano_width``/``pano_height``).
 
     The stored pixel coordinates would land in the wrong frame - most often a file stitched at the downloader's

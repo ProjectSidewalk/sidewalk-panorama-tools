@@ -49,6 +49,8 @@ PRODUCTION_MODULES = {
     'sidewalk_panorama_tools/ps_math.py',
     # The store layout (#222 step 5): downloaders/common.py re-exports from it, so it is production code.
     'sidewalk_panorama_tools/store.py',
+    # A view cut from a store file, truncated ones padded (#273).
+    'sidewalk_panorama_tools/view_cutter.py',
     # The GSV tile fetcher (#222 step 2): downloaders/gsv.py re-exports and runs it every night.
     'sidewalk_panorama_tools/gsv_tiles.py',
     # Monocular depth and the 6100 / depth crop rule (#222 step 3). Measured in CI: the gated job installs CPU-only

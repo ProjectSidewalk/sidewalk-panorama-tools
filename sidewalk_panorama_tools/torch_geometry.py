@@ -58,7 +58,7 @@ def sampling_grid_torch(view: 'geometry.View', tilt: Optional[np.ndarray], pano_
     torch = _torch()
     dtype = torch.float32 if dtype is None else dtype
     fwd, right, up = (torch.as_tensor(v, dtype=dtype, device=device) for v in
-                      geometry._basis(view.yaw_deg, view.pitch_deg))
+                      geometry._basis(view.yaw_deg, view.pitch_deg, view.roll_deg))
     f = view.focal_px
     a = (torch.arange(view.width, dtype=dtype, device=device) + 0.5 - view.width / 2.0) / f
     b = (view.height / 2.0 - (torch.arange(view.height, dtype=dtype, device=device) + 0.5)) / f

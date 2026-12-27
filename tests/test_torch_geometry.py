@@ -184,3 +184,12 @@ def test_sampling_grid_torch_x_is_in_zero_to_w(dtype):
         view, tilt = g.label_view(*point, fov_h_deg=120.0, size=64, camera_pitch=3.0)
         sx, _ = tg.sampling_grid_torch(view, tilt, W, H, dtype=getattr(torch, dtype))
         assert sx.min().item() >= 0.0 and sx.max().item() < W
+
+
+@pytest.mark.parametrize('roll', [15.0, -40.0])
+def test_a_rolled_view_matches_numpys(roll):
+    """View.roll_deg (1.7.0) reaches the torch grid too: without it the two would cut different views."""
+    view = g.View(170.0, -30.0, 90.0, 96, 64, roll)
+    sx, sy = g.sampling_grid(view, None, W, H)
+    tx, ty = tg.sampling_grid_torch(view, None, W, H, dtype=torch.float64)
+    assert _x_error(tx.numpy(), sx).max() < 1e-4 and np.abs(ty.numpy() - sy).max() < 1e-4

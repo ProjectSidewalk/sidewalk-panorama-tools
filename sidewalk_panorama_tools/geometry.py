@@ -23,9 +23,10 @@ Conventions (all pano_pose's; degrees in and out):
 * **Pixels** are continuous with pixel *i*'s centre at ``i + 0.5``; only x wraps (column 0 and column
   ``pano_width`` are the same place; the poles are not).
 * **Rays** are unit vectors in pano_pose's RFU frame (right, forward, up), via ``pano_pose.direction_rfu``.
-  A :class:`View` is a roll-free pinhole camera aimed at (``yaw_deg``, ``pitch_deg``) = (lon, lat) with
+  A :class:`View` is a pinhole camera aimed at (``yaw_deg``, ``pitch_deg``) = (lon, lat) with
   focal length ``(width / 2) / tan(fov_h / 2)`` output pixels; output pixel (0, 0) is the top-left corner,
-  so the view's centre is ``(width / 2, height / 2)``.
+  so the view's centre is ``(width / 2, height / 2)``. It is level (the horizon runs along the rows) unless it
+  has a ``roll_deg``, which turns the camera about its own axis with the pose's sign: roll > 0 = left side up.
 * **Tilt.** The stored ``pano_x``/``pano_y`` (and the labeler's heading/pitch) are in the **level frame**:
   Project Sidewalk's click mapping ignores the rig's ``camera_pitch``/``camera_roll``, while the stored
   equirect is in the **rig frame** (the known y-error, SidewalkWebpage#4784; this repo's #54/#191). A tilt
@@ -102,17 +103,20 @@ DEFAULT_BETA = 0.95
 
 @dataclass(frozen=True)
 class View:
-    """A roll-free perspective camera on the pano sphere.
+    """A perspective camera on the pano sphere.
 
     ``yaw_deg``/``pitch_deg`` aim the optical axis (lon/lat, degrees, level frame); ``fov_h_deg`` is the
     angle across ``width`` pixels; the vertical angle follows from square pixels,
-    ``tan(fov_v / 2) = tan(fov_h / 2) * height / width``.
+    ``tan(fov_v / 2) = tan(fov_h / 2) * height / width``. ``roll_deg`` (since 1.7.0, default 0: a level view)
+    turns the camera about its optical axis, the axis staying where it was: > 0 is left side up, as in the
+    pano's pose, so what the view shows turns counter-clockwise.
     """
     yaw_deg: float
     pitch_deg: float
     fov_h_deg: float
     width: int
     height: int
+    roll_deg: float = 0.0
 
     @property
     def fov_v_deg(self) -> float:
@@ -234,8 +238,8 @@ def label_view(x_norm, y_norm, fov_h_deg=90.0, size=2048, camera_pitch=None, cam
     return view, tilt_matrix(camera_pitch, camera_roll, beta)
 
 
-def _basis(yaw_deg: float, pitch_deg: float):
-    """(forward, right, up) of a roll-free view, RFU unit vectors."""
+def _basis(yaw_deg: float, pitch_deg: float, roll_deg: float = 0.0):
+    """(forward, right, up) of a view, RFU unit vectors. roll > 0 = left side up (pano_pose's sign)."""
     fwd = pose.direction_rfu(yaw_deg, pitch_deg)
     right = np.cross(fwd, [0.0, 0.0, 1.0])
     n = np.linalg.norm(right)
@@ -245,17 +249,25 @@ def _basis(yaw_deg: float, pitch_deg: float):
     else:
         right = right / n
     up = np.cross(right, fwd)
+    if roll_deg:  # skipped at 0, so a level view is bit for bit what it was before roll existed
+        c, s = math.cos(math.radians(roll_deg)), math.sin(math.radians(roll_deg))
+        right, up = c * right - s * up, c * up + s * right
     return fwd, right, up
+
+
+def _rays_through(a, b, view: View) -> np.ndarray:
+    """Unit rays (level frame) through image-plane offsets ``a`` (right) and ``b`` (up), in focal lengths."""
+    fwd, right, up = _basis(view.yaw_deg, view.pitch_deg, view.roll_deg)
+    d = fwd + a[..., None] * right + b[..., None] * up
+    return d / np.linalg.norm(d, axis=-1, keepdims=True)
 
 
 def view_rays(view: View) -> np.ndarray:
     """Unit ray (level frame, RFU) through every output pixel centre, shape (H, W, 3)."""
-    fwd, right, up = _basis(view.yaw_deg, view.pitch_deg)
     f = view.focal_px
     a = (np.arange(view.width, dtype=np.float64) + 0.5 - view.width / 2.0) / f
     b = (view.height / 2.0 - (np.arange(view.height, dtype=np.float64) + 0.5)) / f
-    d = fwd[None, None, :] + a[None, :, None] * right[None, None, :] + b[:, None, None] * up[None, None, :]
-    return d / np.linalg.norm(d, axis=-1, keepdims=True)
+    return _rays_through(a[None, :], b[:, None], view)
 
 
 def rays_to_lonlat(d: np.ndarray, tilt: Optional[np.ndarray] = None):
@@ -283,7 +295,7 @@ def project_lonlat(lon, lat, view: View, tilt: Optional[np.ndarray] = None):
     d = lonlat_to_ray(lon, lat)
     if tilt is not None:
         d = d @ tilt  # row-vector form of tilt.T @ d: back to the level frame
-    fwd, right, up = _basis(view.yaw_deg, view.pitch_deg)
+    fwd, right, up = _basis(view.yaw_deg, view.pitch_deg, view.roll_deg)
     zc = d @ fwd
     with np.errstate(divide="ignore", invalid="ignore"):
         x = view.width / 2.0 + view.focal_px * (d @ right) / zc
@@ -292,6 +304,30 @@ def project_lonlat(lon, lat, view: View, tilt: Optional[np.ndarray] = None):
     x = np.where(bad, np.nan, x)
     y = np.where(bad, np.nan, y)
     return (float(x), float(y)) if np.ndim(x) == 0 else (x, y)
+
+
+def view_px_to_pano_px(x, y, view: View, pano_width, pano_height, tilt: Optional[np.ndarray] = None):
+    """Output pixel(s) of a view -> the pano pixel(s) they show, both continuous (centre = i + 0.5): where a
+    detection in the view sits in the panorama. ``x``/``y`` broadcast and need not be pixel centres, or inside
+    the view; pano x is in [0, pano_width). At pixel centres it is :func:`sampling_grid`, exactly.
+
+    Example: the centre of a level 90 deg view is the point it was aimed at::
+
+        view_px_to_pano_px(512, 512, View(0, -30, 90, 1024, 1024), 16384, 8192)   # ~(8192.0, 5461.3)
+    """
+    a = (np.asarray(x, dtype=np.float64) - view.width / 2.0) / view.focal_px
+    b = (view.height / 2.0 - np.asarray(y, dtype=np.float64)) / view.focal_px
+    lon, lat = rays_to_lonlat(_rays_through(a, b, view), tilt)
+    px, py = lonlat_to_pano_px(lon, lat, pano_width, pano_height)
+    return (float(px), float(py)) if np.ndim(px) == 0 else (px, py)
+
+
+def pano_px_to_view_px(pano_x, pano_y, view: View, pano_width, pano_height, tilt: Optional[np.ndarray] = None):
+    """Pano pixel(s) of the stored image -> output pixel(s) of a view, both continuous; NaN behind the camera.
+    The inverse of :func:`view_px_to_pano_px` under the same ``tilt``. A point in front of the camera but outside
+    the frame gets coordinates outside ``[0, width] x [0, height]``."""
+    lon, lat = pano_px_to_lonlat(pano_x, pano_y, pano_width, pano_height)
+    return project_lonlat(lon, lat, view, tilt)
 
 
 def label_pixel(pano_x, pano_y, pano_width, pano_height, view: View,
