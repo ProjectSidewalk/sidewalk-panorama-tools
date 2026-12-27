@@ -303,7 +303,7 @@ assert.equal(rs.rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 0, summary
     assert 'let saveFailed = !boot.writable || carryUnsaved;' in mount and 'carriedMsg = rsCarryMessage(c);' in mount
     assert 'Carrying verdicts over from an earlier version of this page failed' in mount
     # Export at close only if every card is still decided then
-    assert 'const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;' in mount
+    assert 'const toExport = closeToExport && rsNextUndecided(order, state, id) == null;' in mount
 
 
 # --- PR 243 review fixes (Fable 5.2 and Gemini 4 Neon) ----------------------------------------------

@@ -64,7 +64,8 @@
     .rs-view figcaption, .rs-caption { font-size: 13px; margin: .2rem 0 0; }
     .rs-viewbtn { position: relative; }
     .rs-imgwrap { position: relative; display: block; }
-    .rs-badge { position: absolute; z-index: 2; top: .3rem; left: .3rem; min-width: 1.6rem; padding: .05rem .35rem;
+    /* A photo's number, on its own line above the photo: over it, it would hide what the photo shows there. */
+    .rs-badge { display: block; width: fit-content; margin: 0 0 .2rem; min-width: 1.6rem; padding: .05rem .35rem;
                 font: 700 15px/1.4 system-ui, sans-serif; color: #fff; background: #111; border: 2px solid #fff;
                 border-radius: 4px; text-align: center; }
     /* The photo highlight is a shadow, so the focus ring (an outline) stays visible and distinct over it. */

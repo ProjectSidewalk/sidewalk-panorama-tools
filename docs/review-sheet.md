@@ -36,8 +36,8 @@ html = build_card_sheet(
 - `bind`: a string mixed into the items hash (rater, rubric version, image set). Another bind is another storage
   key and another export hash, so no page inherits ratings made on another. With a bind, a rebuild of the same
   sheet (cards added or dropped) carries the earlier version's verdicts over when it is first opened.
-- `views`, `marks`, `pins`, `aside_html`: several photos per card, an SVG overlay, labelled look-around pins, and
-  trusted HTML beside the verdict buttons.
+- `views`, `marks`, `pins`, `aside_html`: several photos per card (each numbered above the photo; a single one has no
+  number), an SVG overlay, labelled look-around pins, and trusted HTML beside the verdict buttons.
 - `reference_html`: calibration examples in a collapsible section under the intro.
 - `verdict_aliases`: for a sheet whose answers were renamed after rating began.
 - `export_meta`: a JSON-able dict copied into the export as `meta`.
@@ -60,6 +60,8 @@ further back, and `Ctrl+Z` (or Undo) undoes the last verdict change. A sheet may
 the later ones have no key and are reached by click or Tab. In the zoom view
 `←`/`→` step through the cards, `[`/`]` through a card's photos, `m` toggles marks and `L` loads the look-around
 on a sheet that loads it on demand. Keys never act in a text field, on a key repeat, or on a hidden card.
+Once the zoom view closes, keys act on the card it ended on, however soon they are pressed; after the last card is
+decided there, focus goes to Export instead.
 
 **Back to last rated** moves to the decided card with the newest verdict time older than the current card's
 (cleared cards do not count; a carried-over verdict counts once confirmed). With Hide decided on, that card is

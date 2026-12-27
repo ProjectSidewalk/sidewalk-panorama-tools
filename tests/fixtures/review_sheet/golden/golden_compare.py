@@ -12,8 +12,10 @@ import re
 # Config keys added since 43debb8, each with the commit of #276 that added it.
 ADDED_CONFIG_KEYS = ('exportFields',)   # commit 3: the ground-truth export's rubric, bind hash, count, builder
 # Deliberate changes outside the module script since 43debb8, as (old, new) replacements on the golden page. Commit 4:
-# the lockout cue's CSS rule, the Back to last rated button beside Undo, and its key in the keys help. Nothing else in
-# the template or the generated markup changed: a sheet's cards and verdict buttons are byte for byte 43debb8's.
+# the lockout cue's CSS rule, the Back to last rated button beside Undo, and its key in the keys help. 1.6.1: a photo's
+# number sits above its photo, not over it (a CSS rule; a card with one photo also loses its number, but neither golden
+# page has such a card). Nothing else in the template or the generated markup changed: a sheet's cards and verdict
+# buttons are byte for byte 43debb8's.
 EDITS = (
     ('    button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }\n',
      '    button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }\n'
@@ -27,6 +29,9 @@ EDITS = (
     ('<kbd>n</kbd> goes to the next undecided card. In the zoom view',
      '<kbd>n</kbd> goes to the next undecided card, and <kbd>b</kbd> (or Back to last rated) back to the card you rated'
      ' last; again, further back. In the zoom view'),
+    ('    .rs-badge { position: absolute; z-index: 2; top: .3rem; left: .3rem; min-width: 1.6rem; padding: .05rem .35rem;\n',
+     '    /* A photo\'s number, on its own line above the photo: over it, it would hide what the photo shows there. */\n'
+     '    .rs-badge { display: block; width: fit-content; margin: 0 0 .2rem; min-width: 1.6rem; padding: .05rem .35rem;\n'),
 )
 
 _SCRIPT = re.compile(r'<script>\n(.*?)</script>', re.S)

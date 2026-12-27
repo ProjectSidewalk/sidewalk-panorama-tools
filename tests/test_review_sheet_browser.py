@@ -12,7 +12,9 @@ what the page stored and exported. It checks the wiring that the pure-function t
 * the lockout cue marks every verdict button while a press is dropped, and clears;
 * the clock stops past the idle limit and an input starts it again; Back in the zoom view stays in the zoom view;
 * the export carries `timing` and the version-2 fields;
-* a card another tab decides hides here, but not the card the rater is on, which hides once they move on.
+* a card another tab decides hides here, but not the card the rater is on, which hides once they move on;
+* a key pressed straight after the zoom view closes acts on the card the view ended on, never the one that opened it;
+* a photo's number, on a card with several photos, is not drawn over the photo.
 
 Chrome runs with virtual time (``--virtual-time-budget``), so the page's timers run in about a second of real time.
 Without Chrome the test skips locally and fails under CI: the GitHub ubuntu-24.04 image ships Google Chrome, so
@@ -201,6 +203,138 @@ OTHER_TAB = HEAD + r'''    if (!$('rs-hide').checked) $('rs-hide').click();
     out.otherSavesAfterLast = zoomed();
 ''' + TAIL
 
+# Keys pressed straight after the zoom view closes. dialog.close() puts focus on the button that opened the view at
+# once, and the browser's close event comes in a later task: a close and a key in one task fall between the two. Under
+# virtual time that event can be seconds late, so the driver sends one itself after the key (lateEvent).
+ZOOM_CLOSE = HEAD + r'''    const T = window.RS_TEST;
+    const store = (v) => {                                  // another tab's write replaces this page's verdicts
+      localStorage.setItem(T.verdictKey, JSON.stringify(v));
+      window.dispatchEvent(new StorageEvent('storage', {key: T.verdictKey, newValue: JSON.stringify(v)}));
+    };
+    const views = () => {
+      window.dispatchEvent(new Event('pagehide'));          // saves the timing now
+      return Object.fromEntries(Object.entries(time().cards).map(([id, c]) => [id, c.views]));
+    };
+    const grew = (from, to) => Object.fromEntries(
+      Object.keys(to).filter((id) => to[id] !== (from[id] || 0)).map((id) => [id, to[id] - (from[id] || 0)]));
+    const at = () => {
+      const s = JSON.parse(localStorage.getItem(T.verdictKey)).cards;
+      const ae = document.activeElement;
+      const c = ae && ae.closest('.rs-card');
+      return {verdicts: Object.fromEntries(Object.keys(s).filter((id) => s[id].verdict).map((id) => [id, s[id].verdict])),
+              focus: $('rs-zoom').open ? 'zoom' : c ? c.dataset.id : ae && ae.id,
+              title: $('rs-zoom').open ? $('rs-zoom-title').textContent : null};
+    };
+    // A key as the browser handles it: Enter also clicks the focused button, unless the page took the key.
+    const press = (k, more) => {
+      const ae = document.activeElement || document.body;
+      const go = ae.dispatchEvent(new KeyboardEvent('keydown', Object.assign({key: k, bubbles: true, cancelable: true}, more)));
+      if (k === 'Enter' && go && document.activeElement.tagName === 'BUTTON') document.activeElement.click();
+    };
+    const CLOSE = {esc: () => press('Escape'), button: () => $('rs-zoom-close').click(),
+                   browser: () => $('rs-zoom').close()};    // a close the page did not make: only the event tells it
+    const lateEvent = () => $('rs-zoom').dispatchEvent(new Event('close'));
+    const KEYS = {digit: () => press('3'), clear: () => press('0'), enter: () => press('Enter'),
+                  undo: () => press('z', {ctrlKey: true}), back: () => press('b'), none: () => {}};
+    // a and b rated in the zoom view opened from a, which is then on c
+    const rateTwo = async () => {
+      store(rsEmptyState());
+      $('open-a').focus();
+      $('open-a').click();
+      await sleep(600);
+      press('1');
+      await sleep(600);
+      press('2');
+      await sleep(600);
+    };
+    out.after = {};
+    for (const how of Object.keys(CLOSE)) {
+      for (const k of Object.keys(KEYS)) {
+        await rateTwo();
+        if (k === 'clear') {                                // 0 on a decided card: step back to b
+          press('ArrowLeft');
+          await sleep(600);
+        }
+        const v = views();
+        CLOSE[how]();
+        const closed = at();                                // focus the moment the view has shut
+        KEYS[k]();
+        lateEvent();
+        await sleep(600);
+        const settled = at();
+        const grown = grew(v, views());
+        let next = null;
+        if (k === 'enter' || k === 'undo' || k === 'back') { // where the key left the rater, a digit works
+          press('3');
+          await sleep(600);
+          next = at().verdicts;
+        }
+        out.after[how + ' ' + k] = {closed, settled, grown, next};
+        if ($('rs-zoom').open) press('Escape');
+        await sleep(600);
+      }
+    }
+    // Hide decided on: Back in the zoom view shows b again (decided), and closing on it keeps it shown and focused
+    store(rsEmptyState());
+    $('open-d').focus();
+    await sleep(600);
+    press('1');
+    await sleep(600);
+    $('rs-hide').click();
+    $('open-a').focus();
+    $('open-a').click();
+    await sleep(600);
+    press('b');
+    await sleep(600);
+    out.heldTitle = $('rs-zoom-title').textContent;
+    press('Escape');
+    await sleep(600);
+    out.held = Object.assign(at(), {vis: vis()});
+    $('rs-hide').click();
+    // The last card decided in the zoom view: closing goes to Export, and a digit then rates nothing
+    await rateTwo();
+    for (const k of ['1', '1', '1']) {
+      press(k);
+      await sleep(600);
+    }
+    const all = at().verdicts;
+    press('Escape');
+    press('3');
+    lateEvent();
+    await sleep(600);
+    out.lastCard = {before: all, after: at()};
+    // ... but not when the view was reopened on another card before the browser's close event
+    $('open-e').focus();
+    $('open-e').click();
+    await sleep(600);
+    press('1');                                             // every card is decided: closing goes to Export
+    await sleep(600);
+    $('rs-zoom').close();
+    $('open-a').click();
+    lateEvent();
+    await sleep(600);
+    out.reopened = at();
+    press('Escape');
+    await sleep(600);
+    out.reopenedClosed = at();
+''' + TAIL
+
+# Where a photo's number is drawn: read from the layout, on cards with three photos, one photo, and a plain image.
+BADGES = HEAD + r'''    await sleep(100);
+    out.badges = [...document.querySelectorAll('.rs-viewbtn')].map((b) => {
+      const n = b.querySelector('.rs-badge');
+      const m = b.querySelector('img').getBoundingClientRect();
+      const r = n && n.getBoundingClientRect();
+      return {id: b.id, number: n && n.textContent, photo: [m.width > 50, m.height > 50],
+              shown: !!r && r.width > 5 && r.height > 5,
+              covers: !!r && r.left < m.right && r.right > m.left && r.top < m.bottom && r.bottom > m.top};
+    });
+''' + TAIL
+SVG = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='200'%3E"
+       "%3Crect width='400' height='200' fill='gray'/%3E%3C/svg%3E")
+VIEW_CARDS = [{'id': c, 'label': 'Card ' + c, 'views': [{'img': SVG, 'alt': 'photo %d' % k, 'caption': ''}
+                                                        for k in range(1, n + 1)]} for c, n in (('a', 3), ('b', 1))]
+
 
 def _chrome():
     """The Chrome binary, or None."""
@@ -215,13 +349,13 @@ def _chrome():
     return mac if os.path.exists(mac) else None
 
 
-def _page(driver):
-    """A five-card page, its storage seeded before rsMount runs, with driver appended."""
+def _page(driver, cards=None):
+    """A page (five plain cards unless given), its storage seeded before rsMount runs, with driver appended."""
     page = rs.build_card_sheet(sheet=SHEET, title='Browser check', intro_html='<p>Rubric</p>', question='Is it level?',
                                verdicts=[('yes', 'Yes'), ('no', 'No'), ('cant_tell', "Can't tell")], bind=BIND,
-                               cards=[{'id': c, 'label': 'Card ' + c, 'img': 'img/%s.png' % c, 'alt': 'photo ' + c}
-                                      for c in CARDS])
-    items = rs.items_sha(CARDS, BIND)
+                               cards=cards or [{'id': c, 'label': 'Card ' + c, 'img': 'img/%s.png' % c,
+                                                'alt': 'photo ' + c} for c in CARDS])
+    items = rs.items_sha([c['id'] for c in cards] if cards else CARDS, BIND)
     earlier = {'bind_sha': rs.bind_sha(BIND),
                'cards': {'a': {'first_shown_at': CARRIED_START, 'first_rated_at': None, 'active_ms': 50000, 'views': 1}},
                'sittings': [{'start': CARRIED_START, 'end': '2026-01-01T00:01:00.000Z', 'active_ms': 50000}]}
@@ -242,7 +376,7 @@ rsMount('''
     return page.replace('<script>\nrsMount(', seed, 1).replace('</body>', driver + '</body>', 1)
 
 
-def _drive(tmp_path_factory, driver):
+def _drive(tmp_path_factory, driver, cards=None):
     """What driver put in `out`, from one headless Chrome run of the page."""
     chrome = _chrome()
     if chrome is None:
@@ -251,7 +385,7 @@ def _drive(tmp_path_factory, driver):
         pytest.skip('Chrome not installed')
     d = tmp_path_factory.mktemp('browser')
     page = d / 'page.html'
-    page.write_text(_page(driver), encoding='utf-8')
+    page.write_text(_page(driver, cards), encoding='utf-8')
     # Reduced motion and a window taller than the page: nothing scrolls, smoothly or late, so no stray scroll event
     # (an input to the timing clock) lands in the idle window.
     args = [chrome, '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
@@ -287,6 +421,11 @@ def run(tmp_path_factory):
 @pytest.fixture(scope='module')
 def other_tab(tmp_path_factory):
     return _drive(tmp_path_factory, OTHER_TAB)
+
+
+@pytest.fixture(scope='module')
+def zoom_close(tmp_path_factory):
+    return _drive(tmp_path_factory, ZOOM_CLOSE)
 
 
 def test_timing_carries_even_when_the_verdict_key_exists(run):
@@ -404,3 +543,62 @@ def test_the_export_carries_timing_and_the_version_2_fields(run):
         assert e['timing']['cards'][c]['first_rated_at'] == e['cards'][c]['rated_at']
     assert e['timing']['tz_offset_min'] == 330                    # the page ran with TZ=Asia/Kolkata (UTC+5:30)
     assert run['downloadName'].endswith('.json')
+
+
+RATED = {'a': 'yes', 'b': 'no'}      # what ZOOM_CLOSE rates in the zoom view opened from a, before it closes on c
+
+
+@pytest.mark.parametrize('how', ['esc', 'button', 'browser'])
+def test_a_key_straight_after_the_zoom_view_closes_acts_on_the_card_it_ended_on(zoom_close, how):
+    """The zoom view opened from a, rated a and b, and closed on c (on b, for 0) by Esc, its button or the browser. A
+    key pressed before the browser's close event acts on that card and never on a, and the late event does not move
+    focus or shut a view the key opened."""
+    after = lambda k: zoom_close['after'][how + ' ' + k]     # noqa: E731
+    digit = after('digit')['settled']
+    assert digit['verdicts'] == dict(RATED, c='cant_tell') and digit['focus'] == 'd'
+    clear = after('clear')['settled']
+    assert clear['verdicts'] == {'a': 'yes'} and clear['focus'] == 'b'
+    enter = after('enter')
+    assert enter['settled']['verdicts'] == RATED and enter['settled']['title'] == 'Card c: zoom view'
+    assert enter['next'] == dict(RATED, c='cant_tell')
+    undo = after('undo')
+    assert undo['settled']['verdicts'] == {'a': 'yes'} and undo['settled']['focus'] == 'b'
+    assert undo['next'] == {'a': 'yes', 'b': 'cant_tell'}
+    back = after('back')
+    assert back['settled']['verdicts'] == RATED and back['settled']['focus'] == 'b'
+    assert back['next'] == {'a': 'yes', 'b': 'cant_tell'}
+
+
+@pytest.mark.parametrize('how', ['esc', 'button', 'browser'])
+def test_closing_the_zoom_view_returns_focus_and_times_no_card_twice(zoom_close, how):
+    """Focus goes to the card the view ended on, at once when the page closed it. The card that opened the view gets
+    no extra timing view from the focus the browser gives it on the way."""
+    runs = {k: zoom_close['after'][how + ' ' + k] for k in ('none', 'digit', 'clear', 'enter', 'undo', 'back')}
+    assert runs['none']['settled']['focus'] == 'c' and runs['none']['settled']['verdicts'] == RATED
+    if how != 'browser':
+        assert {k: r['closed']['focus'] for k, r in runs.items()} == {k: 'b' if k == 'clear' else 'c' for k in runs}
+    assert {k: r['grown'] for k, r in runs.items()} == {
+        'none': {}, 'digit': {'d': 1}, 'clear': {}, 'enter': {}, 'undo': {'b': 1}, 'back': {'b': 1}}
+
+
+def test_closing_on_a_card_back_went_to_keeps_it_shown(zoom_close):
+    """With Hide decided on, Back in the zoom view shows a decided card; closing there keeps it shown, with focus."""
+    assert 'Card d' in zoom_close['heldTitle']
+    assert zoom_close['held']['focus'] == 'd' and zoom_close['held']['vis'] == CARDS
+
+
+def test_closing_after_the_last_card_goes_to_export(zoom_close):
+    """Closing after the last card is decided puts focus on Export, where a digit rates nothing; a view reopened on
+    another card before the browser's close event closes to that card instead."""
+    last = zoom_close['lastCard']
+    assert set(last['before']) == set(CARDS)
+    assert last['after']['verdicts'] == last['before'] and last['after']['focus'] == 'rs-export'
+    assert zoom_close['reopened']['title'] == 'Card a: zoom view' and zoom_close['reopenedClosed']['focus'] == 'a'
+
+
+def test_a_photo_number_never_covers_the_photo(tmp_path_factory):
+    """On a card with several photos each number is shown and lies outside its photo; a card with one has no number."""
+    badges = _drive(tmp_path_factory, BADGES, VIEW_CARDS)['badges']
+    assert [(b['id'], b['number'], b['shown']) for b in badges] == [
+        ('open-a', '1', True), ('open-a~2', '2', True), ('open-a~3', '3', True), ('open-b', None, False)]
+    assert all(b['photo'] == [True, True] and not b['covers'] for b in badges), badges
