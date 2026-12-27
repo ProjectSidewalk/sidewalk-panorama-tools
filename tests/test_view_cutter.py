@@ -7,6 +7,8 @@ numpy and Pillow only, network-free, synthetic panoramas. The consumer repos' ow
 import dataclasses
 import io
 import math
+import multiprocessing
+from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import pytest
@@ -194,6 +196,33 @@ def test_the_missing_share_and_its_limit(small_truncation, monkeypatch):
         vc.cut_view(pano, g.View(146.25, -30, 90, 640, 640))
 
 
+@pytest.mark.parametrize('size', [640, 200, 90, 150])       # k = 1, 3, 7 and 4: 3 and 7 do not divide the 1024 rows
+@pytest.mark.parametrize('yaw,pitch', [(0, -30), (100, -45), (-60, -56)])
+def test_the_mask_is_a_picture_of_the_covered_area(small_truncation, yaw, pitch, size):
+    """Exactly, both ways: draw 1 where the file has imagery, render that, and what is not fully 1 is missing."""
+    view = g.View(yaw, pitch, 90, size, size, 10)
+    covered = np.zeros((H, W), np.float64)
+    covered[:COVERED[1], :COVERED[0]] = 1
+    expected = g.render_view(covered, view) < 1 - 1e-6
+    assert expected.any() and not expected.all()
+    assert np.array_equal(vc.missing_pixels(vc.frame_pano(small_truncation, W, H), view), expected)
+
+
+def test_the_default_limit_is_a_quarter(small_truncation):
+    pano = vc.frame_pano(small_truncation, W, H)
+    shares = []
+    for yaw in range(0, 147, 3):
+        view = g.View(yaw, -30, 90, 160, 160)
+        shares.append(vc.cut_view(pano, view, max_missing=1).missing_share)
+        if shares[-1] > 0.25:
+            with pytest.raises(vc.TooMuchMissing) as caught:
+                vc.cut_view(pano, view)
+            assert caught.value.limit == 0.25
+        else:
+            vc.cut_view(pano, view)
+    assert any(0.2 < s <= 0.25 for s in shares) and any(0.25 < s < 0.3 for s in shares)     # close on both sides
+
+
 def test_a_pano_with_tilt_masks_the_tilted_view(small_truncation):
     pano = vc.frame_pano(small_truncation, W, H)
     view, tilt = g.label_view(0.5, 0.75, 60, 300, camera_pitch=9)
@@ -262,6 +291,14 @@ def test_a_recorded_size_that_is_not_two_to_one(tmp_path):
             vc.frame_pano(np.zeros(size[::-1], np.uint8), *size)
 
 
+def test_how_far_from_two_to_one_a_recorded_size_may_be():
+    for width in (1995, 2000, 2005):
+        assert vc.frame_pano(np.zeros((1000, width), np.uint8), width, 1000).width == width
+    for width in (1980, 2020, 2300):
+        with pytest.raises(vc.NotEquirect):
+            vc.frame_pano(np.zeros((1000, width), np.uint8), width, 1000)
+
+
 @pytest.mark.parametrize('size', [(None, None), (W, None), ('', H), (float('nan'), H), (-W, -H)])
 def test_an_unknown_recorded_size_is_a_bad_argument_never_a_guess(tmp_path, size):
     path = write_jpeg(tmp_path / 'p.jpg', PANO)
@@ -293,6 +330,29 @@ def test_a_header_over_the_pixel_ceiling_is_typed(tmp_path, monkeypatch):
 def test_every_refusal_is_one_type_and_still_a_value_error():
     for error in (store.PanoDimsMismatch, vc.NotEquirect, vc.PanoUnreadable, vc.TooMuchMissing):
         assert issubclass(error, store.UnusablePano) and issubclass(error, ValueError)
+
+
+def test_every_refusal_comes_back_from_a_real_process_pool(tmp_path):
+    """An exception that cannot be unpickled breaks the pool: the parent gets BrokenProcessPool for every job."""
+    bad = tmp_path / 'bad.jpg'
+    bad.write_bytes(b'not a jpeg')
+    small = write_jpeg(tmp_path / 'small.jpg', PANO[::2, ::2])
+    truncated = vc.PanoFrame(np.zeros((64, 128), np.uint8), (104, 52))
+    view = g.View(146.25, -30, 90, 32, 32)
+    with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context('spawn')) as pool:
+        def refusal(kind, call, *args):
+            error = pool.submit(call, *args).exception(timeout=120)
+            assert type(error) is kind
+            return error
+        error = refusal(vc.TooMuchMissing, vc.cut_view, truncated, view)
+        assert error.limit == 0.25 and 0.6 < error.share < 0.7
+        assert str(error) == str(vc.TooMuchMissing(error.share, 0.25))
+        error = refusal(store.PanoDimsMismatch, vc.load_pano, small, W, H)
+        assert (error.path, error.expected, error.stored) == (small, (W, H), (W // 2, H // 2))
+        assert str(error) == str(store.PanoDimsMismatch(small, (W, H), (W // 2, H // 2)))
+        assert 'bad.jpg' in str(refusal(vc.PanoUnreadable, vc.load_pano, str(bad), W, H))
+        assert '2:1' in str(refusal(vc.NotEquirect, vc.load_pano, small, W, W))
+        assert pool.submit(vc.cut_view, truncated, view, None, 1).result(timeout=120).image.shape == (32, 32)
 
 
 # ----------------------------------------------------------------------------- the cutters it replaces

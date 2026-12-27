@@ -248,9 +248,26 @@ view_px_to_pano_px(x, y, cut.view, pano.width, pano.height, cut.tilt)     # a vi
   | `TooMuchMissing` | this view is over `max_missing`; the pano may still be good for others |
 
   A missing or unreachable file raises the file system's own `OSError`, because that may pass. A recorded size that
-  is absent or not a number is a plain `ValueError`.
+  is absent or not a number is a plain `ValueError`. Every refusal can be pickled, so a process pool hands it back.
 
-Not caught: damage inside a file of the right size. A 1024 px view of a truncated file takes about 2.4 s on an M1 Max
+**A wrong recorded size aims the view wrongly, in both directions, with no error.** The record is compared with the
+file's size, never with the picture:
+
+* A whole 13312×6656 file recorded at 16384×8192 is padded as if it were truncated. `truncated` is True, the missing
+  share looks believable, and a view at (0, 0) is centred 41.5° right of and 20.8° below the true centre.
+* A truncated file recorded at 13312×6656 is taken as whole. Nothing is marked missing.
+
+The known cases are in `docs/ops.md`: panos whose refetch ended
+[`frame_shrank`](ops.md#recovering-truncated-files---recover-truncated) (Google serves 13312×6656 under a 16384×8192
+record, and `--recover-truncated` keeps their files), and
+[a GSV pano refused for a frame disagreement](ops.md#a-gsv-pano-refused-for-a-frame-disagreement) (the app's record is
+not a frame Google serves).
+
+What a caller should do: pass the pano's current record, never the file's own size or a default. Leave out the panos
+those two logs name until their record is corrected. Where a wrong aim matters, look at some views cut from panos with
+`truncated` True, or leave those panos out. That does not find the second case, which looks whole.
+
+Damage inside a file of the right size is not caught either. A 1024 px view of a truncated file takes about 2.4 s on an M1 Max
 in numpy once it is loaded, most of it the anti-aliasing reduction, and a 16384×8192 RGB frame is 403 MB. A torch
 consumer renders `pano.pixels` with `torch_geometry` and takes the mask from `missing_pixels(pano, view, tilt)`.
 
@@ -756,7 +773,8 @@ that they match), tag it, and say in the release what a consumer will see change
   cuts a view from a store file and pads the one known truncation; `geometry.view_px_to_pano_px` and
   `pano_px_to_view_px`; `View.roll_deg`, last and 0 by default; and `store.UnusablePano`, the new base of
   `PanoDimsMismatch`, which is still a `ValueError`. The base dependencies are unchanged. What a re-pinning consumer
-  sees change: nothing. A view with no roll is the same byte for byte, in numpy and in torch.
+  sees change: a `PanoDimsMismatch` raised in a process pool's worker now reaches the parent; before, it broke the
+  pool. Nothing else. A view with no roll is the same byte for byte, in numpy and in torch.
 * **1.6.1**: fixes in `review_sheet`. A key pressed straight after the zoom view closes acts on the card the view
   ended on; before, it changed the card that had opened the view, already rated, without a word (sidewalk-auto-labeler
   fixed its own copy in its PR 267). An Enter held on the zoom view's Close button no longer reopens the view, or,

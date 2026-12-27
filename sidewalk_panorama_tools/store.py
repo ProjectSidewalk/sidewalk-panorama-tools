@@ -220,6 +220,9 @@ class PanoDimsMismatch(UnusablePano):
         super().__init__('%s: the label says %dx%d but the stored image is %dx%d'
                          % (path, expected[0], expected[1], stored[0], stored[1]))
 
+    def __reduce__(self):       # rebuilt from the arguments, not the message: a process pool pickles it
+        return type(self), (self.path, self.expected, self.stored)
+
 
 def read_pano(path, expected_width=None, expected_height=None):
     """Open a stored pano and decode it, after checking its header against the label's frame.

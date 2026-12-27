@@ -6,7 +6,8 @@ This module adds what a *store file* needs before that projection is true:
 * **The recorded size is required.** Some store files are the top-left corner of their pano: a 13312x6656 JPEG
   of a pano recorded at 16384x8192 is 26x13 of its 32x16 tiles (#274). It is 2:1 and opens cleanly, but read as a
   whole sphere it puts every view at the wrong heading and pitch, with no error. A 13312x6656 file of a pano
-  recorded at 13312x6656 is whole. Only the recorded size tells them apart.
+  recorded at 13312x6656 is whole. The file's size cannot tell them apart, so the record decides, and it is
+  trusted (see the warning below).
 * **That one truncation is padded**: the file is placed at (0, 0) of a black frame of the recorded size, so
   every point is where the projection expects it. What it lacks is 112.5 to 180 deg right of the centre column
   and everything more than 56.25 deg below the horizon.
@@ -25,7 +26,23 @@ This module adds what a *store file* needs before that projection is true:
   A missing or unreachable file raises the file system's own ``OSError``: that may pass, so it is not a verdict
   on the pano. A recorded size that is absent or not a number is a plain ``ValueError``.
 
-What the size cannot show: damage inside a file of the right size (docs/ops.md's black-band sweep looks for some).
+.. warning::
+   **A wrong recorded size aims the view wrongly, in both directions, with no error.** The record is compared with
+   the file's size, never with the picture:
+
+   * a whole 13312x6656 file recorded at 16384x8192 is padded as if truncated: ``truncated`` is True, the missing
+     share looks believable, and a view at (0, 0) is centred 41.5 deg right of and 20.8 deg below the true centre;
+   * a truncated file recorded at 13312x6656 is taken as whole, and nothing is marked missing.
+
+   Known cases, in docs/ops.md: panos whose refetch ended ``frame_shrank`` (Google serves 13312x6656 under a
+   16384x8192 record; ``refetch_panos.py --recover-truncated`` keeps their files), and "A GSV pano refused for a
+   frame disagreement" (the app's record is not a frame Google serves).
+
+   What to do: pass the pano's current record, never the file's own size or a default; leave out the panos those
+   two logs name until their record is corrected; and where a wrong aim matters, look at some views cut from panos
+   with ``truncated`` True, or leave those panos out. That does not find the second case, which looks whole.
+
+Nor does the size show damage inside a file of the right size (docs/ops.md's black-band sweep looks for some).
 
 Usage::
 
@@ -85,6 +102,9 @@ class TooMuchMissing(UnusablePano):
         self.limit = limit
         super().__init__('%.1f%% of the view is imagery the truncated file lacks (limit %.1f%%)'
                          % (100 * share, 100 * limit))
+
+    def __reduce__(self):       # rebuilt from the arguments, not the message: a process pool pickles it
+        return type(self), (self.share, self.limit)
 
 
 @dataclass(frozen=True, eq=False)
