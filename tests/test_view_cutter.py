@@ -132,6 +132,7 @@ def test_a_whole_pano_is_render_view_exactly(tilt):
         assert np.array_equal(cut.image, g.render_view(PANO, view, tilt))
         assert cut.image.shape == (view.height, view.width, 3) and cut.image.dtype == np.uint8
         assert cut.missing.shape == (view.height, view.width) and cut.missing_share == 0.0
+        assert np.array_equal(vc.missing_pixels(pano, view, tilt), cut.missing)
         assert cut.view == view and cut.tilt is tilt
 
 
