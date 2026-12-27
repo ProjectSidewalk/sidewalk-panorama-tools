@@ -323,12 +323,13 @@ ZOOM_CLOSE = ZOOM_HELP + r'''    const CLOSE = {esc: () => press('Escape'), butt
 # What each close step is for (review 1 of #281, N2, N3, N4 and Gemini 4 Neon's finding 3), on cards with a look-around
 # (a, b, c), one photo (v) and two (w), with a stand-in for Pannellum whose events the driver sends.
 CLOSE_STEPS = ZOOM_HELP + r'''    const made = [];
+    let destroyed = 0;
     window.pannellum = {viewer: () => {
       const h = {};
       made.push(h);
-      return {on: (e, f) => { h[e] = f; }, destroy() {}, getPitch: () => 0, setPitch() {}};
+      return {on: (e, f) => { h[e] = f; }, destroy() { destroyed += 1; }, getPitch: () => 0, setPitch() {}};
     }};
-    const panos = () => { window.PANO = {a: 'data:,a', b: 'data:,b', c: 'data:,c'}; };
+    const panos = () => { window.PANO = {a: 'data:,a', b: 'data:,b', c: 'data:,c', v: 'data:,v'}; };
     // the zoom image's own load and error events are stopped, so the driver decides when it loads
     let real = true;
     for (const type of ['load', 'error']) {
@@ -346,6 +347,7 @@ CLOSE_STEPS = ZOOM_HELP + r'''    const made = [];
     await open('a');
     out.viewers = made.length;
     press('Escape');
+    out.destroyed = destroyed;
     made[0].load();
     out.lateLook = {photoHidden: $('rs-zoom-img').hidden, status: $('rs-zoom-status').textContent};
     // Enter, Esc, Enter in one burst: the look-around of the reopened view loads
@@ -378,6 +380,18 @@ CLOSE_STEPS = ZOOM_HELP + r'''    const made = [];
     out.lockAfter = locked();
     real = true;
 
+    // ... nor between a close the browser made and its event, and the close steps still run
+    await sleep(600);
+    await open('b');
+    $('rs-card-next').click();
+    await sleep(600);
+    $('rs-zoom').close();
+    real = false;
+    $('rs-zoom-img').dispatchEvent(new Event('load'));
+    lateEvent();
+    out.lockInGap = {locked: locked(), focus: at().focus};
+    real = true;
+
     // a held Enter on Close, or on a card's photo, opens nothing; nor after a close the browser made
     await open('c');
     $('rs-zoom-close').focus();
@@ -401,6 +415,11 @@ CLOSE_STEPS = ZOOM_HELP + r'''    const made = [];
                           tools: $('rs-zoom-tools').offsetHeight > 0});
     await open('v');
     out.onePhoto = words();
+    $('rs-zoom-live').textContent = '';
+    panos();
+    $('rs-look').click();                                   // back to the photo: hidden here, but wired the same
+    await sleep(0);
+    out.onePhotoBack = {said: $('rs-zoom-live').textContent, status: $('rs-zoom-status').textContent};
     press('Escape');
     await open('w');
     out.twoPhotos = words();
@@ -441,6 +460,21 @@ CLOSE_STEPS = ZOOM_HELP + r'''    const made = [];
     lateEvent();
     await sleep(600);
     out.reopenedOnC = {title: at().title, grown: grew(v, views()), scrolls};
+    press('Escape');
+    // every card decided, then Enter held on Close: focus goes to Export, which is pressed only by a new Enter
+    await all();
+    let exports = 0;
+    document.addEventListener('click', (e) => {
+      if (e.target !== $('rs-export')) return;
+      e.stopImmediatePropagation();                         // counted, nothing downloaded
+      exports += 1;
+    }, true);
+    $('rs-zoom-close').focus();
+    press('Enter');
+    for (let i = 0; i < 5; i++) press('Enter', {repeat: true});
+    out.heldToExport = {focus: at().focus, exports};
+    press('Enter');
+    out.exportsOnNewEnter = exports;
 ''' + TAIL
 
 # Where a photo's number is drawn: read from the layout, on cards with three photos, one photo, and a plain image.
@@ -460,7 +494,8 @@ VIEW_CARDS = [{'id': c, 'label': 'Card ' + c, 'views': [{'img': SVG, 'alt': 'pho
                                                         for k in range(1, n + 1)]} for c, n in (('a', 3), ('b', 1))]
 
 STEP_CARDS = [{'id': c, 'label': 'Card ' + c, 'img': SVG, 'alt': 'photo ' + c, 'pano_id': c} for c in 'abc'] + [
-    {'id': c, 'label': 'Card ' + c, 'views': [{'img': SVG, 'alt': 'photo %d' % k, 'caption': 'aimed %d' % k}
+    {'id': c, 'label': 'Card ' + c, 'views': [{'img': SVG, 'alt': 'photo %d' % k, 'caption': 'aimed %d' % k,
+                                               **({'pano_id': 'v'} if c == 'v' else {})}
                                               for k in range(1, n + 1)]} for c, n in (('v', 1), ('w', 2))]
 
 
@@ -730,34 +765,42 @@ def test_closing_after_the_last_card_goes_to_export(zoom_close):
 
 
 def test_a_look_around_loading_after_the_close_changes_nothing(close_steps):
-    """A look-around that finishes loading once the zoom view has shut does not hide its photo or report ready; opened,
-    shut and reopened in one burst, the view loads its look-around."""
-    assert close_steps['viewers'] == 1
+    """Closing destroys the look-around. One that finishes loading once the zoom view has shut does not hide its photo or
+    report ready; opened, shut and reopened in one burst, the view loads its look-around."""
+    assert close_steps['viewers'] == close_steps['destroyed'] == 1
     assert close_steps['lateLook'] == {'photoHidden': False, 'status': 'Loading look-around…'}
     assert close_steps['burst']['title'] == 'Card a: zoom view'
     assert close_steps['burst']['status'].startswith('Look-around ready')
 
 
 def test_the_zoom_image_loading_after_the_close_does_not_lock_the_grid(close_steps):
-    """The zoom image restarts the input lockout when it loads, but not once the view has shut."""
+    """The zoom image restarts the input lockout when it loads, but not once the view has shut, also
+    before the browser's close event, where the close steps run and focus goes to the card it ended on."""
     assert close_steps['lockOnImage'] == 18
     assert close_steps['lockBefore'] == close_steps['lockAfter'] == 0
+    assert close_steps['lockInGap'] == {'locked': 0, 'focus': 'c'}
 
 
 def test_a_held_enter_opens_nothing(close_steps):
     """A repeated Enter, held since it closed the view or on a card's photo, does not open the zoom view, also after a
-    close the browser made; a repeated Space is taken too."""
+    close the browser made; a repeated Space is taken too. Nor does it press Export, where closing goes after the last
+    card; a new Enter does."""
     assert close_steps['heldOnClose']['title'] is None and close_steps['heldOnClose']['focus'] == 'c'
     assert close_steps['heldSpaceTaken'] is True
     assert close_steps['heldOnPhoto']['title'] is None and close_steps['heldOnPhoto']['focus'] == 'w'
     assert close_steps['heldAfterBrowserClose']['title'] is None
     assert close_steps['heldAfterBrowserClose']['focus'] == 'c'
+    assert close_steps['heldToExport'] == {'focus': 'rs-export', 'exports': 0}
+    assert close_steps['exportsOnNewEnter'] == 1
 
 
 def test_the_zoom_view_numbers_photos_only_when_there_are_several(close_steps):
-    """A card with one photo has no photo number, step buttons or empty tools bar in the zoom view; its caption stays."""
+    """A card with one photo has no photo number, step buttons or empty tools bar in the zoom view; its caption stays, and
+    going back from the look-around to the photo does not announce a number."""
     assert close_steps['onePhoto'] == {'title': 'Card v: zoom view', 'caption': 'aimed 1', 'captionShown': True,
                                        'steps': False, 'tools': False}
+    assert close_steps['onePhotoBack']['said'] == ''
+    assert close_steps['onePhotoBack']['status'].startswith('Look-around cancelled')
     assert close_steps['twoPhotos'] == {'title': 'Card w: zoom view, photo 1 of 2', 'caption': 'Photo 1: aimed 1',
                                         'captionShown': True, 'steps': True, 'tools': True}
 

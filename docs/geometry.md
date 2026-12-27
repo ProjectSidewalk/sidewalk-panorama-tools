@@ -681,11 +681,12 @@ that they match), tag it, and say in the release what a consumer will see change
 
 * **1.6.1**: fixes in `review_sheet`. A key pressed straight after the zoom view closes acts on the card the view
   ended on; before, it changed the card that had opened the view, already rated, without a word (sidewalk-auto-labeler
-  fixed its own copy in its PR 267). An Enter held on the zoom view's Close button no longer reopens the view. A
-  photo's number, on a card with several photos, is above the photo instead of over its corner, and a card with one
-  photo has none, there or in the zoom view. What a re-pinning consumer sees change: rebuild a page to get the fixes;
-  its storage keys and export are the same, so saved ratings carry on, and only the export's `builder` hash and version
-  differ. Cards with several photos are one short line taller per photo row. No other module changed.
+  fixed its own copy in its PR 267). An Enter held on the zoom view's Close button no longer reopens the view, or,
+  after the last card, exports once per repeat. A photo's number, on a card with several photos, is above the photo
+  instead of over its corner, and a card with one photo has none, there or in the zoom view. What a re-pinning
+  consumer sees change: rebuild a page to get the fixes; its storage keys and export are the same, so saved ratings
+  carry on, and only the export's `builder` hash and version differ. Cards with several photos are one short line
+  taller per photo row. No other module changed.
 * **1.6.0** (#270): adds `image_tilt`, a pano's world up measured from the image with GeoCalib, the GeoCalib path of
   sidewalk-auto-labeler's tilt study ported (`TiltEstimator`, `TiltEstimate`, `estimate_tilt` with any model behind
   one function, `fetch_checkpoint`, `combine_ups`, the frame helpers), the `[tilt]` extra (`torch>=2.6`,

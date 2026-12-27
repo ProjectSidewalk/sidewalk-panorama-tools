@@ -2243,8 +2243,9 @@ function rsMount(cfg) {
                                   width: `${b.width}px`, height: `${b.height}px`});
   }
   zimg.addEventListener('load', () => {
+    afterClose();   // shut, but the browser's close event has not come: endZoom calls the lockout off
     fitMarks();
-    // a newly shown card's image is up: the lockout starts again from here (#246 stage-2 rule); endZoom calls it off
+    // a newly shown card's image is up: the lockout starts again from here (#246 stage-2 rule)
     if (lockOnLoad) {
       lockOnLoad = false;
       lockInput();
@@ -2537,8 +2538,8 @@ function rsMount(cfg) {
     const t = (afterClose() ? document.activeElement : e.target) || {};
     // A held Enter on a focused verdict button clicks it once per repeat, rating card after card (PR 243
     // review 2): a repeat never activates one. (Space clicks on keyup, once; swallowed here too.) Nor a card's photo:
-    // an Enter held on the zoom view's Close button would open the view again.
-    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict], .rs-imgbtn')) {
+    // an Enter held on the zoom view's Close button would open the view again. Nor Export: one file per repeat.
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict], .rs-imgbtn, #rs-export')) {
       e.preventDefault();
       e.stopPropagation();
       return;
