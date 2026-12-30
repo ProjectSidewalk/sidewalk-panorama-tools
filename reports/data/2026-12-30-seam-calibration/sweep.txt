@@ -1,0 +1,118 @@
+2026-12-30T14:18:41-08:00 frame
+amsterdam {'gsv_records': 14917, 'drawn': 200, 'passed_over': {'absent': 11}}
+auckland {'gsv_records': 2404, 'drawn': 200, 'passed_over': {'absent': 3}}
+bayonne-fr {'gsv_records': 0, 'drawn': 0, 'passed_over': {}}
+beringen-be {'gsv_records': 101, 'drawn': 101, 'passed_over': {}}
+blackhawk-hills-il {'gsv_records': 621, 'drawn': 200, 'passed_over': {'absent': 3}}
+burnaby {'gsv_records': 17766, 'drawn': 200, 'passed_over': {'absent': 32}}
+cdmx {'gsv_records': 48939, 'drawn': 200, 'passed_over': {'absent': 3, 'not_the_recorded_frame': 9}}
+chandigarh-india {'gsv_records': 4358, 'drawn': 200, 'passed_over': {'absent': 5}}
+chicago-il {'gsv_records': 308139, 'drawn': 200, 'passed_over': {'absent': 15}}
+cliffside-park-nj {'gsv_records': 1362, 'drawn': 200, 'passed_over': {'absent': 6}}
+clifton-nj {'gsv_records': 597, 'drawn': 200, 'passed_over': {'absent': 4}}
+columbia-sc {'gsv_records': 151343, 'drawn': 200, 'passed_over': {'absent': 8}}
+cuenca {'gsv_records': 5746, 'drawn': 200, 'passed_over': {'absent': 21}}
+danville-il {'gsv_records': 13650, 'drawn': 200, 'passed_over': {'absent': 30}}
+detroit-mi {'gsv_records': 2271, 'drawn': 200, 'passed_over': {'absent': 5, 'drawn_for_an_earlier_city': 1}}
+evansdale-ia {'gsv_records': 0, 'drawn': 0, 'passed_over': {}}
+fort-wayne-in {'gsv_records': 738, 'drawn': 200, 'passed_over': {'absent': 3}}
+gainesville-fl {'gsv_records': 32020, 'drawn': 200, 'passed_over': {'absent': 1}}
+goiania-br {'gsv_records': 19, 'drawn': 19, 'passed_over': {}}
+hackensack-nj {'gsv_records': 759, 'drawn': 200, 'passed_over': {}}
+houston-tx {'gsv_records': 2571, 'drawn': 200, 'passed_over': {}}
+juneau-ak {'gsv_records': 0, 'drawn': 0, 'passed_over': {}}
+kaohsiung-tw {'gsv_records': 209663, 'drawn': 200, 'passed_over': {'absent': 3}}
+keelung-tw {'gsv_records': 2204, 'drawn': 200, 'passed_over': {'absent': 20}}
+knox-oh {'gsv_records': 17648, 'drawn': 200, 'passed_over': {'absent': 3}}
+la-ca {'gsv_records': 2350, 'drawn': 200, 'passed_over': {'absent': 2}}
+la-piedad-old {'gsv_records': 1374, 'drawn': 200, 'passed_over': {'absent': 241}}
+la-piedad {'gsv_records': 515, 'drawn': 200, 'passed_over': {'absent': 1}}
+laurens-ia {'gsv_records': 0, 'drawn': 0, 'passed_over': {}}
+madison-wi {'gsv_records': 3476, 'drawn': 200, 'passed_over': {'absent': 4, 'drawn_for_an_earlier_city': 1}}
+maywood-nj {'gsv_records': 4904, 'drawn': 200, 'passed_over': {'absent': 19}}
+mendota-il {'gsv_records': 8790, 'drawn': 200, 'passed_over': {'absent': 1}}
+new-taipei-tw {'gsv_records': 2931, 'drawn': 200, 'passed_over': {'absent': 36, 'drawn_for_an_earlier_city': 1}}
+newberg-or {'gsv_records': 7654, 'drawn': 200, 'passed_over': {'absent': 5}}
+newport-ky {'gsv_records': 257, 'drawn': 200, 'passed_over': {}}
+niagara-falls-ny {'gsv_records': 2997, 'drawn': 200, 'passed_over': {'absent': 1}}
+niteroi-br {'gsv_records': 0, 'drawn': 0, 'passed_over': {}}
+oradell-nj {'gsv_records': 5665, 'drawn': 200, 'passed_over': {'absent': 11, 'drawn_for_an_earlier_city': 1}}
+paterson-nj {'gsv_records': 33047, 'drawn': 200, 'passed_over': {'absent': 10}}
+rancagua-chile {'gsv_records': 1983, 'drawn': 200, 'passed_over': {'absent': 28}}
+richmond-va {'gsv_records': 0, 'drawn': 0, 'passed_over': {}}
+rio-linda-ca {'gsv_records': 0, 'drawn': 0, 'passed_over': {}}
+santiago-chile {'gsv_records': 1203, 'drawn': 200, 'passed_over': {'absent': 26}}
+sao-paulo-brazil {'gsv_records': 1974, 'drawn': 200, 'passed_over': {}}
+seattle-wa {'gsv_records': 185532, 'drawn': 200, 'passed_over': {'absent': 13}}
+st-louis-mo {'gsv_records': 137376, 'drawn': 200, 'passed_over': {'absent': 11}}
+taichung-tw {'gsv_records': 6726, 'drawn': 200, 'passed_over': {'absent': 17}}
+tainan-tw {'gsv_records': 972, 'drawn': 200, 'passed_over': {'drawn_for_an_earlier_city': 1, 'absent': 2}}
+taipei {'gsv_records': 23425, 'drawn': 200, 'passed_over': {'absent': 21}}
+teaneck-nj {'gsv_records': 24566, 'drawn': 200, 'passed_over': {'absent': 22}}
+tucson-az {'gsv_records': 5687, 'drawn': 200, 'passed_over': {'absent': 34}}
+validation-study {'gsv_records': 6702, 'drawn': 200, 'passed_over': {'absent': 25}}
+vancouver-wa {'gsv_records': 142628, 'drawn': 200, 'passed_over': {'absent': 2}}
+virden-il {'gsv_records': 1692, 'drawn': 200, 'passed_over': {'absent': 4}}
+walla-walla-wa {'gsv_records': 34480, 'drawn': 200, 'passed_over': {'absent': 2}}
+waltham-ma {'gsv_records': 7005, 'drawn': 200, 'passed_over': {'absent': 5}}
+washington-dc {'gsv_records': 77884, 'drawn': 200, 'passed_over': {'absent': 1}}
+west-chester-pa {'gsv_records': 2746, 'drawn': 200, 'passed_over': {'absent': 9}}
+zurich {'gsv_records': 3029, 'drawn': 200, 'passed_over': {'absent': 18}}
+drew 10120 panos from 52 cities
+2026-12-30T14:24:20-08:00 sweep
+amsterdam 0
+auckland 0
+beringen-be 0
+blackhawk-hills-il 0
+burnaby 0
+cdmx 0
+chandigarh-india 0
+chicago-il 0
+cliffside-park-nj 0
+clifton-nj 0
+columbia-sc 0
+cuenca 0
+danville-il 0
+detroit-mi 0
+fort-wayne-in 0
+gainesville-fl 0
+goiania-br 0
+hackensack-nj 0
+houston-tx 0
+kaohsiung-tw 0
+keelung-tw 0
+knox-oh 0
+la-ca 0
+la-piedad 0
+la-piedad-old 0
+madison-wi 0
+maywood-nj 0
+mendota-il 0
+new-taipei-tw 0
+newberg-or 0
+newport-ky 0
+niagara-falls-ny 0
+oradell-nj 0
+paterson-nj 0
+rancagua-chile 0
+santiago-chile 0
+sao-paulo-brazil 0
+seattle-wa 0
+st-louis-mo 0
+taichung-tw 0
+tainan-tw 0
+taipei 0
+teaneck-nj 0
+tucson-az 0
+validation-study 0
+vancouver-wa 0
+virden-il 0
+walla-walla-wa 0
+waltham-ma 0
+washington-dc 0
+west-chester-pa 0
+zurich 0
+SWEEP DONE; not clean: none
+2026-12-30T15:15:23-08:00 collect
+wrote sample.csv.gz
+2026-12-30T15:15:24-08:00 CHAIN DONE

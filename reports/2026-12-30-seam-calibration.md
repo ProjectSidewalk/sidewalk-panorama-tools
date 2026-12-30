@@ -41,9 +41,10 @@ What is fixed here:
 
 ## Results, 2026-12-30 (after the entry above)
 
-The draw took 10120 whole panos from 52 cities; 7 more cities have no GSV record, and 2 gave all they had
-(beringen-be 101, goiania-br 19). The sweep ran on the production host from 14:24 to 15:15 Pacific and measured
-every one.
+The draw took 10120 whole panos from 52 cities; 7 more cities have no GSV record with a width and height, and 2 gave
+all they had (beringen-be 101, goiania-br 19). The sweep ran on the production host from 14:24 to 15:15 Pacific and
+measured every one (`sweep.txt`). The pilot's own draw is `pilot_select.py` (fixed seed). One pilot pano, stored at
+13312×6656 but recorded at 3328×1664, is neither whole nor truncated and is left out of the tables; it reads 2.37.
 
 | panos | n | min | median | 95th pct | 99th pct | max |
 |---|---|---|---|---|---|---|
@@ -67,13 +68,14 @@ the pilot's lowest truncated pano (12.82): the two populations do overlap, and n
 
 ## What this does and does not show
 
-* **False flags.** Zero in 10120 puts the rate under 2.96 per 10,000 (one-sided 95%). At December's 47,000 downloads
-  that bound still allows 14 false flags a month, so the count alone does not rule out an occasional false alarm. The
-  gap does more: nothing in 14699 whole panos, sample and pilot together, comes within 7 of the limit.
+* **False flags.** Zero in 10120 puts the rate under 2.96 per 10,000 (one-sided 95%), in a sample that is equal per
+  city, not weighted by downloads. December 2026 had 46295 GSV downloads by the 30th (`december_downloads.csv`, counted
+  from the cities' image ledgers; the entry's 47,000 is all sources, 46899). If a month's mix behaved like the sample,
+  the bound would still allow 14 false flags a month, so the count alone does not rule out an occasional false alarm.
+  The gap does more: nothing in 14699 whole panos, sample and pilot together, comes within 7 of the limit.
 * **Misses.** At 20 the flag misses 28 of the pilot's 886 truncated panos (3.2%). It is a check on a writer that
   breaks for many panos, not a detector to trust on one.
-* **The sample is equal per city, not weighted by downloads,** and it is what the store holds, so it speaks for a new
-  city only as far as that city looks like these. All of the truncated panos are one cut, #274's 81%: another cut may
+* **The sample is what the store holds,** so it speaks for a new city only as far as that city looks like these. All of the truncated panos are one cut, #274's 81%: another cut may
   leave edges that match more often.
 * **15 would also have passed** on these panos. It was not the limit under test, and choosing it now would be picking
   it from this sample.

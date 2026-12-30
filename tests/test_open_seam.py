@@ -113,7 +113,9 @@ class TestTheCondition:
         DownloadRunner.download_panorama_images(str(tmp_path), [pano(i) for i in ids], stop_reasons=summary)
         return summary.get('conditions', [])
 
-    def test_two_open_seams_are_ledgered_and_one_condition_naming_the_first(self, monkeypatch, tmp_path, capsys):
+    def test_two_open_seams_are_ledgered_and_one_condition_naming_the_first(self, monkeypatch, tmp_path, capsys,
+                                                                            caplog):
+        caplog.set_level(logging.WARNING)
         ids = ('firstPanoAAAAAAAAAAAAA', 'secondPanoAAAAAAAAAAAA')
 
         condition, = self.run_phase(monkeypatch, tmp_path, stitch(60), ids)
@@ -124,6 +126,7 @@ class TestTheCondition:
         with open(str(tmp_path / 'pano_id_log.csv'), newline='') as f:
             assert {r[0]: r[1] for r in csv.reader(f) if r and r[0] in ids} == {ids[0]: '1', ids[1]: '1'}
         assert capsys.readouterr().out.count('seam-open condition') == 1
+        assert sum('seam-open condition' in r.getMessage() for r in caplog.records) == 1
 
     def test_a_closed_seam_notes_nothing(self, monkeypatch, tmp_path, capsys):
         assert self.run_phase(monkeypatch, tmp_path, stitch(0)) == []

@@ -1072,7 +1072,7 @@ and look at the named pano. A band that is imagery Google really served — a de
 is too low for that source: raising `EDGE_BAND_MAX_FRACTION` is the owner's call (the
 [calibration](../reports/2026-11-22-edge-band-calibration.md) could not justify one by depth), and the pano needs
 nothing. A band that is not imagery is a pano to repair as the work-list describes. To count flagged panos
-over time, `grep -c "saved with an exactly-black edge band" <store>/<city>/scrape.log` — the per-pano line;
+over time, `grep -h "saved with an exactly-black edge band" <store>/<city>/scrape.log* | wc -l` (the log rotates) — the per-pano line;
 the end-of-phase line is worded differently (`deep exact-black`) so it does not add one per night.
 
 ### Sweeping the store: `scan_black_bands.py`
@@ -1170,10 +1170,14 @@ city stays `ok` and the night exits 1. The pano is ledgered, so it is said once,
 - **They do not meet, on one pano or many:** compare its size with the size Google serves. A stored frame smaller
   than the served one is #274 again, from a path the frame checks do not cover. Find that path before the next
   night, then repair the files with `refetch_panos.py --recover-truncated` if they are its exact pair.
-- **They meet:** a false flag, from a post or a wall edge standing on the seam. Nothing to repair. If it happens
+- **They do not meet, and the size is the served one:** the stitch itself is wrong. If `edge-band` fired for the same
+  pano, tiles are missing on the right: follow [edge black bands](#edge-black-bands). Otherwise keep the file and
+  look for the cause in the tile path (tiles in the wrong place, or from another pano).
+- **They meet:** a false flag, possibly from a post or a wall edge on the seam; none has been seen yet. Nothing to
+  repair. If it happens
   more than rarely, the limit is the owner's to raise.
 
-To count them over time, `grep -c "saved with an open seam" <store>/<city>/scrape.log`. The flag covers new
+To count them over time, `grep -h "saved with an open seam" <store>/<city>/scrape.log* | wc -l` (the log rotates). The flag covers new
 stitches only; for files already stored, read `seam_mae` in the [sweep](#sweeping-the-store-scan_black_bandspy)'s
 ledger.
 

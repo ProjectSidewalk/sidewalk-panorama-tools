@@ -114,6 +114,16 @@ class TestTheDraw:
         with pytest.raises(SystemExit, match='refusing to draw again'):
             draw(store, tmp_path, '1', per_city=3)
 
+    def test_each_city_has_its_own_shuffle(self, tmp_path):
+        records = [(pid(i), (64, 32)) for i in range(40)]
+        (tmp_path / 'a').mkdir(), (tmp_path / 'b').mkdir()
+        for city in 'ab':
+            for i, _ in records:
+                (tmp_path / city / i[:2]).mkdir(exist_ok=True)
+                (tmp_path / city / i[:2] / (i + '.jpg')).touch()
+        picks = [study.draw_city(city, records, str(tmp_path), set(), 10, lambda path: (64, 32))[0] for city in 'ab']
+        assert len(picks[0]) == len(picks[1]) == 10 and picks[0] != picks[1]
+
     def test_an_output_inside_the_store_is_refused(self, store, tmp_path):
         root, lists = store
         with pytest.raises(Exception, match='inside the store'):
@@ -139,6 +149,25 @@ class TestTheSweepAndTheJoin:
         ledger.write_text('\n'.join(ledger.read_text().splitlines()[:-1]) + '\n')
         with pytest.raises(SystemExit, match='1 sampled panos have no ledger row'):
             study.collect(str(out))
+
+    def test_a_ledger_row_outside_the_sample_is_refused(self, store, tmp_path):
+        _, farm, out = draw(store, tmp_path)
+        study.sweep(str(farm), str(out), '18:15', now=self.MORNING)
+        ledger = out / 'ledgers' / 'a' / 'black_bands.csv'
+        lines = ledger.read_text().splitlines()
+        ledger.write_text('\n'.join(lines + [pid(99) + lines[-1][22:]]) + '\n')
+        with pytest.raises(SystemExit, match='1 ledger rows are not in the sample'):
+            study.collect(str(out))
+
+    def test_a_sampled_pano_that_is_not_whole_stops_the_reduction(self, tmp_path):
+        whole = dict(city='a', pano_id=pid(1), recorded_w=16384, recorded_h=8192, width=16384, height=8192,
+                     bottom_band=0, right_band=0, seam_mae=2.0)
+        study.write_rows(str(tmp_path / 'pilot.csv.gz'), [whole])
+        study.write_rows(str(tmp_path / 'sample.csv.gz'), [whole])
+        assert study.reduce(str(tmp_path))['decision']['outcome'] == 'adopt'
+        study.write_rows(str(tmp_path / 'sample.csv.gz'), [whole, dict(whole, pano_id=pid(2), width=13312, height=6656)])
+        with pytest.raises(ValueError, match='not stored at its recorded frame'):
+            study.reduce(str(tmp_path))
 
     def test_a_closed_window_or_a_failing_city_is_not_a_clean_sweep(self, tmp_path):
         (tmp_path / 'farm' / 'a').mkdir(parents=True)
@@ -192,6 +221,24 @@ class TestTheCommittedRun:
         assert common.SEAM_OPEN_MAE == study.CANDIDATE == committed()['candidate']
 
 
+def december():
+    """{form: December 2026 downloads}, from the cities' image ledgers at 2026-12-30."""
+    out = {}
+    with open(os.path.join(study.DATA, 'december_downloads.csv'), newline='', encoding='utf-8') as f:
+        for r in csv.DictReader(f):
+            assert '2026-12-01' <= r['day_utc'] <= '2026-12-30'
+            out[r['form']] = out.get(r['form'], 0) + int(r['downloads'])
+    return out
+
+
+def sweep_times():
+    """(start, end) HH:MM Pacific of the committed sweep log."""
+    with open(os.path.join(study.DATA, 'sweep.txt'), encoding='utf-8') as f:
+        lines = f.read().splitlines()
+    assert 'SWEEP DONE; not clean: none' in lines
+    return tuple(next(line[11:16] for line in lines if line.endswith(end)) for end in ('-08:00 sweep', '-08:00 collect'))
+
+
 def expected_lines(d, doc):
     """Every row and sentence of the results that carries a number, built from the artifact."""
     sample, pilot = d['sample'], d['pilot']
@@ -209,11 +256,22 @@ def expected_lines(d, doc):
     whole = sample['panos'] + pilot['whole']['panos']
     assert max(sample['max'], pilot['whole']['max']) < study.CANDIDATE - 7
     return lines + [
-        'The draw took %d whole panos from %d cities; %d more cities have no GSV record, and %d gave all they had (%s)'
+        'The draw took %d whole panos from %d cities; %d more cities have no GSV record with a width and height, and '
+        '%d gave all they had (%s)'
         % (sample['panos'], sample['cities'], empty, len(short), ', '.join('%s %d' % s for s in short)),
         "The highest, %.2f, is also above the pilot's lowest truncated pano (%.2f)" % (sample['max'], cut['min']),
-        'Zero in %d puts the rate under %.2f per 10,000 (one-sided 95%%).' % (sample['panos'], bound),
-        "At December's 47,000 downloads that bound still allows %d false flags a month" % round(4.7 * bound),
+        'The sweep ran on the production host from %s to %s Pacific' % sweep_times(),
+        'recorded at 3328×1664, is neither whole nor truncated and is left out of the tables; it reads %.2f'
+        % pilot['other']['max'],
+        '**The rule adopts %d.** No sampled pano is over it' % study.CANDIDATE,
+        '**The limit under test is %d**, strictly over.' % study.CANDIDATE,
+        'The %d truncated ones read %.2f to %.2f, the %d whole ones %.2f to %.2f.' % (
+            cut['panos'], cut['min'], cut['max'], pilot['whole']['panos'], pilot['whole']['min'],
+            pilot['whole']['max']),
+        'Zero in %d puts the rate under %.2f per 10,000 (one-sided 95%%), in a sample' % (sample['panos'], bound),
+        'December 2026 had %d GSV downloads by the 30th' % december()['gsv'],
+        "the entry's 47,000 is all sources, %d)" % sum(december().values()),
+        'the bound would still allow %d false flags a month' % round(december()['gsv'] / 1e4 * bound),
         'nothing in %d whole panos, sample and pilot together, comes within 7 of the limit' % whole,
         "misses %d of the pilot's %d truncated panos (%.1f%%)" % (missed, cut['panos'], 100.0 * missed / cut['panos']),
     ]
@@ -228,6 +286,19 @@ class TestReportMatchesTheArtifact:
     def test_the_overlap_the_report_states(self):
         d = committed()
         assert d['sample']['max'] > d['pilot']['truncated']['min'] and d['flagged'] == []
+        assert d['pilot']['other']['panos'] == 1 and d['sample']['flagged_at']['15'] == 0
+        with open(REPORT, encoding='utf-8') as f:
+            assert '**15 would also have passed**' in f.read()
+
+    @pytest.mark.parametrize('path, phrase', [
+        ('docs/ops.md', '`common.SEAM_OPEN_MAE` (%d, strict'),
+        ('.claude/rules/store-repair.md', '`common.SEAM_OPEN_MAE` (%d, `reports/'),
+        ('reports/README.md', '**A stitch whose seam MAE is over %d is flagged'),
+        ('reports/2026-12-21-truncated-panos-postmortem.md', '**The seam threshold.** Closed 2026-12-30: %d, by'),
+    ])
+    def test_the_docs_name_the_shipped_limit(self, path, phrase):
+        with open(os.path.join(study.REPO_ROOT, path), encoding='utf-8') as f:
+            assert phrase % common.SEAM_OPEN_MAE in f.read()
 
     def test_the_index_row(self):
         d = committed()
@@ -237,4 +308,5 @@ class TestReportMatchesTheArtifact:
         assert 'none of %d whole GSV panos from %d cities is over it (highest %.2f; under %.2f false flags per 10,000' % (
             d['sample']['panos'], d['sample']['cities'], d['sample']['max'],
             d['decision']['false_flag_upper_95_per_10000']) in text
-        assert "misses %d of the pilot's %d truncated panos" % (cut['missed_at']['20'], cut['panos']) in text
+        assert "misses %d of the pilot's %d truncated panos (%.1f%%)" % (
+            cut['missed_at']['20'], cut['panos'], 100.0 * cut['missed_at']['20'] / cut['panos']) in text
