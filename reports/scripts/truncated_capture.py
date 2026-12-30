@@ -1,5 +1,6 @@
 """The #274 truncated-id capture, as run on the production host (zero requests to Google): on 2026-12-21, and
-again on 2026-12-30 for columbus-oh and cdmx, whose live runs were still going the first time.
+again on 2026-12-30 for columbus-oh and cdmx, whose live runs had not finished (columbus-oh) or not reached any
+file (cdmx) the first time.
 
 Run there, not here: it reads the store mount and the dry run's work-lists (~/recover-274/<city>.worklist.csv)
 and imports downloaders.common from a checkout of this repo. Its outputs are committed under
@@ -10,8 +11,8 @@ reports/data/2026-12-21-truncated-panos/ids/ and reduced by truncated_panos.py.
 For each city the candidates are every id in the store's refetch_log.csv (the live run fetches only
 candidates) plus every id recorded 16384x8192 whose stored header is 13312x6656 now. The log is read again
 after the header scan and the union taken, because a live run in the same city recovers candidates (header now
-16384) while the scan runs: columbus-oh's first capture missed 11 that way. pittsburgh-pa, spgg and cdmx were
-captured before that re-read was added, with no live run touching them, and each matched its dry-run count.
+16384) while the scan runs: columbus-oh's first capture missed 11 that way. On 2026-12-21 pittsburgh-pa, spgg and
+cdmx were captured before that re-read was added, with no live run touching them, and each matched its dry-run count.
 Writes <city>.truncated.csv: pano_id, status (refetch_log status at capture, blank if not yet fetched),
 stored_mtime (UTC date of the stored file at capture).
 """

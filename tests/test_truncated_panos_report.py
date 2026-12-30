@@ -6,7 +6,7 @@ compiler). The code-level pins the report cites are elsewhere: TestTheSeamMeasur
 and the image-phase regression in test_gsv_photometa_zoom.py.
 """
 
-import io
+import datetime
 import json
 import os
 import re
@@ -202,7 +202,59 @@ class TestTheArtifact:
         assert seattle['outcomes'].get('skipped_ledgered', 0) == 0
 
 
+    def test_no_kept_file_is_outside_what_the_dry_run_dated(self, data):
+        """A kept file is one the dry run saw, unchanged: no month may hold more of them than it counted there."""
+        for city, v in data['live'].items():
+            if city != LIVE_CITY:           # its files were never opened by the dry run
+                dated = data['cities'][city]['candidate_mtime_months']
+                assert {m: n for m, n in v['kept_mtime_months'].items() if n > dated.get(m, 0)} == {}, city
+
+    def test_every_stored_date_is_real_and_no_later_than_its_capture(self, data):
+        for city, rows in truncated_panos.city_ids().items():
+            captured = datetime.date.fromisoformat(data['live'][city]['captured'])
+            assert max(datetime.date.fromisoformat(r['stored_mtime']) for r in rows) <= captured, city
+
+
+def sentences(data):
+    """The report's yield sentences, whole: a bare number is satisfied by the same number elsewhere in the text
+    (#283 review, N2). Compared with every run of whitespace as one space, so re-wrapping is free."""
+    f, live = figures(data), data['live']
+    total = data['id_lists_overall']['rows']
+    rate = {c: 100.0 * v['outcomes']['recovered'] / v['ids'] for c, v in live.items()}
+    low, high = min(rate, key=rate.get), max(rate, key=rate.get)
+    dates = {c: v['captured'] for c, v in live.items()}
+    assert dates['pittsburgh-pa'] == dates['spgg'] and dates['columbus-oh'] == dates['cdmx']
+    return {
+        'yield': 'So %d of %d (%s) came back whole, and the other %d (%s) will stay truncated for good.' % (
+            f['recovered, all cities'], total, f['recovered %, all cities'], f['stay truncated'],
+            f['stay truncated %']),
+        'range': 'from %.1f%% in %s to %.1f%% in %s' % (rate[low], low, rate[high], high),
+        'lesson 2': "Of the %d, %s were no longer served, or no longer matched, by the time the repair ran "
+                    "(%s of pittsburgh-pa's %d)" % (total, f['stay truncated %'], f['live lost %'], f['live total']),
+        'crops': 'Crops cut from the %d that stay truncated' % f['stay truncated'],
+        'cluster': "why one month holds %d of cdmx's %d" % (f['cdmx 2021-08'], f['cdmx would_fetch']),
+        'captured': "pittsburgh-pa's and spgg's on %s, columbus-oh's and cdmx's on %s" % (dates['spgg'],
+                                                                                       dates['cdmx']),
+    }
+
+
+def index_sentence(data):
+    f, rate = figures(data), sentences(data)['range'][len('from '):]
+    return ('recovered %d of the %d (%s; %s); the other %d were retired at Google (%d) or no longer matched what it '
+            'serves (%d) and stay truncated' % (
+                f['recovered, all cities'], data['id_lists_overall']['rows'], f['recovered %, all cities'], rate,
+                f['stay truncated'], f['gone, all cities'], f['mismatch, all cities']))
+
+
 class TestReportMatchesTheArtifact:
+    @pytest.mark.parametrize('name', sorted(sentences(_load())))
+    def test_the_sentence_is_in_the_report(self, data, report, name):
+        assert sentences(data)[name] in ' '.join(report.split())
+
+    def test_the_index_row_says_the_same(self, data):
+        with open(os.path.join(ROOT, 'reports', 'README.md'), encoding='utf8') as f:
+            assert index_sentence(data) in f.read()
+
     @pytest.mark.parametrize('city', sorted(_load()['live']))
     def test_the_yield_table_has_each_citys_row(self, data, report, city):
         """The whole row, so a count cannot be satisfied by the same number elsewhere in the report."""

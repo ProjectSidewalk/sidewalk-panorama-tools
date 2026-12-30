@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-21; the live yields and id lists finalised 2026-12-30. **Issue:** [#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274).
 **Data:** [`data/2026-12-21-truncated-panos.json`](data/2026-12-21-truncated-panos.json).
-**Pinned by:** `tests/test_truncated_panos_report.py` (every number below: the counts from the artifact, the seam
-figures measured on `samples/sample_pano.jpg`), `tests/test_gsv_photometa_zoom.py`
+**Pinned by:** `tests/test_truncated_panos_report.py` (the counts below from the artifact, the seam
+figures measured on `samples/sample_pano.jpg`; "Wrong turns" is an account of the work, not pinned), `tests/test_gsv_photometa_zoom.py`
 (`test_a_13312_frame_of_a_16384_pano_through_the_image_phase_leaves_no_corner_on_the_store`) and
 `tests/test_black_bands.py` (`TestTheSeamMeasurement`).
 
@@ -116,8 +116,8 @@ miss. cdmx's are bunched: 6129 of them in 2021-08.
 
 * **recovered:** Google still serves the same picture; the whole pano replaced the corner.
 * **gone:** retired at Google; the corner is the only copy there will ever be.
-* **mismatch:** Google re-rendered it; the corner is kept, because the stored picture is the one the labels were
-  placed on.
+* **mismatch:** what Google serves did not match the stored corner, most likely a re-render (the gate cannot tell
+  that from another cause), so the corner is kept: it is the picture the labels were placed on.
 
 So 4816 of 9803 (49.1%) came back whole, and the other 4987 (50.9%) will stay truncated for good. The yield differs
 a lot by city, from 17.7% in pittsburgh-pa to 53.2% in cdmx, so the first city run was a poor guide to the rest.
@@ -138,9 +138,9 @@ a lot by city, from 17.7% in pittsburgh-pa to 53.2% in cdmx, so the first city r
    column a side (`SEAM_COLUMNS = 1`) separates truncated from whole across the store is for the calibration
    to say.
 2. **A defect in an archive gets more expensive every day it sits there.** The repair needs the picture
-   Google still serves. Of the 9803, 50.9% had stopped being served, or been re-rendered, by the time the
-   repair ran (82.3% of pittsburgh-pa's 396). A check that had run in 2020 would have found them when all of them were still
-   repairable.
+   Google still serves. Of the 9803, 50.9% were no longer served, or no longer matched, by the time the
+   repair ran (82.3% of pittsburgh-pa's 396). A check in the writer would have caught each one as it was written,
+   while Google was still serving the picture just fetched.
 3. **Pin the failure end to end, whatever its source.** The frame checks had unit tests at the `gsv` level.
    The new regression drives a 13312×6656 frame of a 16384×8192 pano through the image phase on all four
    arms and asserts the store holds no corner and no ledger row; with the refusal disabled it fails on all
