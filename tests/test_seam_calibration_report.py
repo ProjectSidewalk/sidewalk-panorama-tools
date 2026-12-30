@@ -6,6 +6,7 @@ current code and cannot catch a fault in it (.claude/rules/desk-studies.md).
 
 import csv
 import datetime
+import json
 import os
 import subprocess
 import sys
@@ -17,6 +18,8 @@ SCRIPTS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 if SCRIPTS not in sys.path:
     sys.path.insert(0, SCRIPTS)
 import seam_calibration as study  # noqa: E402
+
+from downloaders import common  # noqa: E402
 
 
 def pid(i, prefix='p'):
@@ -148,3 +151,90 @@ class TestTheSweepAndTheJoin:
         assert study.sweep(farm, out, '09:02', runner=runner, now=self.MORNING) == 1 and calls == []
         assert study.sweep(farm, out, '10:00', runner=runner, now=self.MORNING) == 1
         assert calls[0][calls[0].index('--max-runtime') + 1] == '60'
+
+
+REPORT = os.path.join(study.REPO_ROOT, 'reports', '2026-12-30-seam-calibration.md')
+
+
+def committed():
+    with open(study.ARTIFACT, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def frame_doc():
+    with open(os.path.join(study.DATA, 'frame.json'), encoding='utf-8') as f:
+        return json.load(f)
+
+
+class TestTheCommittedRun:
+    def test_the_artifact_is_what_the_raw_files_reduce_to(self):
+        assert study.reduce() == committed()
+
+    def test_the_sample_is_the_frozen_draw(self):
+        """Every drawn pano was measured, in the city it was drawn for, and none twice."""
+        doc, rows = frame_doc(), study.load_rows(os.path.join(study.DATA, 'sample.csv.gz'))
+        counts = {}
+        for r in rows:
+            counts[r['city']] = counts.get(r['city'], 0) + 1
+        assert counts == {c: v['drawn'] for c, v in doc['cities'].items() if v['drawn']}
+        assert len({r['pano_id'] for r in rows}) == len(rows) == doc['drawn']
+        assert (doc['per_city'], doc['seed_prefix'], doc['pilot_cities_excluded']) == (
+            study.PER_CITY, study.SEED_PREFIX, list(study.PILOT_CITIES))
+        assert not set(counts) & set(study.PILOT_CITIES)
+
+    def test_a_city_below_the_quota_gave_all_it_had(self):
+        for city, v in frame_doc()['cities'].items():
+            if v['drawn'] < study.PER_CITY:
+                assert v['drawn'] + sum(v['passed_over'].values()) == v['gsv_records'], city
+
+    def test_production_ships_the_limit_the_rule_adopted(self):
+        assert committed()['decision']['outcome'] == 'adopt'
+        assert common.SEAM_OPEN_MAE == study.CANDIDATE == committed()['candidate']
+
+
+def expected_lines(d, doc):
+    """Every row and sentence of the results that carries a number, built from the artifact."""
+    sample, pilot = d['sample'], d['pilot']
+    lines = ['| %s | %d | %.2f | %.2f | %.2f | %.2f | %.2f |' % (
+        name, v['panos'], v['min'], v['median'], v['p95'], v['p99'], v['max'])
+        for name, v in (('sample, whole', sample), ('pilot, whole', pilot['whole']),
+                        ('pilot, truncated', pilot['truncated']))]
+    lines += ['| %s | %d | %d | %d |' % (t, sample['flagged_at'][t], pilot['whole']['flagged_at'][t],
+                                        pilot['truncated']['missed_at'][t])
+              for t in ('%g' % limit for limit in study.LIMITS)]
+    empty = sum(1 for v in doc['cities'].values() if v['gsv_records'] == 0)
+    short = sorted((c, v['drawn']) for c, v in doc['cities'].items() if 0 < v['drawn'] < study.PER_CITY)
+    bound, cut = d['decision']['false_flag_upper_95_per_10000'], pilot['truncated']
+    missed = cut['missed_at']['%g' % study.CANDIDATE]
+    whole = sample['panos'] + pilot['whole']['panos']
+    assert max(sample['max'], pilot['whole']['max']) < study.CANDIDATE - 7
+    return lines + [
+        'The draw took %d whole panos from %d cities; %d more cities have no GSV record, and %d gave all they had (%s)'
+        % (sample['panos'], sample['cities'], empty, len(short), ', '.join('%s %d' % s for s in short)),
+        "The highest, %.2f, is also above the pilot's lowest truncated pano (%.2f)" % (sample['max'], cut['min']),
+        'Zero in %d puts the rate under %.2f per 10,000 (one-sided 95%%).' % (sample['panos'], bound),
+        "At December's 47,000 downloads that bound still allows %d false flags a month" % round(4.7 * bound),
+        'nothing in %d whole panos, sample and pilot together, comes within 7 of the limit' % whole,
+        "misses %d of the pilot's %d truncated panos (%.1f%%)" % (missed, cut['panos'], 100.0 * missed / cut['panos']),
+    ]
+
+
+class TestReportMatchesTheArtifact:
+    @pytest.mark.parametrize('line', expected_lines(committed(), frame_doc()))
+    def test_the_line_is_in_the_report(self, line):
+        with open(REPORT, encoding='utf-8') as f:
+            assert line in ' '.join(f.read().split())
+
+    def test_the_overlap_the_report_states(self):
+        d = committed()
+        assert d['sample']['max'] > d['pilot']['truncated']['min'] and d['flagged'] == []
+
+    def test_the_index_row(self):
+        d = committed()
+        cut = d['pilot']['truncated']
+        with open(os.path.join(study.REPO_ROOT, 'reports', 'README.md'), encoding='utf-8') as f:
+            text = f.read()
+        assert 'none of %d whole GSV panos from %d cities is over it (highest %.2f; under %.2f false flags per 10,000' % (
+            d['sample']['panos'], d['sample']['cities'], d['sample']['max'],
+            d['decision']['false_flag_upper_95_per_10000']) in text
+        assert "misses %d of the pilot's %d truncated panos" % (cut['missed_at']['20'], cut['panos']) in text

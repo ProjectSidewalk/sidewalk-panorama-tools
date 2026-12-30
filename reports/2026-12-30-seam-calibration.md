@@ -39,3 +39,41 @@ What is fixed here:
 - **What it would switch on:** a `seam-open` run condition on GSV stitches, beside `edge-band`. The pano is
   saved and ledgered first; the flag never refuses one.
 
+## Results, 2026-12-30 (after the entry above)
+
+The draw took 10120 whole panos from 52 cities; 7 more cities have no GSV record, and 2 gave all they had
+(beringen-be 101, goiania-br 19). The sweep ran on the production host from 14:24 to 15:15 Pacific and measured
+every one.
+
+| panos | n | min | median | 95th pct | 99th pct | max |
+|---|---|---|---|---|---|---|
+| sample, whole | 10120 | 0.46 | 2.20 | 6.23 | 8.34 | 12.91 |
+| pilot, whole | 4579 | 0.56 | 2.18 | 5.98 | 8.57 | 12.52 |
+| pilot, truncated | 886 | 12.82 | 42.81 | 74.21 | 94.27 | 124.46 |
+
+What each limit would have done:
+
+| limit | sample, whole flagged | pilot, whole flagged | pilot, truncated missed |
+|---|---|---|---|
+| 12.6 | 1 | 0 | 0 |
+| 15 | 0 | 0 | 3 |
+| 18 | 0 | 0 | 10 |
+| 20 | 0 | 0 | 28 |
+| 25 | 0 | 0 | 67 |
+| 30 | 0 | 0 | 141 |
+
+**The rule adopts 20.** No sampled pano is over it, so there was none to look at. The highest, 12.91, is also above
+the pilot's lowest truncated pano (12.82): the two populations do overlap, and no limit separates them exactly.
+
+## What this does and does not show
+
+* **False flags.** Zero in 10120 puts the rate under 2.96 per 10,000 (one-sided 95%). At December's 47,000 downloads
+  that bound still allows 14 false flags a month, so the count alone does not rule out an occasional false alarm. The
+  gap does more: nothing in 14699 whole panos, sample and pilot together, comes within 7 of the limit.
+* **Misses.** At 20 the flag misses 28 of the pilot's 886 truncated panos (3.2%). It is a check on a writer that
+  breaks for many panos, not a detector to trust on one.
+* **The sample is equal per city, not weighted by downloads,** and it is what the store holds, so it speaks for a new
+  city only as far as that city looks like these. All of the truncated panos are one cut, #274's 81%: another cut may
+  leave edges that match more often.
+* **15 would also have passed** on these panos. It was not the limit under test, and choosing it now would be picking
+  it from this sample.
