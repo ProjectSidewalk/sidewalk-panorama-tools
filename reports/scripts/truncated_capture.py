@@ -1,4 +1,5 @@
-"""The #274 truncated-id capture, as run on the production host on 2026-12-21 (zero requests to Google).
+"""The #274 truncated-id capture, as run on the production host (zero requests to Google): on 2026-12-21, and
+again on 2026-12-30 for columbus-oh and cdmx, whose live runs were still going the first time.
 
 Run there, not here: it reads the store mount and the dry run's work-lists (~/recover-274/<city>.worklist.csv)
 and imports downloaders.common from a checkout of this repo. Its outputs are committed under

@@ -1,6 +1,6 @@
 {
- "what": "refetch_panos.py --recover-truncated --dry-run (zero requests) over every city in /etc/sidewalk/cities.csv on the production host, 2026-12-17 to 2026-12-19, against a work-list of each city's /adminapi/panos GSV records (pano_id, recorded width, height). would_fetch = a stored 13312x6656 file of a pano recorded at 16384x8192 (#274). pittsburgh-pa had already been run live on 2026-12-17, so its candidates read skipped_ledgered here; its live outcomes are below.",
- "source": "reports/data/2026-12-21-truncated-panos/: dry-run/*.dry.out (verbatim from the production host; fleet_dry.tsv beside them is only checked against them), ids/*.truncated.csv (captured there 2026-12-21, zero requests, a mid-run snapshot; three columbus-oh rows relabelled by CORRECTIONS); reduced by reports/scripts/truncated_panos.py",
+ "what": "refetch_panos.py --recover-truncated --dry-run (zero requests) over every city in /etc/sidewalk/cities.csv on the production host, 2026-12-17 to 2026-12-19, against a work-list of each city's /adminapi/panos GSV records (pano_id, recorded width, height). would_fetch = a stored 13312x6656 file of a pano recorded at 16384x8192 (#274). pittsburgh-pa had already been run live on 2026-12-17, so its candidates read skipped_ledgered here. live = every city's final live outcomes.",
+ "source": "reports/data/2026-12-21-truncated-panos/: dry-run/*.dry.out (verbatim from the production host; fleet_dry.tsv beside them is only checked against them), ids/*.truncated.csv (captured there after each live run, zero requests: the final refetch_log.csv statuses); reduced by reports/scripts/truncated_panos.py",
  "cities": {
   "amsterdam": {
    "outcomes": {
@@ -506,9 +506,44 @@
   }
  },
  "live": {
+  "cdmx": {
+   "captured": "2026-12-30",
+   "ids": 6187,
+   "outcomes": {
+    "recovered": 3294,
+    "gone": 2723,
+    "mismatch": 170
+   },
+   "kept_mtime_months": {
+    "2021-06": 5,
+    "2021-07": 13,
+    "2021-08": 2875
+   }
+  },
+  "columbus-oh": {
+   "captured": "2026-12-30",
+   "ids": 3052,
+   "outcomes": {
+    "recovered": 1416,
+    "gone": 1493,
+    "mismatch": 143
+   },
+   "kept_mtime_months": {
+    "2020-07": 15,
+    "2020-11": 61,
+    "2020-12": 342,
+    "2021-01": 223,
+    "2021-02": 393,
+    "2021-03": 67,
+    "2021-04": 165,
+    "2021-05": 38,
+    "2021-06": 52,
+    "2021-08": 280
+   }
+  },
   "pittsburgh-pa": {
-   "as_of": "2026-12-21",
-   "note": "refetch_log.csv on the store, the 2026-12-17 pilot and run combined, as captured in ids/pittsburgh-pa.truncated.csv",
+   "captured": "2026-12-21",
+   "ids": 396,
    "outcomes": {
     "recovered": 70,
     "gone": 277,
@@ -521,38 +556,22 @@
     "2021-01": 6,
     "2021-02": 30
    }
-  }
- },
- "id_lists": {
-  "cdmx": {
-   "ids": 6187,
-   "by_status": {
-    "not_yet_fetched": 6187
-   }
-  },
-  "columbus-oh": {
-   "ids": 3052,
-   "by_status": {
-    "gone": 951,
-    "mismatch": 100,
-    "not_yet_fetched": 1108,
-    "recovered": 893
-   }
-  },
-  "pittsburgh-pa": {
-   "ids": 396,
-   "by_status": {
-    "gone": 277,
-    "mismatch": 49,
-    "recovered": 70
-   }
   },
   "spgg": {
+   "captured": "2026-12-21",
    "ids": 168,
-   "by_status": {
+   "outcomes": {
+    "recovered": 36,
     "gone": 111,
-    "mismatch": 21,
-    "recovered": 36
+    "mismatch": 21
+   },
+   "kept_mtime_months": {
+    "2020-08": 1,
+    "2020-10": 8,
+    "2020-11": 26,
+    "2020-12": 35,
+    "2021-02": 31,
+    "2021-03": 31
    }
   }
  },
