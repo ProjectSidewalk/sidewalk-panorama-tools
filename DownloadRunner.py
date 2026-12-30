@@ -68,6 +68,9 @@ CONDITION_FRAME_DISAGREEMENT = 'frame-disagreement'
 # a frame disagreement, the limit is the store calibration's (reports/2026-11-22-edge-band-calibration.md), and
 # the detail names the first pano for the morning.
 CONDITION_EDGE_BAND = 'edge-band'
+# One or more GSV stitches were SAVED with a seam MAE over common.SEAM_OPEN_MAE (#274): the picture does not wrap,
+# so it may be a corner of a larger pano. CONDITION_EDGE_BAND's shape: ledgered downloaded=1, fires once per pano.
+CONDITION_OPEN_SEAM = 'seam-open'
 # pano_id_log.csv could not be read, or csv could not parse it (a field over csv.field_size_limit(): a crash that
 # wrote binary junk), so the image phase - or the store pull - sat the run out without attempting a pano (#203).
 # The twin of gsv.DEPTH_CONDITION_LEDGER (#189), and its own code because the remedy is a different file. Nothing
@@ -83,7 +86,7 @@ CONDITION_INCOMPLETE_ON_DISK = 'incomplete-on-disk'
 RUN_CONDITIONS = gsv.DEPTH_CONDITIONS | frozenset({
     CONDITION_MAPILLARY_TOKEN, CONDITION_UNSUPPORTED_SOURCE, CONDITION_PANO_LIST_EMPTY, CONDITION_PANO_ID_UNSAFE,
     CONDITION_IMAGES_NO_SUCCESS, CONDITION_PANO_SCHEMA_DRIFT, CONDITION_FRAME_DISAGREEMENT,
-    CONDITION_EDGE_BAND, CONDITION_IMAGE_LEDGER, CONDITION_INCOMPLETE_ON_DISK})
+    CONDITION_EDGE_BAND, CONDITION_OPEN_SEAM, CONDITION_IMAGE_LEDGER, CONDITION_INCOMPLETE_ON_DISK})
 
 # What makes the image ledger unusable rather than one row bad (#203): gsv.DEPTH_LEDGER_UNUSABLE_ERRORS' twin, for
 # the same reasons. OSError: it could not be read. csv.Error: a field over csv.field_size_limit(), the one damage
@@ -767,6 +770,7 @@ def download_panorama_images(storage_path, pano_infos, run_start_monotonic=None,
     # in-process caller) must report only its own flagged stitches. gsv counts there because download_pano's
     # return value is the ledger contract and must not be widened (#179, #213 S2).
     edge_bands_before = gsv._edge_band_run.saved
+    open_seams_before = gsv._open_seam_run.saved
 
     # The attempted-pano ledger, in 'storage' alongside the pano results (see progress_check for semantics).
     # Reading it here; the append handle is opened by the `with` below. Unusable: sit the run out (#203).
@@ -1202,6 +1206,17 @@ def download_panorama_images(storage_path, pano_infos, run_start_monotonic=None,
         note_condition(stop_reasons, CONDITION_EDGE_BAND,
                        '%d pano(s) saved with a deep edge band; first: %s'
                        % (flagged_edge_bands, gsv._edge_band_run.details[edge_bands_before]))
+
+    flagged_open_seams = gsv._open_seam_run.saved - open_seams_before
+    if flagged_open_seams:
+        # The same shape: saved and ledgered, each already said once (#274; docs/ops.md#open-seams).
+        message = ("IMAGEDOWNLOAD: WARNING - %d GSV pano(s) saved whose picture does not wrap (seam-open "
+                   "condition); ledgered. See docs/ops.md#open-seams" % (flagged_open_seams,))
+        logging.warning("%s", message)
+        print(message)
+        note_condition(stop_reasons, CONDITION_OPEN_SEAM,
+                       '%d pano(s) saved with an open seam; first: %s'
+                       % (flagged_open_seams, gsv._open_seam_run.details[open_seams_before]))
 
     if image_stats is not None:
         # Field 20 (#182). Here, not seeded before the loop: a phase that never got this far must leave the
@@ -1825,6 +1840,7 @@ def run(sidewalk_server_fqdn, storage_location, pano_metadata_csv=None, all_pano
     gsv.image_block_latch_path, gsv.image_pace_state_path = depth_block_latch, depth_pace_state
     gsv._photometa_run = gsv._PhotometaRunMemory()
     gsv._edge_band_run = gsv._EdgeBandRunMemory()
+    gsv._open_seam_run = gsv._OpenSeamRunMemory()
     try:
         return _run_phases(sidewalk_server_fqdn, storage_location, pano_metadata_csv, all_panos, skip_depth,
                            max_runtime_minutes, min_depth_runtime, max_depth_requests, depth_block_latch,

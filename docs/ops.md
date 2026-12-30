@@ -1107,9 +1107,9 @@ dispatches the unmodified tool over it under a read-rate cap; see
   `EDGE_BAND_NEAR_BLACK_LUMA` (above). `seam_mae` (`common.seam_mae`, from the same decode) is the mean luma
   difference between the pano's first and last columns at 1/8 scale: a whole 360° pano wraps, so it reads
   like two neighbouring columns, while a file cut short on the right does not (the #274 13312×6656 corners;
-  [the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). It is recorded, never cut on: no
-  threshold exists until a calibration sets one. A frame with no two sides at 1/8 (8 px wide or narrower) has
-  no seam and is ledgered `nan`, with its bands: whoever reads the column (the seam calibration first) must
+  [the post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md)). The sweep records it and
+  never cuts its work-list on it; the downloader flags a new stitch over a limit ([open seams](#open-seams)). A frame with no two sides at 1/8 (8 px wide or narrower) has
+  no seam and is ledgered `nan`, with its bands: whoever reads the column must
   skip `nan`. A ledger written before the column existed has nine fields
   and is kept aside as another version's, so the first sweep after the upgrade decodes every pano again (and
   rewrites the work-list from only what it reached; see the work-list below). The column's name is its
@@ -1148,6 +1148,34 @@ panoramas.
 - The same ids name the crops cut from these panos. An existing crop is the cropper's resume marker and is
   never re-cut on its own, so re-cutting one is a person deleting it and re-running the cropper. No tool here
   deletes a crop ([the store is an archive](#the-store-is-an-archive-not-a-cache)).
+
+## Open seams
+
+A whole 360° pano wraps: its first and last pixel columns are neighbours. A file cut short on the right does not,
+whatever cut it, and nothing about its header or its tiles says so. That is how 9803 corners of larger panos sat
+on the store for five years ([post-mortem](../reports/2026-12-21-truncated-panos-postmortem.md), #274).
+
+`gsv.download_single_pano` measures `common.seam_mae` on every stitch **after** the atomic save. Over
+`common.SEAM_OPEN_MAE` (20, strict `>`; the [calibration](../reports/2026-12-30-seam-calibration.md)) it is saved
+and flagged, never refused, for the edge band's reason: the store is an archive. User photospheres are not
+checked: they are the photo host's own bytes, not a stitch.
+
+On a night it happens there is one `IMAGEDOWNLOAD: WARNING - pano <id>: saved with an open seam, MAE N ...` per
+pano, one end-of-phase line (`seam-open condition`), and the `seam-open`
+[condition](downloader.md#a-city-can-finish-ok-and-still-fail-the-night), whose detail names the first pano. The
+city stays `ok` and the night exits 1. The pano is ledgered, so it is said once, ever.
+
+**The morning after:** open the named pano and compare its left and right edges.
+
+- **They do not meet, on one pano or many:** compare its size with the size Google serves. A stored frame smaller
+  than the served one is #274 again, from a path the frame checks do not cover. Find that path before the next
+  night, then repair the files with `refetch_panos.py --recover-truncated` if they are its exact pair.
+- **They meet:** a false flag, from a post or a wall edge standing on the seam. Nothing to repair. If it happens
+  more than rarely, the limit is the owner's to raise.
+
+To count them over time, `grep -c "saved with an open seam" <store>/<city>/scrape.log`. The flag covers new
+stitches only; for files already stored, read `seam_mae` in the [sweep](#sweeping-the-store-scan_black_bandspy)'s
+ledger.
 
 ## When the depth phase stands itself down
 

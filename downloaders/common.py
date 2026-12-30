@@ -472,6 +472,12 @@ def edge_black_bands_from_file(path):
 #: 32x16 pano) puts 81% of the way round against 0%, and they do not. One reduced column is 8 stored columns.
 SEAM_COLUMNS = 1
 
+#: A seam MAE over this (strict `>`) is an open seam: the picture does not wrap, so it was probably cut short.
+#: From the store calibration (#274, reports/2026-12-30-seam-calibration.md), and set above the best cut between
+#: the two populations on purpose: a broken writer leaves many files, so missing a few whose edges happen to
+#: match costs little, while a false flag fails a night.
+SEAM_OPEN_MAE = 20.0
+
 
 def _seam_mae_of_luma(luma):
     """Mean absolute luma difference between the first and last SEAM_COLUMNS columns of a reduced luma image.
@@ -493,8 +499,7 @@ def seam_mae(image):
 
     A whole 360-degree equirectangular pano wraps, so this is about what any two neighbouring columns differ
     by; a frame cut short on the right is a jump between two unrelated parts of the scene. Measured at the
-    same 1/EDGE_BAND_SCALE reduction as the edge-band check. A measurement, not a verdict: no threshold
-    exists until the store calibration sets one (reports/2026-12-21-truncated-panos-postmortem.md).
+    same 1/EDGE_BAND_SCALE reduction as the edge-band check. The measurement only; seam_is_open is the verdict.
 
     Example::
 
@@ -505,6 +510,17 @@ def seam_mae(image):
     @raise ValueError for a frame too small to have two sides.
     """
     return _seam_mae_of_luma(image.reduce(EDGE_BAND_SCALE).convert('L'))
+
+
+def seam_is_open(mae, limit=None):
+    """Whether a seam_mae is over `limit` (default SEAM_OPEN_MAE, read at call time), strictly.
+
+    Example::
+
+        >>> seam_is_open(4.96), seam_is_open(32.1)    # samples/sample_pano.jpg, and its top-left 81%
+        (False, True)
+    """
+    return mae > (SEAM_OPEN_MAE if limit is None else limit)
 
 
 def deep_edge_bands(bands, limit=None):
