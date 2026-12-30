@@ -1,6 +1,6 @@
 """reports/2026-12-21-truncated-panos-postmortem.md against its committed artifact (#274).
 
-Every number in the report's prose is computed here from reports/data/2026-12-21-truncated-panos.json and must
+Every count in the report outside "Wrong turns" is computed here from reports/data/2026-12-21-truncated-panos.json and must
 appear in the markdown (the desk-study rule: a report table is the one place a plausible number has no
 compiler). The code-level pins the report cites are elsewhere: TestTheSeamMeasurement in test_black_bands.py,
 and the image-phase regression in test_gsv_photometa_zoom.py.
