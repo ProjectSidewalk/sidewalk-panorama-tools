@@ -1,0 +1,196 @@
+{
+ "candidate": 20.0,
+ "pilot": {
+  "truncated": {
+   "panos": 886,
+   "no_seam": 0,
+   "min": 12.8161,
+   "median": 42.8101,
+   "p95": 74.2115,
+   "p99": 94.2656,
+   "max": 124.4615,
+   "missed_at": {
+    "12.6": 0,
+    "15": 3,
+    "18": 10,
+    "20": 28,
+    "25": 67,
+    "30": 141
+   }
+  },
+  "whole": {
+   "panos": 4579,
+   "no_seam": 0,
+   "min": 0.5589,
+   "median": 2.1826,
+   "p95": 5.982,
+   "p99": 8.5661,
+   "max": 12.524,
+   "flagged_at": {
+    "12.6": 0,
+    "15": 0,
+    "18": 0,
+    "20": 0,
+    "25": 0,
+    "30": 0
+   }
+  },
+  "other": {
+   "panos": 1,
+   "no_seam": 0,
+   "min": 2.369,
+   "median": 2.369,
+   "p95": 2.369,
+   "p99": 2.369,
+   "max": 2.369,
+   "flagged_at": {
+    "12.6": 0,
+    "15": 0,
+    "18": 0,
+    "20": 0,
+    "25": 0,
+    "30": 0
+   }
+  }
+ },
+ "pilot_by_city": {
+  "columbus-oh": {
+   "truncated": {
+    "panos": 428,
+    "no_seam": 0,
+    "min": 12.8161,
+    "median": 41.4243,
+    "p95": 78.3233,
+    "p99": 95.006,
+    "max": 124.4615
+   },
+   "whole": {
+    "panos": 1579,
+    "no_seam": 0,
+    "min": 0.7993,
+    "median": 2.0322,
+    "p95": 5.0967,
+    "p99": 7.584,
+    "max": 11.3846
+   }
+  },
+  "pittsburgh-pa": {
+   "truncated": {
+    "panos": 326,
+    "no_seam": 0,
+    "min": 16.1635,
+    "median": 45.2332,
+    "p95": 72.893,
+    "p99": 87.8149,
+    "max": 105.7945
+   },
+   "whole": {
+    "panos": 1468,
+    "no_seam": 0,
+    "min": 0.7632,
+    "median": 2.5029,
+    "p95": 6.9183,
+    "p99": 9.2067,
+    "max": 12.524
+   }
+  },
+  "spgg": {
+   "truncated": {
+    "panos": 132,
+    "no_seam": 0,
+    "min": 15.7788,
+    "median": 41.4832,
+    "p95": 65.8858,
+    "p99": 82.7993,
+    "max": 99.006
+   },
+   "whole": {
+    "panos": 1532,
+    "no_seam": 0,
+    "min": 0.5589,
+    "median": 2.04,
+    "p95": 5.9423,
+    "p99": 8.4082,
+    "max": 10.6935
+   }
+  }
+ },
+ "sample": {
+  "panos": 10120,
+  "no_seam": 0,
+  "min": 0.4639,
+  "median": 2.1982,
+  "p95": 6.226,
+  "p99": 8.3428,
+  "max": 12.9135,
+  "cities": 52,
+  "flagged_at": {
+   "12.6": 1,
+   "15": 0,
+   "18": 0,
+   "20": 0,
+   "25": 0,
+   "30": 0
+  }
+ },
+ "sample_max_by_city": {
+  "amsterdam": 8.8389,
+  "auckland": 6.7344,
+  "beringen-be": 6.9639,
+  "blackhawk-hills-il": 7.9014,
+  "burnaby": 6.1445,
+  "cdmx": 10.1006,
+  "chandigarh-india": 10.6743,
+  "chicago-il": 11.0078,
+  "cliffside-park-nj": 8.7207,
+  "clifton-nj": 8.668,
+  "columbia-sc": 9.498,
+  "cuenca": 11.4375,
+  "danville-il": 10.335,
+  "detroit-mi": 8.9307,
+  "fort-wayne-in": 9.2607,
+  "gainesville-fl": 10.9411,
+  "goiania-br": 5.9365,
+  "hackensack-nj": 7.5225,
+  "houston-tx": 9.0283,
+  "kaohsiung-tw": 8.4385,
+  "keelung-tw": 7.7402,
+  "knox-oh": 9.7488,
+  "la-ca": 6.7051,
+  "la-piedad": 8.3643,
+  "la-piedad-old": 4.8545,
+  "madison-wi": 8.583,
+  "maywood-nj": 9.4678,
+  "mendota-il": 8.4326,
+  "new-taipei-tw": 6.6758,
+  "newberg-or": 11.3017,
+  "newport-ky": 8.6172,
+  "niagara-falls-ny": 7.6826,
+  "oradell-nj": 9.8535,
+  "paterson-nj": 8.2578,
+  "rancagua-chile": 8.8377,
+  "santiago-chile": 8.4756,
+  "sao-paulo-brazil": 9.5967,
+  "seattle-wa": 9.4287,
+  "st-louis-mo": 10.0605,
+  "taichung-tw": 6.0693,
+  "tainan-tw": 7.4629,
+  "taipei": 8.6074,
+  "teaneck-nj": 9.5195,
+  "tucson-az": 7.9043,
+  "validation-study": 8.0635,
+  "vancouver-wa": 11.4668,
+  "virden-il": 9.7656,
+  "walla-walla-wa": 9.124,
+  "waltham-ma": 9.6299,
+  "washington-dc": 12.0096,
+  "west-chester-pa": 10.4014,
+  "zurich": 12.9135
+ },
+ "flagged": [],
+ "decision": {
+  "outcome": "adopt",
+  "false_flags": 0,
+  "false_flag_upper_95_per_10000": 2.96
+ }
+}

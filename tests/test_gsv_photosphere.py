@@ -479,6 +479,19 @@ class TestThePhotoHostContract:
 
         assert seen == [('width', 64, 'gsv'), ('band', FRAME, True), ('copy', FRAME, str(stored(tmp_path)))]
 
+    def test_a_photosphere_is_not_checked_for_an_open_seam(self, tmp_path, monkeypatch, cbk_untouched):
+        """The seam limit was calibrated on stitches only (#274): one whose edges are far apart is saved unflagged."""
+        image = Image.new('RGB', FRAME, (20, 20, 20))
+        image.paste((220, 220, 220), (FRAME[0] // 2, 0, FRAME[0], FRAME[1]))
+        assert common.seam_is_open(common.seam_mae(image))
+        body = BytesIO()
+        image.save(body, 'JPEG', quality=95)
+        stub_photo_host(monkeypatch, serve(body.getvalue()))
+
+        assert gsv.download_single_pano(str(tmp_path), info()) == DownloadResult.success
+
+        assert stored(tmp_path).is_file() and gsv._open_seam_run.saved == 0
+
     def test_an_undecodable_caos_id_takes_the_cbk_path_unchanged(self, tmp_path, monkeypatch, caplog):
         """Today's behaviour for an id that is not the protobuf: photometa, then tiles; the photo host never."""
         pano_id = caos(b'AF1QipABCDEFG', length=14)

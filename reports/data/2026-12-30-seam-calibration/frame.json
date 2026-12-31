@@ -1,0 +1,406 @@
+{
+ "cities": {
+  "amsterdam": {
+   "drawn": 200,
+   "gsv_records": 14917,
+   "passed_over": {
+    "absent": 11
+   }
+  },
+  "auckland": {
+   "drawn": 200,
+   "gsv_records": 2404,
+   "passed_over": {
+    "absent": 3
+   }
+  },
+  "bayonne-fr": {
+   "drawn": 0,
+   "gsv_records": 0,
+   "passed_over": {}
+  },
+  "beringen-be": {
+   "drawn": 101,
+   "gsv_records": 101,
+   "passed_over": {}
+  },
+  "blackhawk-hills-il": {
+   "drawn": 200,
+   "gsv_records": 621,
+   "passed_over": {
+    "absent": 3
+   }
+  },
+  "burnaby": {
+   "drawn": 200,
+   "gsv_records": 17766,
+   "passed_over": {
+    "absent": 32
+   }
+  },
+  "cdmx": {
+   "drawn": 200,
+   "gsv_records": 48939,
+   "passed_over": {
+    "absent": 3,
+    "not_the_recorded_frame": 9
+   }
+  },
+  "chandigarh-india": {
+   "drawn": 200,
+   "gsv_records": 4358,
+   "passed_over": {
+    "absent": 5
+   }
+  },
+  "chicago-il": {
+   "drawn": 200,
+   "gsv_records": 308139,
+   "passed_over": {
+    "absent": 15
+   }
+  },
+  "cliffside-park-nj": {
+   "drawn": 200,
+   "gsv_records": 1362,
+   "passed_over": {
+    "absent": 6
+   }
+  },
+  "clifton-nj": {
+   "drawn": 200,
+   "gsv_records": 597,
+   "passed_over": {
+    "absent": 4
+   }
+  },
+  "columbia-sc": {
+   "drawn": 200,
+   "gsv_records": 151343,
+   "passed_over": {
+    "absent": 8
+   }
+  },
+  "cuenca": {
+   "drawn": 200,
+   "gsv_records": 5746,
+   "passed_over": {
+    "absent": 21
+   }
+  },
+  "danville-il": {
+   "drawn": 200,
+   "gsv_records": 13650,
+   "passed_over": {
+    "absent": 30
+   }
+  },
+  "detroit-mi": {
+   "drawn": 200,
+   "gsv_records": 2271,
+   "passed_over": {
+    "absent": 5,
+    "drawn_for_an_earlier_city": 1
+   }
+  },
+  "evansdale-ia": {
+   "drawn": 0,
+   "gsv_records": 0,
+   "passed_over": {}
+  },
+  "fort-wayne-in": {
+   "drawn": 200,
+   "gsv_records": 738,
+   "passed_over": {
+    "absent": 3
+   }
+  },
+  "gainesville-fl": {
+   "drawn": 200,
+   "gsv_records": 32020,
+   "passed_over": {
+    "absent": 1
+   }
+  },
+  "goiania-br": {
+   "drawn": 19,
+   "gsv_records": 19,
+   "passed_over": {}
+  },
+  "hackensack-nj": {
+   "drawn": 200,
+   "gsv_records": 759,
+   "passed_over": {}
+  },
+  "houston-tx": {
+   "drawn": 200,
+   "gsv_records": 2571,
+   "passed_over": {}
+  },
+  "juneau-ak": {
+   "drawn": 0,
+   "gsv_records": 0,
+   "passed_over": {}
+  },
+  "kaohsiung-tw": {
+   "drawn": 200,
+   "gsv_records": 209663,
+   "passed_over": {
+    "absent": 3
+   }
+  },
+  "keelung-tw": {
+   "drawn": 200,
+   "gsv_records": 2204,
+   "passed_over": {
+    "absent": 20
+   }
+  },
+  "knox-oh": {
+   "drawn": 200,
+   "gsv_records": 17648,
+   "passed_over": {
+    "absent": 3
+   }
+  },
+  "la-ca": {
+   "drawn": 200,
+   "gsv_records": 2350,
+   "passed_over": {
+    "absent": 2
+   }
+  },
+  "la-piedad": {
+   "drawn": 200,
+   "gsv_records": 515,
+   "passed_over": {
+    "absent": 1
+   }
+  },
+  "la-piedad-old": {
+   "drawn": 200,
+   "gsv_records": 1374,
+   "passed_over": {
+    "absent": 241
+   }
+  },
+  "laurens-ia": {
+   "drawn": 0,
+   "gsv_records": 0,
+   "passed_over": {}
+  },
+  "madison-wi": {
+   "drawn": 200,
+   "gsv_records": 3476,
+   "passed_over": {
+    "absent": 4,
+    "drawn_for_an_earlier_city": 1
+   }
+  },
+  "maywood-nj": {
+   "drawn": 200,
+   "gsv_records": 4904,
+   "passed_over": {
+    "absent": 19
+   }
+  },
+  "mendota-il": {
+   "drawn": 200,
+   "gsv_records": 8790,
+   "passed_over": {
+    "absent": 1
+   }
+  },
+  "new-taipei-tw": {
+   "drawn": 200,
+   "gsv_records": 2931,
+   "passed_over": {
+    "absent": 36,
+    "drawn_for_an_earlier_city": 1
+   }
+  },
+  "newberg-or": {
+   "drawn": 200,
+   "gsv_records": 7654,
+   "passed_over": {
+    "absent": 5
+   }
+  },
+  "newport-ky": {
+   "drawn": 200,
+   "gsv_records": 257,
+   "passed_over": {}
+  },
+  "niagara-falls-ny": {
+   "drawn": 200,
+   "gsv_records": 2997,
+   "passed_over": {
+    "absent": 1
+   }
+  },
+  "niteroi-br": {
+   "drawn": 0,
+   "gsv_records": 0,
+   "passed_over": {}
+  },
+  "oradell-nj": {
+   "drawn": 200,
+   "gsv_records": 5665,
+   "passed_over": {
+    "absent": 11,
+    "drawn_for_an_earlier_city": 1
+   }
+  },
+  "paterson-nj": {
+   "drawn": 200,
+   "gsv_records": 33047,
+   "passed_over": {
+    "absent": 10
+   }
+  },
+  "rancagua-chile": {
+   "drawn": 200,
+   "gsv_records": 1983,
+   "passed_over": {
+    "absent": 28
+   }
+  },
+  "richmond-va": {
+   "drawn": 0,
+   "gsv_records": 0,
+   "passed_over": {}
+  },
+  "rio-linda-ca": {
+   "drawn": 0,
+   "gsv_records": 0,
+   "passed_over": {}
+  },
+  "santiago-chile": {
+   "drawn": 200,
+   "gsv_records": 1203,
+   "passed_over": {
+    "absent": 26
+   }
+  },
+  "sao-paulo-brazil": {
+   "drawn": 200,
+   "gsv_records": 1974,
+   "passed_over": {}
+  },
+  "seattle-wa": {
+   "drawn": 200,
+   "gsv_records": 185532,
+   "passed_over": {
+    "absent": 13
+   }
+  },
+  "st-louis-mo": {
+   "drawn": 200,
+   "gsv_records": 137376,
+   "passed_over": {
+    "absent": 11
+   }
+  },
+  "taichung-tw": {
+   "drawn": 200,
+   "gsv_records": 6726,
+   "passed_over": {
+    "absent": 17
+   }
+  },
+  "tainan-tw": {
+   "drawn": 200,
+   "gsv_records": 972,
+   "passed_over": {
+    "absent": 2,
+    "drawn_for_an_earlier_city": 1
+   }
+  },
+  "taipei": {
+   "drawn": 200,
+   "gsv_records": 23425,
+   "passed_over": {
+    "absent": 21
+   }
+  },
+  "teaneck-nj": {
+   "drawn": 200,
+   "gsv_records": 24566,
+   "passed_over": {
+    "absent": 22
+   }
+  },
+  "tucson-az": {
+   "drawn": 200,
+   "gsv_records": 5687,
+   "passed_over": {
+    "absent": 34
+   }
+  },
+  "validation-study": {
+   "drawn": 200,
+   "gsv_records": 6702,
+   "passed_over": {
+    "absent": 25
+   }
+  },
+  "vancouver-wa": {
+   "drawn": 200,
+   "gsv_records": 142628,
+   "passed_over": {
+    "absent": 2
+   }
+  },
+  "virden-il": {
+   "drawn": 200,
+   "gsv_records": 1692,
+   "passed_over": {
+    "absent": 4
+   }
+  },
+  "walla-walla-wa": {
+   "drawn": 200,
+   "gsv_records": 34480,
+   "passed_over": {
+    "absent": 2
+   }
+  },
+  "waltham-ma": {
+   "drawn": 200,
+   "gsv_records": 7005,
+   "passed_over": {
+    "absent": 5
+   }
+  },
+  "washington-dc": {
+   "drawn": 200,
+   "gsv_records": 77884,
+   "passed_over": {
+    "absent": 1
+   }
+  },
+  "west-chester-pa": {
+   "drawn": 200,
+   "gsv_records": 2746,
+   "passed_over": {
+    "absent": 9
+   }
+  },
+  "zurich": {
+   "drawn": 200,
+   "gsv_records": 3029,
+   "passed_over": {
+    "absent": 18
+   }
+  }
+ },
+ "drawn": 10120,
+ "drawn_utc": "2026-12-30T22:24:20Z",
+ "per_city": 200,
+ "pilot_cities_excluded": [
+  "columbus-oh",
+  "pittsburgh-pa",
+  "spgg"
+ ],
+ "seed_prefix": "274-seam:"
+}

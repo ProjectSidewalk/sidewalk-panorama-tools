@@ -162,11 +162,9 @@ a lot by city, from 17.7% in pittsburgh-pa to 53.2% in cdmx, so the first city r
 
 ## Open questions
 
-* **The seam threshold.** `seam_mae` is recorded and never cut on. The labelled set is now committed: the raw
-  dry-run outputs and every truncated id under `data/2026-12-21-truncated-panos/` (a `pano_id` is Google's and
-  globally unique, so a bare id list is safe). A read-only sweep of a sample of the affected cities ran on the
-  production host on 2026-12-21; its calibration report sets the threshold, and only then should the GSV save
-  note a `seam-open` run condition (a flag, never a refusal: the store is an archive).
+* **The seam threshold.** Closed 2026-12-30: 20, by the [seam calibration](2026-12-30-seam-calibration.md). A new
+  GSV stitch over it is saved and raises the `seam-open` run condition (a flag, never a refusal: the store is an
+  archive).
 * **Which code wrote them.** Only master's history is known; a deploy record from 2020-21 would settle it.
 * **Crops cut from the 4987 that stay truncated**, and from the recovered ones (whose crops were cut from the
   corner and are not refreshed): consumers skip them on the dims check (`dims_mismatch`), but re-cutting the

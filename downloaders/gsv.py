@@ -670,6 +670,39 @@ def _flag_deep_edge_band(image, pano_id):
     _edge_band_run.details.append(detail)
 
 
+class _OpenSeamRunMemory(_EdgeBandRunMemory):
+    """The same count and details for stitches saved with an open seam (#274), reset by DownloadRunner.run too."""
+
+
+_open_seam_run = _OpenSeamRunMemory()
+
+
+def _flag_open_seam(image, pano_id):
+    """Say, on both channels, that the stitch just saved does not wrap (#274), and count it.
+
+    The check on the PICTURE that would have caught the 13312x6656 corners in 2020: every check then judged the
+    frame asked for or the container. A cut-short pano's last column is not its first column's neighbour, whatever
+    cut it, so this needs no metadata. _flag_deep_edge_band's contract: called AFTER the atomic save, never
+    refuses, never raises, said once per pano ever, and never the phrase `frame disagreement`. The limit is
+    common.SEAM_OPEN_MAE (reports/2026-12-30-seam-calibration.md).
+
+    Stitches only. A user photosphere is the photo host's own bytes, whole or not at all, and was not calibrated.
+    """
+    try:
+        mae = common.seam_mae(image)
+    except ValueError:      # a frame too small to have two sides
+        return
+    if not common.seam_is_open(mae):
+        return
+    detail = "pano %s: saved with an open seam, MAE %.1f (limit %.1f)" % (pano_id, mae, common.SEAM_OPEN_MAE)
+    message = ("%s, #274; the picture may be cut short; ledgered downloaded=1, so this is said once; see "
+               "docs/ops.md#open-seams" % (detail,))
+    logging.warning("IMAGEDOWNLOAD: WARNING - %s", message)
+    print("IMAGEDOWNLOAD: WARNING - %s" % message)
+    _open_seam_run.saved += 1
+    _open_seam_run.details.append(detail)
+
+
 # --- User photospheres (#223) ------------------------------------------------------------------------------
 #
 # A pano id beginning `CAoS` is not a Street View capture but a user-contributed photosphere, and cbk has no
@@ -973,6 +1006,7 @@ def download_single_pano(storage_path, pano_info):
         stitched.image.save(tmp_path, 'jpeg')
     # After the save, on purpose: a deep edge band is flagged and counted, never refused (#179, #213 S1).
     _flag_deep_edge_band(stitched.image, pano_id)
+    _flag_open_seam(stitched.image, pano_id)        # likewise (#274)
     _write_display_copy(stitched.image, out_image_name, pano_id)
     if frame.evidence == 'photometa-dims':
         _photometa_run.frames_from_photometa += 1
