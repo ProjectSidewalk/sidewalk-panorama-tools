@@ -278,6 +278,13 @@ def expected_lines(d, doc):
 
 
 class TestReportMatchesTheArtifact:
+    def test_the_pilots_photospheres_are_counted_in_the_report(self):
+        rows = [r for r in study.load_rows(os.path.join(study.DATA, 'pilot.csv.gz')) if r['pano_id'].startswith('CAoS')]
+        assert {study.label(r) for r in rows} == {'whole'}
+        with open(REPORT, encoding='utf-8') as f:
+            assert ("The pilot's whole panos include %d user photospheres, which the sample leaves out; they read %.2f "
+                    "at most." % (len(rows), max(r['seam'] for r in rows))) in ' '.join(f.read().split())
+
     @pytest.mark.parametrize('line', expected_lines(committed(), frame_doc()))
     def test_the_line_is_in_the_report(self, line):
         with open(REPORT, encoding='utf-8') as f:

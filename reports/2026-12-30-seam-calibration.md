@@ -44,7 +44,8 @@ What is fixed here:
 The draw took 10120 whole panos from 52 cities; 7 more cities have no GSV record with a width and height, and 2 gave
 all they had (beringen-be 101, goiania-br 19). The sweep ran on the production host from 14:24 to 15:15 Pacific and
 measured every one (`sweep.txt`). The pilot's own draw is `pilot_select.py` (fixed seed). One pilot pano, stored at
-13312×6656 but recorded at 3328×1664, is neither whole nor truncated and is left out of the tables; it reads 2.37.
+13312×6656 but recorded at 3328×1664, is neither whole nor truncated and is left out of the tables; it reads 2.37. The pilot's whole panos include 10 user
+photospheres, which the sample leaves out; they read 4.24 at most.
 
 | panos | n | min | median | 95th pct | 99th pct | max |
 |---|---|---|---|---|---|---|
