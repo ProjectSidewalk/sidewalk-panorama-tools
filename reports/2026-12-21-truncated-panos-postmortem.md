@@ -1,9 +1,9 @@
 # Truncated panoramas on the store: a post-mortem (#274)
 
-**Date:** 2026-12-21. **Issue:** [#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274).
+**Date:** 2026-12-21; the live yields and id lists finalised 2026-12-30. **Issue:** [#274](https://github.com/ProjectSidewalk/sidewalk-panorama-tools/issues/274).
 **Data:** [`data/2026-12-21-truncated-panos.json`](data/2026-12-21-truncated-panos.json).
-**Pinned by:** `tests/test_truncated_panos_report.py` (every number below: the counts from the artifact, the seam
-figures measured on `samples/sample_pano.jpg`), `tests/test_gsv_photometa_zoom.py`
+**Pinned by:** `tests/test_truncated_panos_report.py` (the counts below from the artifact, the seam
+figures measured on `samples/sample_pano.jpg`; "Wrong turns" is an account of the work, not pinned), `tests/test_gsv_photometa_zoom.py`
 (`test_a_13312_frame_of_a_16384_pano_through_the_image_phase_leaves_no_corner_on_the_store`) and
 `tests/test_black_bands.py` (`TestTheSeamMeasurement`).
 
@@ -62,8 +62,8 @@ A zero-request dry run of `refetch_panos.py --recover-truncated` over every city
 file whose header is 13312×6656 and whose record is 16384×8192. This is a **sweep**, not a sample: the dry run
 considered 1657409 records in all, found no file for 84601 of them (`absent`), and read 1572412 stored files.
 pittsburgh-pa had been run live on 2026-12-17, so its candidates read `skipped_ledgered`: the dry run drops a
-ledgered record before it opens any file, so those 396 were counted, not read. Its live ledger is the yield
-measurement.
+ledgered record before it opens any file, so those 396 were counted, not read.
+The other three cities were then repaired live, from 2026-12-21 to 2026-12-30, until every candidate had an answer.
 
 7 of the 62 cities had no GSV record to consider (bayonne-fr, evansdale-ia, juneau-ak, laurens-ia, niteroi-br,
 richmond-va, rio-linda-ca), so their zero is vacuous: nothing of theirs was read. Why, from the project owner
@@ -72,24 +72,20 @@ juneau-ak, laurens-ia, richmond-va and rio-linda-ca take their imagery from Mapi
 and niteroi-br has no users yet. The artifact does not record it; it is his account, not a measurement.
 
 **The raw outputs and the id lists are committed** under `data/2026-12-21-truncated-panos/`: every city's
-dry-run stdout and the sweep's `fleet_dry.tsv`, verbatim, and per city with candidates an id list captured on
-the production host on 2026-12-21 at zero requests (`pano_id,status,stored_mtime`): every id in the city's
-`refetch_log.csv`, since the live run fetches only candidates, plus every id recorded 16384×8192 whose stored
-header was still 13312×6656. `reports/scripts/truncated_panos.py` reduces them to the artifact (reading `fleet_dry.tsv` only to check
+dry-run stdout and the sweep's `fleet_dry.tsv`, verbatim, and per city with candidates an id list
+(`pano_id,status,stored_mtime`) captured on the production host at zero requests after that city's live run had
+finished: pittsburgh-pa's and spgg's on 2026-12-21, columbus-oh's and cdmx's on 2026-12-30. `status` is the pano's
+final row in the city's `refetch_log.csv`, `stored_mtime` the stored file's date at capture.
+`reports/scripts/truncated_panos.py` reduces them to the artifact (reading `fleet_dry.tsv` only to check
 that it agrees with the per-city outputs), and the test asserts the committed artifact is exactly its output
 and that each list holds one id per candidate the dry run counted.
 
-The id lists are **a mid-run snapshot, not the labels of record.** columbus-oh's and cdmx's were captured while
-the live run was going, and 3 columbus-oh files were swapped between the capture's last read of
-`refetch_log.csv` and its stat: they came out with a blank status and a 2026-12-21 mtime. The reduction relabels
-those 3 rows `recovered`, which is what `refetch_log.csv` said when they were checked, and a test holds every
-row not marked recovered to an mtime of 2021-10 or earlier. A file's label is the final `refetch_log.csv`.
-Both lists will be re-captured once the live run has finished, which need not hold this report.
+**The id lists are the labels of record.** Every row has one of the three final outcomes and a date, and the
+reduction refuses a list with a blank or any other status, which is what a capture taken during a run gives. A row
+not marked recovered is the corner itself, and a test holds each of those to an mtime of 2021-10 or earlier.
 
 **The 9803 rows are 9802 distinct ids.** One pano, `28IlhbgmzyrcaFGbjOETTw`, has a stored truncated file in
-both cdmx and columbus-oh. It is not a two-city oddity: the same id is recorded and stored in six cities'
-stores (cdmx, columbus-oh, newberg-or, pittsburgh-pa, seattle-wa and spgg), which points to one pano the app
-serves everywhere rather than a street in any of them; why it does was not established. Anyone who
+both cdmx and columbus-oh; why both cities record it was not established. Anyone who
 concatenates the lists should key on `(city, pano_id)` for files and expect one repeat in the ids.
 
 ## The numbers
@@ -102,24 +98,29 @@ concatenates the lists should key on `(city, pano_id)` for files and expect one 
 | pittsburgh-pa | 19793 | 396 (run live 2026-12-17) | 2020-08 and 2021-02 (the 326 kept) |
 | the other 58 cities | | 0 | |
 
-9407 truncated files remain to try, 9803 with pittsburgh-pa. **Every dated candidate's mtime is 2021-10 or
+The dry run found 9407 truncated files to try, 9803 with pittsburgh-pa's. **Every dated candidate's mtime is 2021-10 or
 earlier**: the 9407 of the three dry-run cities, dated by the dry run, and pittsburgh-pa's 326 that stay
 truncated, stat-ed on 2026-12-21 (2020-08 and 2021-02). Its 70 recovered files carry their repair date and say
 nothing about when the corner was written. That is the check #274 asked for: a newer file would have meant a writer path the frame checks
 miss. cdmx's are bunched: 6129 of them in 2021-08.
 
-**Recovery yield, pittsburgh-pa (live, all 396):**
+**Recovery yield (live, every candidate in the four cities):**
 
-| outcome | count | what it means |
-|---|---|---|
-| recovered | 70 | Google still serves the same picture; the whole pano replaced the corner |
-| gone | 277 | retired at Google; the corner is the only copy there will ever be |
-| mismatch | 49 | Google re-rendered it; the corner is kept, the stored picture is the one the labels were placed on |
+| city | ids | recovered | gone | mismatch |
+|---|---|---|---|---|
+| cdmx | 6187 | 3294 (53.2%) | 2723 | 170 |
+| columbus-oh | 3052 | 1416 (46.4%) | 1493 | 143 |
+| spgg | 168 | 36 (21.4%) | 111 | 21 |
+| pittsburgh-pa | 396 | 70 (17.7%) | 277 | 49 |
+| all four | 9803 | 4816 (49.1%) | 4604 | 383 |
 
-So 70 of 396 (17.7%) came back whole, and the other 326 (82.3%) will stay truncated for good. That leaves
-9733 still truncated after pittsburgh-pa. A live run over spgg, columbus-oh and cdmx started on the production
-host at 2026-12-21 06:52 Pacific; its yield will be added here, and every file it recovers leaves the
-truncated set.
+* **recovered:** Google still serves the same picture; the whole pano replaced the corner.
+* **gone:** retired at Google; the corner is the only copy there will ever be.
+* **mismatch:** what Google serves did not match the stored corner, most likely a re-render (the gate cannot tell
+  that from another cause), so the corner is kept: it is the picture the labels were placed on.
+
+So 4816 of 9803 (49.1%) came back whole, and the other 4987 (50.9%) will stay truncated for good. The yield differs
+a lot by city, from 17.7% in pittsburgh-pa to 53.2% in cdmx, so the first city run was a poor guide to the rest.
 
 ## Lessons
 
@@ -137,9 +138,9 @@ truncated set.
    column a side (`SEAM_COLUMNS = 1`) separates truncated from whole across the store is for the calibration
    to say.
 2. **A defect in an archive gets more expensive every day it sits there.** The repair needs the picture
-   Google still serves. Of pittsburgh-pa's 396, 82.3% stopped being served, or were re-rendered, while the
-   file sat there. A check that had run in 2020 would have found them when all of them were still
-   repairable.
+   Google still serves. Of the 9803, 50.9% were no longer served, or no longer matched, by the time the
+   repair ran (82.3% of pittsburgh-pa's 396). A check in the writer would have caught each one as it was written,
+   while Google was still serving the picture just fetched.
 3. **Pin the failure end to end, whatever its source.** The frame checks had unit tests at the `gsv` level.
    The new regression drives a 13312×6656 frame of a 16384×8192 pano through the image phase on all four
    arms and asserts the store holds no corner and no ledger row; with the refusal disabled it fails on all
@@ -153,10 +154,11 @@ truncated set.
   cities already done.
 * The first draft of this report (PR #277 at `7e0b4a2`) gave the cause as a stale 13312 in `/adminapi/panos`,
   taken from an existing docs sentence. This repo's history says otherwise (above); review 1 on #277 caught it.
-* The first id capture for columbus-oh came out 11 short. The live repair was running in that city, and 11
-  panos were recovered between the capture's read of `refetch_log.csv` and its header scan: the header said
-  16384 and the log, as read, did not list them. The capture now reads the log again after the scan and takes
-  the union.
+* **Capturing id lists during the repair.** The first columbus-oh capture came out 11 short: 11 panos were recovered
+  between its read of `refetch_log.csv` and its header scan. Reading the log again after the scan fixed that, but
+  three more were swapped between that last read and the stat, and came out with a blank status that had to be
+  corrected by hand. The lists were committed as a mid-run snapshot (PR #277) and replaced by the final captures,
+  with the corrections removed. The capture should have waited for the runs to end.
 
 ## Open questions
 
@@ -166,7 +168,7 @@ truncated set.
   production host on 2026-12-21; its calibration report sets the threshold, and only then should the GSV save
   note a `seam-open` run condition (a flag, never a refusal: the store is an archive).
 * **Which code wrote them.** Only master's history is known; a deploy record from 2020-21 would settle it.
-* **Crops cut from the 326 that stay truncated**, and from the recovered ones (whose crops were cut from the
+* **Crops cut from the 4987 that stay truncated**, and from the recovered ones (whose crops were cut from the
   corner and are not refreshed): consumers skip them on the dims check (`dims_mismatch`), but re-cutting the
   recovered ones is a separate decision.
 * **cdmx's 2021-08 cluster.** The month is inside the hardcoded era, so the cause is the same; why one month
